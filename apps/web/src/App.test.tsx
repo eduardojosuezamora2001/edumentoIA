@@ -28,20 +28,22 @@ test("accepts PostgreSQL UUIDs from synthetic institution records", () => {
 test("links to the student directory only for institutions the account manages", async () => {
   const managed = "fc873e9b-1694-f3f5-a074-6176d1556782"
   const other = "3c728604-99ca-880b-105c-fbfa6ecdbeb0"
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => {
+  const requests = vi.fn().mockImplementation(async (url: string) => {
     if (url.includes("/me/context")) return Response.json({ organizations: [], institutions: [
-      { id: managed, name: "Colegio Central", status: "active" },
-      { id: other, name: "Centro sin gestión", status: "active" },
+      { id: managed, name: "Colegio Central", status: "active", can_manage_academic: true },
+      { id: other, name: "Centro sin gestión", status: "active", can_manage_academic: false },
     ] })
     if (url.endsWith("/academic/capabilities")) return Response.json({ manage: url.includes(managed), my_groups: false })
     if (url.includes("/profiles/me")) return Response.json({ id: managed, email: "user@example.test" })
     return new Response("{}", { status: 403 })
-  }))
+  })
+  vi.stubGlobal("fetch", requests)
   render(<ThemeProvider><App/></ThemeProvider>)
   fireEvent.click(await screen.findByRole("button", { name: "Estudiantes" }))
   expect(await screen.findByRole("link", { name: "Directorio de estudiantes" })).toHaveProperty("pathname", `/institutions/${managed}/students`)
   const navigation = screen.getByRole("navigation", { name: "Navegación principal" })
   expect(within(navigation).queryByRole("link", { name: "Centro sin gestión" })).toBeNull()
+  expect(requests.mock.calls.some(([url]) => String(url).endsWith("/academic/capabilities"))).toBe(false)
 })
 
 test("navigates to an organization and renders its real API result", async () => {

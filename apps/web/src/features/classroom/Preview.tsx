@@ -8,7 +8,7 @@ import { api } from "../institutional/api"
 import { attemptSchema, control, pathFor, send, type Attempt } from "./api"
 import { MatchingQuestion } from "./MatchingBoard"
 import { NumberNav } from "./QuestionNavigation"
-import { PreviewMedia } from "./PreviewMedia"
+import { PreviewMedia, usePreviewMediaUrls } from "./PreviewMedia"
 import { navigationSections, questionSection } from "./QuestionSections"
 
 const resultSchema = z.object({
@@ -58,6 +58,11 @@ function PreviewQuestions({ questions, path, token, mediaPath }: {
   const [responses, setResponses] = useState<Record<string, { answer: Answer; result?: Result }>>({})
   const index = Math.min(position, questions.length - 1)
   const question = questions[index]
+  const signed = usePreviewMediaUrls(
+    question ? `${mediaPath}/${question.id}/media` : undefined,
+    token,
+    question?.media?.map(item => item.id) ?? [],
+  )
   const response = question ? responses[question.id] : undefined
   const check = useMutation({
     mutationFn: ({ id, answer }: { id: string; answer: Answer }) =>
@@ -84,8 +89,8 @@ function PreviewQuestions({ questions, path, token, mediaPath }: {
       sections={navigationSections(questions.map(questionSection))} />
     <form onSubmit={checkCurrent} className="grid min-w-0 gap-4 rounded-xl border bg-card p-4">
       <h3 className="font-semibold">{index + 1}. {current.prompt} ({current.points})</h3>
-      {current.media?.map(media => <PreviewMedia key={media.id} media={media} token={token}
-        path={`${mediaPath}/${current.id}/media/${media.id}`} />)}
+      {current.media?.map(media => <PreviewMedia key={media.id} media={media}
+        url={signed.urls?.[media.id]} loading={signed.loading} retry={signed.retry} />)}
       {current.kind === "matching"
         ? <MatchingQuestion left={current.left ?? []} right={current.right ?? []}
           value={answer && typeof answer === "object" && !Array.isArray(answer) ? answer : {}}

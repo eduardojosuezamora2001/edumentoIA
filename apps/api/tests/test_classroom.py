@@ -125,6 +125,37 @@ def test_no_solutions_in_student_question_and_exact_set_grading():
     assert objective_grade(content, "anything", "5")["points"] is None
 
 
+def test_draft_preview_checks_only_one_question(monkeypatch):
+    institution, assessment, group, actor, requested = [uuid.uuid4() for _ in range(5)]
+    questions = [{"question_id": str(uuid.uuid4()), "points": "2"} for _ in range(59)]
+    questions.append({"question_id": str(requested), "points": "5"})
+    activity = SimpleNamespace(
+        institution_id=institution, group_id=group, content={"questions": questions}
+    )
+    question = SimpleNamespace(
+        content=question_data(uuid.uuid4()).model_dump(mode="json")
+    )
+    required = AsyncMock(side_effect=[activity, question])
+    monkeypatch.setattr(service, "required", required)
+    monkeypatch.setattr(classroom_router, "group_access", AsyncMock())
+    session = AsyncMock()
+
+    result = asyncio.run(
+        classroom_router.check_preview_answer(
+            institution,
+            assessment,
+            requested,
+            s.PreviewAnswerIn(answer="A"),
+            session,
+            SimpleNamespace(id=actor),
+        )
+    )
+    assert result == {"status": "correct"}
+    assert required.await_count == 2
+    required.assert_awaited_with(session, m.Question, institution, requested)
+    session.scalars.assert_not_awaited()
+
+
 def test_attempt_presentation_is_stable_and_keeps_answer_ids():
     content = question_data(uuid.uuid4()).model_dump(mode="json")
     snapshots = [

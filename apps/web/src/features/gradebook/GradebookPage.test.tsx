@@ -35,7 +35,7 @@ test("teacher records a formal grade for an enrolled student", async () => {
     else if (url.endsWith(`/groups/${groupId}/grade-items`)) data = [{ id: itemId, group_id: groupId, activity_id: activityId, category_id: categoryId, max_points: "10.00" }]
     else if (url.endsWith(`/groups/${groupId}/roster`)) data = [{ enrollment_id: enrollmentId, record_id: recordId, display_name: "Ana Demo" }]
     else if (url.endsWith(`/grade-items/${itemId}/grades`) && method === "POST") { recorded = true; data = { id: gradeId, item_id: itemId, enrollment_id: enrollmentId, points: "8.00", status: "draft", source: "manual", source_attempt_id: null, comment: "" } }
-    else if (url.endsWith(`/groups/${groupId}/grades`)) data = recorded ? [{ id: gradeId, item_id: itemId, enrollment_id: enrollmentId, points: "8.00", status: "draft", source: "manual", source_attempt_id: null, comment: "" }] : []
+    else if (url.endsWith(`/groups/${groupId}/grades?item_id=${itemId}`)) data = recorded ? [{ id: gradeId, item_id: itemId, enrollment_id: enrollmentId, points: "8.00", status: "draft", source: "manual", source_attempt_id: null, comment: "" }] : []
     else if (url.includes("/rectifications") || url.includes("/revisions")) data = []
     return new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } })
   })
@@ -47,7 +47,7 @@ test("teacher records a formal grade for an enrolled student", async () => {
   </QueryClientProvider>)
   fireEvent.click(await screen.findByRole("button", { name: "Abrir notas" }))
   expect((await screen.findAllByText("Ana Demo")).length).toBeGreaterThan(0)
-  fireEvent.change(screen.getByLabelText("Puntos"), { target: { value: "8" } })
+  fireEvent.change(await screen.findByLabelText("Puntos"), { target: { value: "8" } })
   fireEvent.click(screen.getByRole("button", { name: "Registrar nota" }))
   await waitFor(() => expect(recorded).toBe(true))
   const request = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith(`/grade-items/${itemId}/grades`) && (init as RequestInit)?.method === "POST")

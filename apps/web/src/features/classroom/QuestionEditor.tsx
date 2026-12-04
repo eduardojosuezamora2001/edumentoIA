@@ -8,13 +8,16 @@ import {
   QuestionFeedbackField,
   ShortAnswerFields,
   SingleChoiceFields,
+  type Pair,
 } from "./QuestionFields"
-import { AttemptMedia } from "./QuestionNavigation"
+import { PreviewMedia, usePreviewMediaUrls } from "./PreviewMedia"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
+import { Add01Icon, Delete02Icon, Image01Icon, MusicNote01Icon, Video01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { api } from "../institutional/api"
 import { z } from "zod"
 import {
@@ -32,6 +35,13 @@ const choiceEditors = {
   multiple: MultipleChoiceFields,
   binary: BinaryQuestionFields,
 } as const
+
+const mediaOptions = [
+  { label: "addQuestionImage", accept: "image/png,image/jpeg", icon: Image01Icon },
+  { label: "addQuestionVideo", accept: "video/mp4", icon: Video01Icon },
+  { label: "addQuestionAudio", accept: "audio/mpeg,audio/wav", icon: MusicNote01Icon },
+] as const
+const acceptedMedia = mediaOptions.map(({ accept }) => accept).join(",")
 
 export type QuestionDraftEditor = {
   collect: () => { body: unknown; warnings: string[] } | undefined
@@ -51,6 +61,7 @@ export function QuestionEditor({
   draftRef,
   onDraftChange,
   initialPoints,
+  mediaEnabled = true,
 }: {
   institution: string
   group: string
@@ -64,6 +75,7 @@ export function QuestionEditor({
   draftRef?: Ref<QuestionDraftEditor>
   onDraftChange?: () => void
   initialPoints?: string
+  mediaEnabled?: boolean
   onDone: () => void
 }) {
   const { t } = useTranslation("classroom")
@@ -72,6 +84,11 @@ export function QuestionEditor({
   const seed = edit?.content ?? initial
   const [media, setMedia] = useState<QuestionMedia[]>(seed?.media ?? [])
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
+  const signed = usePreviewMediaUrls(
+    edit && mediaEnabled ? `${pathFor(institution)}/classrooms/${group}/questions/${edit.id}/media` : undefined,
+    token,
+    media.filter(item => !previewUrls[item.id]).map(item => item.id),
+  )
   const localFiles = useRef(new Map<string, string>())
   useEffect(() => {
     const files = localFiles.current
@@ -102,6 +119,31 @@ export function QuestionEditor({
   const [invalid, setInvalid] = useState(false)
   const [missingCorrect, setMissingCorrect] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const cannotUpload = upload.isPending || media.length >= 10
+
+  function chooseMedia(accept: string) {
+    const input = fileInput.current
+    if (!input) return
+    input.accept = accept
+    input.click()
+  }
+
+  function removeMedia(id: string) {
+    const url = localFiles.current.get(id)
+    if (url) {
+      URL.revokeObjectURL(url)
+      localFiles.current.delete(id)
+      setPreviewUrls((current) => {
+        const next = { ...current }
+        delete next[id]
+        return next
+      })
+    } else {
+      signed.forget()
+    }
+    setMedia((all) => all.filter((item) => item.id !== id))
+  }
+
   const form = useRef<HTMLFormElement>(null)
   const [kind, setKind] = useState(seed?.kind === "single" && seed.options.map((option) => option.id).join(",") === "yes,no" ? "binary" : seed?.kind ?? "single")
   const [choiceRows, setChoiceRows] = useState(() =>
@@ -120,7 +162,7 @@ export function QuestionEditor({
     ? [{ id: "yes", text: t("binaryYes") }, { id: "no", text: t("binaryNo") }]
     : choiceRows
   const [correct, setCorrect] = useState<string[]>(seed?.expected ?? [])
-  const [pairRows, setPairRows] = useState(() => {
+  const [pairRows, setPairRows] = useState<Pair[]>(() => {
     const pairs = seed?.pairs ?? {}
     const categories = seed?.matching_order?.categories ?? Object.keys(pairs)
     const rows = categories.map((left) => ({
@@ -132,7 +174,7 @@ export function QuestionEditor({
       ? rows
       : [{ id: crypto.randomUUID(), left: "", right: "" }]
   })
-  const [optionOrder, setOptionOrder] = useState(() =>
+  const [optionOrder, setOptionOrder] = useState<string[]>(() =>
     (seed?.matching_order?.options ?? []).flatMap((option) => {
       const row = pairRows.find(({ right }) => right === option)
       return row ? [row.id] : []
@@ -263,34 +305,9 @@ export function QuestionEditor({
           <h3 className="font-medium">{prompt || t("prompt")}</h3>
           <QuestionAnswerPreview kind={kind} options={displayedChoices} pairs={pairRows}
             matchingOptions={optionRows.map(({ right }) => right)} />
-          {media.map((item) => {
-            const url = previewUrls[item.id]
-            if (!url && edit)
-              return (
-                <AttemptMedia
-                  key={item.id}
-                  media={item}
-                  token={token}
-                  path={`${pathFor(institution)}/classrooms/${group}/questions/${edit.id}/media/${item.id}`}
-                />
-              )
-            return (
-              <figure key={item.id}>
-                <figcaption>{item.label}</figcaption>
-                {item.kind === "audio" ? (
-                  <audio controls src={url} aria-label={item.label} />
-                ) : item.kind === "video" ? (
-                  <video controls src={url} aria-label={item.label} />
-                ) : (
-                  <img
-                    src={url}
-                    alt={item.label}
-                    className="max-h-80 object-contain"
-                  />
-                )}
-              </figure>
-            )
-          })}
+          {media.map(item => <PreviewMedia key={item.id} media={item}
+            url={previewUrls[item.id] ?? signed.urls?.[item.id]}
+            loading={!!edit && signed.loading} retry={edit ? signed.retry : undefined} />)}
         </div>
       )}
       <form
@@ -352,27 +369,27 @@ export function QuestionEditor({
             defaultValue={initialPoints ?? seed?.points ?? "1"}
           />
         </label>
-        <fieldset className="grid gap-3 rounded-xl border border-dashed bg-muted/30 p-4">
+        <fieldset className={`min-w-0 grid gap-3 rounded-xl border bg-muted/30 p-4 ${media.length ? "" : "border-dashed"}`}>
           <legend>{t("questionMedia")}</legend>
-          <div className="flex flex-col items-center gap-3 py-6 text-center">
+          {media.length === 0 && <div className="flex flex-col items-center gap-3 py-6 text-center">
             <Button
               type="button"
               variant="outline"
               className="size-12 text-2xl"
               aria-label={t("addQuestionMedia")}
-              disabled={upload.isPending || media.length >= 10}
-              onClick={() => fileInput.current?.click()}
+              disabled={cannotUpload}
+              onClick={() => chooseMedia(acceptedMedia)}
             >
-              <span aria-hidden="true">+</span>
+              <HugeiconsIcon icon={Add01Icon} className="size-6" aria-hidden="true" />
             </Button>
             <p className="text-sm text-muted-foreground">{t("addQuestionMedia")}</p>
-          </div>
+          </div>}
           <input
             ref={fileInput}
             type="file"
             hidden
-            accept="image/png,image/jpeg,audio/mpeg,audio/wav,video/mp4"
-            disabled={upload.isPending || media.length >= 10}
+            accept={acceptedMedia}
+            disabled={cannotUpload}
             onChange={(e) => {
               const file = e.target.files?.[0]
               if (file) upload.mutate(file)
@@ -382,12 +399,10 @@ export function QuestionEditor({
           {upload.isError && <p role="alert">{t("mediaError")}</p>}
           {media.map((item) => (
             <div key={item.id} className="flex min-w-0 flex-wrap items-end gap-3">
-              {item.kind !== "audio" && previewUrls[item.id] && (
+              {item.kind !== "audio" && (previewUrls[item.id] || edit) && (
                 <div className="w-full overflow-hidden rounded-lg border bg-card">
-                  {item.kind === "image"
-                    ? <img src={previewUrls[item.id]} alt={item.label} className="block h-auto w-full" />
-                    : <video src={previewUrls[item.id]} aria-label={item.label}
-                        className="block h-auto w-full" controls playsInline preload="metadata" />}
+                  <PreviewMedia media={item} url={previewUrls[item.id] ?? signed.urls?.[item.id]}
+                    loading={!!edit && signed.loading} retry={edit ? signed.retry : undefined} />
                 </div>
               )}
               <label className="min-w-0 flex-1 basis-48">
@@ -429,25 +444,32 @@ export function QuestionEditor({
               )}
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => {
-                  const url = localFiles.current.get(item.id)
-                  if (url) {
-                    URL.revokeObjectURL(url)
-                    localFiles.current.delete(item.id)
-                    setPreviewUrls((current) => {
-                      const next = { ...current }
-                      delete next[item.id]
-                      return next
-                    })
-                  }
-                  setMedia((all) => all.filter((m) => m.id !== item.id))
-                }}
+                variant="destructive"
+                size="icon-lg"
+                aria-label={t("removeQuestionMediaLabel", { name: item.label || t("questionMediaFile") })}
+                title={t("removeQuestionMedia")}
+                onClick={() => confirmation.ask(
+                  t("confirmRemoveQuestionMedia", { name: item.label || t("questionMediaFile") }),
+                  () => removeMedia(item.id),
+                  true,
+                  { confirm: t("removeQuestionMedia") },
+                )}
               >
-                {t("removeMedia")}
+                <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
               </Button>
             </div>
           ))}
+          {media.length > 0 && (
+            <div className="flex flex-wrap gap-2 border-t pt-3">
+              {mediaOptions.map(({ label, accept, icon }) => (
+                <Button key={label} type="button" variant="outline" disabled={cannotUpload}
+                  onClick={() => chooseMedia(accept)}>
+                  <HugeiconsIcon icon={icon} data-icon="inline-start" aria-hidden="true" />
+                  {t(label)}
+                </Button>
+              ))}
+            </div>
+          )}
         </fieldset>
         {ChoiceEditor && (
           <ChoiceEditor

@@ -217,6 +217,23 @@ async def activities(
     return [service.activity_view(item, teacher) for item in rows]
 
 
+@router.get(
+    "/classrooms/{group_id}/activity-summaries",
+    response_model=list[s.ActivitySummaryOut],
+)
+async def activity_summaries(
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    session: Session,
+    user: User,
+    limit: Limit = 100,
+):
+    teacher = await group_access(session, user.id, institution_id, group_id)
+    return await repo.activity_summaries(
+        session, institution_id, group_id, teacher, limit
+    )
+
+
 @router.post(
     "/classrooms/{group_id}/activities", response_model=s.ActivityOut, status_code=201
 )
@@ -290,7 +307,7 @@ async def revisions(
     ]
 
 
-async def _preview_snapshots(
+async def _authorized_preview_activity(
     institution_id: uuid.UUID,
     activity_id: uuid.UUID,
     session: Session,
@@ -298,6 +315,13 @@ async def _preview_snapshots(
 ):
     activity = await service.required(session, m.Activity, institution_id, activity_id)
     await group_access(session, user.id, institution_id, activity.group_id, write=True)
+    return activity
+
+
+async def _preview_snapshots(
+    session: AsyncSession,
+    activity: m.Activity,
+):
     snapshots = activity.content.get("snapshots")
     if snapshots is None:
         entries = activity.content["questions"]
@@ -306,7 +330,7 @@ async def _preview_snapshots(
             (
                 await session.scalars(
                     select(m.Question).where(
-                        m.Question.institution_id == institution_id,
+                        m.Question.institution_id == activity.institution_id,
                         m.Question.id.in_(question_ids),
                     )
                 )
@@ -327,10 +351,40 @@ async def _preview_snapshots(
                     "content": question.content,
                 }
             )
-    return activity, snapshots
+    return snapshots
 
 
-@router.post("/activities/{activity_id}/preview/questions/{question_id}/check")
+async def _preview_question(
+    session: AsyncSession, activity: m.Activity, question_id: uuid.UUID
+):
+    key = str(question_id)
+    snapshots = activity.content.get("snapshots")
+    if snapshots is not None:
+        snapshot = next((item for item in snapshots if str(item["id"]) == key), None)
+        if snapshot is not None:
+            return snapshot
+    else:
+        entry = next(
+            (
+                item
+                for item in activity.content["questions"]
+                if str(item["question_id"]) == key
+            ),
+            None,
+        )
+        if entry is not None:
+            question = await service.required(
+                session, m.Question, activity.institution_id, question_id
+            )
+            return {"id": key, "points": entry["points"], "content": question.content}
+    raise HTTPException(404, "Question not found")
+
+
+@router.post(
+    "/activities/{activity_id}/preview/questions/{question_id}/check",
+    response_model=s.PreviewAnswerOut,
+    response_model_exclude_none=True,
+)
 async def check_preview_answer(
     institution_id: uuid.UUID,
     activity_id: uuid.UUID,
@@ -341,12 +395,10 @@ async def check_preview_answer(
 ):
     from app.classroom.grading import objective_grade
 
-    _, snapshots = await _preview_snapshots(institution_id, activity_id, session, user)
-    question = next(
-        (item for item in snapshots if str(item["id"]) == str(question_id)), None
+    activity = await _authorized_preview_activity(
+        institution_id, activity_id, session, user
     )
-    if question is None:
-        raise HTTPException(404, "Question not found")
+    question = await _preview_question(session, activity, question_id)
     result = objective_grade(question["content"], data.answer, question["points"])
     if result["manual"]:
         return {"status": "manual"}
@@ -375,11 +427,12 @@ async def preview(
 ):
     from app.classroom.grading import public_question, question_section_rank
 
-    activity, snapshots = await _preview_snapshots(
+    activity = await _authorized_preview_activity(
         institution_id, activity_id, session, user
     )
     if exam_document and activity.content.get("kind") != "exam":
         raise HTTPException(422, "Only exams have a printable template")
+    snapshots = await _preview_snapshots(session, activity)
     result = {
         "questions": sorted(
             (public_question(question) for question in snapshots),
@@ -409,22 +462,28 @@ async def questions(
     group_id: uuid.UUID,
     session: Session,
     user: User,
-    limit: Limit = 30,
+    limit: Annotated[int, Query(ge=1, le=101)] = 30,
     offset: Offset = 0,
+    search: Annotated[str | None, Query(max_length=200)] = None,
+    approved_only: bool = False,
+    ids: Annotated[list[uuid.UUID] | None, Query(max_length=100)] = None,
 ):
     await group_access(session, user.id, institution_id, group_id, write=True)
-    return (
-        await session.scalars(
-            select(m.Question)
-            .where(
-                m.Question.institution_id == institution_id,
-                m.Question.author_id == user.id,
-            )
-            .order_by(m.Question.created_at.desc())
-            .limit(limit)
-            .offset(offset)
+    query = select(m.Question).where(
+        m.Question.institution_id == institution_id, m.Question.author_id == user.id
+    )
+    if ids is not None:
+        query = query.where(m.Question.id.in_(ids))
+    if approved_only:
+        query = query.where(m.Question.content["state"].as_string() == "approved")
+    if search and search.strip():
+        query = query.where(
+            m.Question.content["prompt"]
+            .as_string()
+            .icontains(search.strip(), autoescape=True)
         )
-    ).all()
+    query = query.order_by(m.Question.created_at.desc(), m.Question.id.desc())
+    return (await session.scalars(query.limit(limit).offset(offset))).all()
 
 
 @router.post(
@@ -472,8 +531,11 @@ async def attempts(
     activity = await service.required(session, m.Activity, institution_id, activity_id)
     teacher = await group_access(session, user.id, institution_id, activity.group_id)
     query = (
-        select(m.Attempt)
-        .where(m.Attempt.activity_id == activity_id)
+        select(m.Attempt.id, m.Attempt.student_id, m.Attempt.number, m.Attempt.status)
+        .where(
+            m.Attempt.activity_id == activity_id,
+            m.Attempt.institution_id == institution_id,
+        )
         .order_by(m.Attempt.started_at)
         .limit(100)
     )
@@ -486,7 +548,7 @@ async def attempts(
             "number": item.number,
             "status": item.status,
         }
-        for item in (await session.scalars(query)).all()
+        for item in (await session.execute(query)).all()
     ]
 
 
@@ -640,8 +702,10 @@ async def attachment_url(
 ):
     from app.classroom.storage import signed_url
 
-    rows = await service.attachment_list(session, user.id, institution_id, activity_id)
-    item = next((row for row in rows if row.id == attachment_id), None)
+    rows = await service.attachment_list(
+        session, user.id, institution_id, activity_id, attachment_id=attachment_id
+    )
+    item = rows[0] if rows else None
     if item is None:
         raise HTTPException(404, "Attachment unavailable")
     return {"url": await signed_url(item.object_key), "expires_in": 60}
@@ -683,20 +747,60 @@ async def teacher_question_media(
 ):
     from app.classroom import storage
 
+    keys = await _teacher_question_media_keys(
+        institution_id, group_id, question_id, [media_id], session, user
+    )
+    return {"url": await storage.signed_url(keys[media_id]), "remaining": None}
+
+
+async def _teacher_question_media_keys(
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    question_id: uuid.UUID,
+    media_ids: list[uuid.UUID],
+    session: Session,
+    user: User,
+):
     await group_access(session, user.id, institution_id, group_id, write=True)
     question = await service.required(session, m.Question, institution_id, question_id)
     if question.author_id != user.id:
         raise HTTPException(404, "Question unavailable")
-    entry = next(
-        (m for m in question.content.get("media", []) if m["id"] == str(media_id)), None
+    entries = {entry["id"]: entry for entry in question.content.get("media", [])}
+    keys: dict[uuid.UUID, str] = {}
+    for media_id in media_ids:
+        entry = entries.get(str(media_id))
+        if not entry:
+            raise HTTPException(404, "Question media unavailable")
+        source_group = entry.get("group_id") or question.content["media_group_id"]
+        keys[media_id] = (
+            f"{institution_id}/{source_group}/questions/{entry['kind']}/{media_id}"
+        )
+    return keys
+
+
+@router.post(
+    "/classrooms/{group_id}/questions/{question_id}/media",
+    response_model=s.PreviewMediaOut,
+)
+async def teacher_question_media_batch(
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    question_id: uuid.UUID,
+    data: s.PreviewMediaIn,
+    session: Session,
+    user: User,
+):
+    from app.classroom import storage
+
+    keys = await _teacher_question_media_keys(
+        institution_id, group_id, question_id, data.media_ids, session, user
     )
-    if not entry:
-        raise HTTPException(404, "Question media unavailable")
-    source_group = entry.get("group_id") or question.content["media_group_id"]
-    url = await storage.signed_url(
-        f"{institution_id}/{source_group}/questions/{entry['kind']}/{media_id}"
-    )
-    return {"url": url, "remaining": None}
+    urls = await storage.signed_urls(list(keys.values()))
+    return {
+        "urls": {
+            str(media_id): urls[key] for media_id, key in keys.items() if key in urls
+        }
+    }
 
 
 @router.post("/attempts/{attempt_id}/questions/{question_id}/media/{media_id}")

@@ -589,6 +589,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/activities/{activity_id}/preview/questions/{question_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Preview Answer */
+        post: operations["check_preview_answer_api_v1_institutions__institution_id__activities__activity_id__preview_questions__question_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/activities/{activity_id}/publish": {
         parameters: {
             query?: never;
@@ -915,6 +932,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/activity-summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity Summaries */
+        get: operations["activity_summaries_api_v1_institutions__institution_id__classrooms__group_id__activity_summaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/classrooms/{group_id}/participants": {
         parameters: {
             query?: never;
@@ -995,6 +1029,23 @@ export interface paths {
         put?: never;
         /** Question */
         post: operations["question_api_v1_institutions__institution_id__classrooms__group_id__questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/questions/{question_id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Teacher Question Media Batch */
+        post: operations["teacher_question_media_batch_api_v1_institutions__institution_id__classrooms__group_id__questions__question_id__media_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3308,6 +3359,11 @@ export interface components {
              */
             rubric: string;
             /**
+             * Show Solutions On Submit
+             * @default false
+             */
+            show_solutions_on_submit: boolean;
+            /**
              * Submission Mode
              * @default individual
              * @enum {string}
@@ -3336,6 +3392,20 @@ export interface components {
             revision: number;
             /** Status */
             status: string;
+        };
+        /** ActivitySummaryOut */
+        ActivitySummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** AnalyticsOut */
         AnalyticsOut: {
@@ -3459,6 +3529,10 @@ export interface components {
              * Format: date-time
              */
             server_time: string;
+            /** Solutions */
+            solutions?: {
+                [key: string]: string[];
+            } | null;
             /** Status */
             status: string;
         };
@@ -5005,6 +5079,20 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** InstitutionScopeOut */
+        InstitutionScopeOut: {
+            /** Can Manage Academic */
+            can_manage_academic: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
         /** InvitationAcceptIn */
         InvitationAcceptIn: {
             /** Token */
@@ -5123,6 +5211,13 @@ export interface components {
             /** Relationship Type */
             relationship_type: string;
         };
+        /** MatchingOrder */
+        MatchingOrder: {
+            /** Categories */
+            categories: string[];
+            /** Options */
+            options: string[];
+        };
         /** MonitoredAttempt */
         MonitoredAttempt: {
             /** Answered */
@@ -5185,7 +5280,7 @@ export interface components {
         /** MyContextOut */
         MyContextOut: {
             /** Institutions */
-            institutions: components["schemas"]["ScopeOut"][];
+            institutions: components["schemas"]["InstitutionScopeOut"][];
             /** Organizations */
             organizations: components["schemas"]["OrganizationScopeOut"][];
         };
@@ -5427,6 +5522,37 @@ export interface components {
             /** Can Verify Organizations */
             can_verify_organizations: boolean;
         };
+        /** PreviewAnswerIn */
+        PreviewAnswerIn: {
+            /** Answer */
+            answer: string | string[] | {
+                [key: string]: string;
+            };
+        };
+        /** PreviewAnswerOut */
+        PreviewAnswerOut: {
+            /** Pair Results */
+            pair_results?: {
+                [key: string]: boolean;
+            } | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "correct" | "incorrect" | "manual";
+        };
+        /** PreviewMediaIn */
+        PreviewMediaIn: {
+            /** Media Ids */
+            media_ids: string[];
+        };
+        /** PreviewMediaOut */
+        PreviewMediaOut: {
+            /** Urls */
+            urls: {
+                [key: string]: string;
+            };
+        };
         /** ProfileLookupIn */
         ProfileLookupIn: {
             /** Email */
@@ -5587,6 +5713,7 @@ export interface components {
              * @enum {string}
              */
             kind: "single" | "multiple" | "matching" | "short" | "essay";
+            matching_order?: components["schemas"]["MatchingOrder"] | null;
             /** Media */
             media?: components["schemas"]["QuestionMedia"][];
             /** Objectives */
@@ -5949,18 +6076,6 @@ export interface components {
              * Format: uuid
              */
             version_id: string;
-        };
-        /** ScopeOut */
-        ScopeOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Status */
-            status: string;
         };
         /** SectionAssignmentsIn */
         SectionAssignmentsIn: {
@@ -8016,7 +8131,9 @@ export interface operations {
     };
     preview_api_v1_institutions__institution_id__activities__activity_id__preview_get: {
         parameters: {
-            query?: never;
+            query?: {
+                exam_document?: boolean;
+            };
             header?: never;
             path: {
                 institution_id: string;
@@ -8033,6 +8150,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_preview_answer_api_v1_institutions__institution_id__activities__activity_id__preview_questions__question_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                activity_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewAnswerOut"];
                 };
             };
             /** @description Validation Error */
@@ -8791,6 +8945,40 @@ export interface operations {
             };
         };
     };
+    activity_summaries_api_v1_institutions__institution_id__classrooms__group_id__activity_summaries_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     participant_api_v1_institutions__institution_id__classrooms__group_id__participants_put: {
         parameters: {
             query?: never;
@@ -8933,6 +9121,9 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                search?: string | null;
+                approved_only?: boolean;
+                ids?: string[] | null;
             };
             header?: never;
             path: {
@@ -8986,6 +9177,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    teacher_question_media_batch_api_v1_institutions__institution_id__classrooms__group_id__questions__question_id__media_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMediaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewMediaOut"];
                 };
             };
             /** @description Validation Error */
@@ -11000,7 +11228,9 @@ export interface operations {
     };
     list_grades_api_v1_institutions__institution_id__groups__group_id__grades_get: {
         parameters: {
-            query?: never;
+            query?: {
+                item_id?: string | null;
+            };
             header?: never;
             path: {
                 institution_id: string;

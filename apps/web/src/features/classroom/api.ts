@@ -103,6 +103,16 @@ export const attemptSchema = z.object({
 })
 export type Attempt = z.infer<typeof attemptSchema>
 export const pathFor = (institution: string) => `/institutions/${institution}`
+const activitySummary = z.object({ id: z.guid(), title: z.string(), kind: z.string(), status: z.string() })
+export function classroomActivityOptions(institution: string, group: string, userId: string) {
+  return queryOptions({
+    queryKey: ["classroom", institution, group, "activity-list", userId],
+    queryFn: ({ signal }) => api(
+      `${pathFor(institution)}/classrooms/${group}/activity-summaries`,
+      userId, z.array(activitySummary), { signal },
+    ),
+  })
+}
 export const send = <T>(
   path: string,
   token: string,

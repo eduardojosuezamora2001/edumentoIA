@@ -151,19 +151,20 @@ async def record_grade(
 
 @router.get("/groups/{group_id}/grades", response_model=list[schemas.GradeOut])
 async def list_grades(
-    institution_id: uuid.UUID, group_id: uuid.UUID, session: Session, user: User
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    session: Session,
+    user: User,
+    item_id: uuid.UUID | None = None,
 ):
     await staff_group_access(session, user.id, institution_id, group_id)
-    return (
-        await session.scalars(
-            select(models.GradeEntry)
-            .where(
-                models.GradeEntry.group_id == group_id,
-                models.GradeEntry.institution_id == institution_id,
-            )
-            .order_by(models.GradeEntry.recorded_at)
-        )
-    ).all()
+    query = select(models.GradeEntry).where(
+        models.GradeEntry.group_id == group_id,
+        models.GradeEntry.institution_id == institution_id,
+    )
+    if item_id is not None:
+        query = query.where(models.GradeEntry.item_id == item_id)
+    return (await session.scalars(query.order_by(models.GradeEntry.recorded_at))).all()
 
 
 @router.post("/grades/{entry_id}/publish", response_model=schemas.GradeOut)

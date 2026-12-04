@@ -4,9 +4,8 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { activitySchema, pathFor } from "../classroom/api"
+import { classroomActivityOptions } from "../classroom/api"
 import { useAuth } from "../auth/provider"
-import { api } from "../institutional/api"
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { CoveragePanel } from "./CoveragePanel"
 import { MonitoringPanel } from "./MonitoringPanel"
@@ -26,11 +25,11 @@ export function InsightsPage() {
   const token = session?.user.id ?? ""
   const valid = z.guid().safeParse(institutionId).success && z.guid().safeParse(groupId).success && !!token
   const activities = useQuery({
-    queryKey: ["insights-activities", institutionId, groupId], enabled: valid && (section === "monitor" || section === "coverage"),
-    queryFn: () => api(`${pathFor(institutionId)}/classrooms/${groupId}/activities?limit=100`, token, z.array(activitySchema)),
+    ...classroomActivityOptions(institutionId, groupId, token),
+    enabled: valid && (section === "monitor" || section === "coverage"),
   })
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
-  const summaries = (activities.data ?? []).map((item) => ({ id: item.id, title: item.content.title, status: item.status, kind: item.content.kind }))
+  const summaries = activities.data ?? []
   const exams = summaries.filter((item) => (item.kind === "exam" || item.kind === "quiz") && item.status === "published")
   return <div className="flex flex-col gap-5">
     <PageHeading title={t("title")} description={t("groupScope")}

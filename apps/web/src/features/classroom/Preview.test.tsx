@@ -40,6 +40,10 @@ it("opens a preview dialog and checks the selected answer", async () => {
   expect(await within(dialog).findByText("Respuesta correcta")).toBeTruthy()
   expect(request).toHaveBeenCalledWith(expect.stringContaining(`/preview/questions/${id}/check`),
     expect.objectContaining({ method: "POST", body: '{"answer":"b"}' }))
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }))
+  fireEvent.click(screen.getByRole("button", { name: "Previsualizar evaluación" }))
+  expect(await screen.findByRole("img", { name: "Diagrama" })).toBeTruthy()
+  expect(request.mock.calls.filter(([url]) => String(url).endsWith(`/media/${id}`))).toHaveLength(1)
 })
 
 it("identifies both ends of checked matches and clears the feedback when edited", async () => {

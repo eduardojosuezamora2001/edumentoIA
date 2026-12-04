@@ -148,3 +148,30 @@ async def activity_list(
             .offset(offset)
         )
     ).all()
+
+
+async def activity_summaries(
+    session: AsyncSession,
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    teacher: bool,
+    limit: int,
+):
+    activity = models.Activity
+    query = select(
+        activity.id,
+        activity.status,
+        activity.content["title"].as_string().label("title"),
+        activity.content["kind"].as_string().label("kind"),
+    ).where(activity.institution_id == institution_id, activity.group_id == group_id)
+    if not teacher:
+        query = query.where(activity.status != "draft")
+    return (
+        (
+            await session.execute(
+                query.order_by(activity.created_at.desc(), activity.id).limit(limit)
+            )
+        )
+        .mappings()
+        .all()
+    )

@@ -12,7 +12,7 @@ import { allOptions, classroomResult, teacherOption, teachingOption } from "../a
 import { post } from "../academic/catalog-contract"
 import { useAuth } from "../auth/provider"
 import { api } from "../institutional/api"
-import { contextOptions } from "../institutional/directory"
+import { contextOptions, useManagedInstitutions } from "../institutional/directory"
 import { classroomManagementOptions } from "./api"
 
 const entity = z.object({ id: z.guid() })
@@ -26,8 +26,7 @@ export function CreateClassroomPage() {
   const [chosen, setChosen] = useState("")
   const context = useQuery({ ...contextOptions(userId), enabled: !institutionId && !!userId })
   const institutions = context.data?.institutions.filter(item => item.status === "active") ?? []
-  const access = useQueries({ queries: institutions.map(item => classroomManagementOptions(item.id, userId)) })
-  const candidates = institutions.filter((_, index) => access[index].data?.manage)
+  const { managed: candidates, checking } = useManagedInstitutions(institutions, userId)
   const id = institutionId ?? chosen
   const valid = !!userId && z.guid().safeParse(id).success
   const permission = useQuery({ ...classroomManagementOptions(id, userId), enabled: valid })
@@ -35,7 +34,7 @@ export function CreateClassroomPage() {
     <PageHeading title={t("createClassroom")} />
     {!institutionId && <>
       <Choice name="institution" label={t("common:institution")} value={chosen} onChange={setChosen} options={candidates.map(item => ({ id: item.id, label: item.name }))} />
-      {context.isPending || access.some(item => item.isPending) ? <p role="status">{t("loading")}</p>
+      {context.isPending || checking ? <p role="status">{t("loading")}</p>
         : context.isError ? <p role="alert">{t("requestError")}</p>
         : !candidates.length && <p>{t("common:forbidden")}</p>}
     </>}

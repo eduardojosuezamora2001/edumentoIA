@@ -28,17 +28,8 @@ import { StaffPanel } from "./features/institutional/StaffPanel"
 import { InstitutionBreadcrumb, InstitutionOverview, useInstitutionDetail } from "./features/institutional/InstitutionOverview"
 import { contextOptions, regionalDirectoryOptions, type TerritoryManagement } from "./features/institutional/directory"
 import { ContextScopes } from "./features/institutional/ContextScopes"
-import { AdminPage } from "./features/institutional/AdminPage"
-import { InstitutionCatalog } from "./features/academic/InstitutionCatalog"
-import { AcademicOversight } from "./features/academic/AcademicOversight"
-import { OrganizationCatalog } from "./features/academic/OrganizationCatalog"
 import { ClassroomIndex } from "./features/classroom/ClassroomIndex"
 import { AllClassroomsPage } from "./features/classroom/ClassroomDirectory"
-import { CreateClassroomPage } from "./features/classroom/CreateClassroomPage"
-import { AttendancePage } from "./features/attendance/AttendancePage"
-import { GuardianStudentsPage } from "./features/students/GuardianStudentsPage"
-import { GradebookPage } from "./features/gradebook/GradebookPage"
-import { MyAcademicRecordPage } from "./features/students/MyAcademicRecordPage"
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
 const InsightsPage = lazy(() => import("./features/insights/InsightsPage").then((module) => ({ default: module.InsightsPage })))
@@ -47,6 +38,15 @@ const ClassroomPage = lazy(() => import("./features/classroom/ClassroomPage").th
 const AttemptPage = lazy(() => import("./features/classroom/AttemptPage").then((module) => ({ default: module.AttemptPage })))
 const CurriculumPage = lazy(() => import("./features/curriculum/CurriculumPage").then((module) => ({ default: module.CurriculumPage })))
 const StudentsPage = lazy(() => import("./features/students/StudentsPage").then((module) => ({ default: module.StudentsPage })))
+const AdminPage = lazy(() => import("./features/institutional/AdminPage").then((module) => ({ default: module.AdminPage })))
+const InstitutionCatalog = lazy(() => import("./features/academic/InstitutionCatalog").then((module) => ({ default: module.InstitutionCatalog })))
+const AcademicOversight = lazy(() => import("./features/academic/AcademicOversight").then((module) => ({ default: module.AcademicOversight })))
+const OrganizationCatalog = lazy(() => import("./features/academic/OrganizationCatalog").then((module) => ({ default: module.OrganizationCatalog })))
+const CreateClassroomPage = lazy(() => import("./features/classroom/CreateClassroomPage").then((module) => ({ default: module.CreateClassroomPage })))
+const AttendancePage = lazy(() => import("./features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })))
+const GuardianStudentsPage = lazy(() => import("./features/students/GuardianStudentsPage").then((module) => ({ default: module.GuardianStudentsPage })))
+const GradebookPage = lazy(() => import("./features/gradebook/GradebookPage").then((module) => ({ default: module.GradebookPage })))
+const MyAcademicRecordPage = lazy(() => import("./features/students/MyAcademicRecordPage").then((module) => ({ default: module.MyAcademicRecordPage })))
 const inputClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const panelClass = "rounded-lg border border-border bg-card p-5"
 

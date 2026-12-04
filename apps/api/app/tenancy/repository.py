@@ -9,10 +9,12 @@ from app.academic.catalog_policy import CATALOG_PERMISSION
 from app.identity_access.models import (
     DirectorAssignment,
     InstitutionMembership,
+    InstitutionMembershipRole,
     OrganizationMembership,
     OrganizationMembershipRole,
     Profile,
     Role,
+    RolePermission,
     now_utc,
 )
 from app.identity_access.policies import organization_permission_query
@@ -61,7 +63,7 @@ async def pending_director_transfers(
 
 async def visible_scopes(
     session: AsyncSession, user_id: uuid.UUID
-) -> tuple[Sequence[RowMapping], Sequence[Institution]]:
+) -> tuple[Sequence[RowMapping], Sequence[RowMapping]]:
     catalog_memberships = organization_permission_query(
         user_id, CATALOG_PERMISSION
     ).correlate(None)
@@ -114,27 +116,48 @@ async def visible_scopes(
         .mappings()
         .all()
     )
-    institutions = (
-        await session.scalars(
-            select(Institution)
-            .join(
-                InstitutionMembership,
-                InstitutionMembership.institution_id == Institution.id,
-            )
-            .join(
-                GoverningOrganization,
-                GoverningOrganization.id == Institution.governing_organization_id,
-            )
-            .where(
-                InstitutionMembership.user_id == user_id,
-                InstitutionMembership.status == "active",
-                Institution.status.in_(("active", "pending_setup")),
-                GoverningOrganization.status == "active",
-            )
-            .order_by(Institution.name, Institution.id)
-            .limit(100)
+    can_manage_academic = and_(
+        Institution.status == "active",
+        select(InstitutionMembershipRole.membership_id)
+        .join(Role, Role.id == InstitutionMembershipRole.role_id)
+        .join(RolePermission, RolePermission.role_id == Role.id)
+        .where(
+            InstitutionMembershipRole.membership_id == InstitutionMembership.id,
+            Role.scope_type == "institution",
+            RolePermission.permission == "academic:manage",
         )
-    ).all()
+        .exists(),
+    )
+    institutions = (
+        (
+            await session.execute(
+                select(
+                    Institution.id,
+                    Institution.name,
+                    Institution.status,
+                    can_manage_academic.label("can_manage_academic"),
+                )
+                .join(
+                    InstitutionMembership,
+                    InstitutionMembership.institution_id == Institution.id,
+                )
+                .join(
+                    GoverningOrganization,
+                    GoverningOrganization.id == Institution.governing_organization_id,
+                )
+                .where(
+                    InstitutionMembership.user_id == user_id,
+                    InstitutionMembership.status == "active",
+                    Institution.status.in_(("active", "pending_setup")),
+                    GoverningOrganization.status == "active",
+                )
+                .order_by(Institution.name, Institution.id)
+                .limit(100)
+            )
+        )
+        .mappings()
+        .all()
+    )
     return organizations, institutions
 
 

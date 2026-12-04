@@ -1,7 +1,7 @@
 import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon } from "@hugeicons/core-free-icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, NavLink, matchPath, useLocation } from "react-router-dom"
@@ -14,8 +14,7 @@ import {
   SidebarRail, useSidebar,
 } from "@workspace/ui/components/sidebar"
 import { api } from "../features/institutional/api"
-import { contextOptions, directoryPresenceOptions } from "../features/institutional/directory"
-import { classroomManagementOptions } from "../features/classroom/api"
+import { contextOptions, directoryPresenceOptions, useManagedInstitutions } from "../features/institutional/directory"
 import { BrandMark } from "./BrandMark"
 
 const capabilities = z.object({ can_verify_organizations: z.boolean() })
@@ -55,10 +54,7 @@ export function AppSidebar({ userId, email, onSignOut }: { userId: string; email
   const context = useQuery(contextOptions(userId))
   const institutions = useQuery(directoryPresenceOptions(userId))
   const activeInstitutions = context.data?.institutions.filter(item => item.status === "active") ?? []
-  const academicAccess = useQueries({
-    queries: activeInstitutions.map(item => classroomManagementOptions(item.id, userId)),
-  })
-  const managedInstitutions = activeInstitutions.filter((_, index) => academicAccess[index]?.data?.manage)
+  const { managed: managedInstitutions } = useManagedInstitutions(activeInstitutions, userId)
   const admin = useQuery({
     queryKey: ["platform-capabilities", userId],
     queryFn: ({ signal }) => api("/me/platform-capabilities", userId, capabilities, { signal }),

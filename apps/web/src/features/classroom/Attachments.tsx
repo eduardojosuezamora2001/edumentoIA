@@ -26,9 +26,10 @@ export function Attachments({
   const cache = useQueryClient()
   const [error, setError] = useState(false)
   const path = `${pathFor(institution)}/activities/${activity}/attachments`
+  const filesKey = ["attachments", institution, activity, token] as const
   const files = useQuery({
-    queryKey: ["attachments", activity],
-    queryFn: () =>
+    queryKey: filesKey,
+    queryFn: ({ signal }) =>
       api(
         path,
         token,
@@ -40,7 +41,7 @@ export function Attachments({
             mine: z.boolean(),
             purpose: z.string(),
           })
-        )
+        ), { signal }
       ),
   })
   const send = useMutation({
@@ -61,7 +62,7 @@ export function Attachments({
       if (!response.ok) throw new ApiError(response.status)
     },
     onSuccess: () =>
-      cache.invalidateQueries({ queryKey: ["attachments", activity] }),
+      cache.invalidateQueries({ queryKey: filesKey }),
   })
   async function open(id: string) {
     try {

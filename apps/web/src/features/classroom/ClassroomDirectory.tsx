@@ -12,8 +12,8 @@ import { Input } from "@workspace/ui/components/input"
 import { FilterLayout } from "../../components/FilterLayout"
 import { FolioBand } from "../../components/FolioBand"
 import { useAuth } from "../auth/provider"
-import { contextOptions } from "../institutional/directory"
-import { classroomManagementOptions, classroomOptions, pathFor, type ClassroomListItem } from "./api"
+import { contextOptions, useManagedInstitutions } from "../institutional/directory"
+import { classroomOptions, pathFor, type ClassroomListItem } from "./api"
 
 type Classroom = ClassroomListItem & { institutionId: string; institutionName?: string }
 type Institution = { id: string; name: string }
@@ -125,9 +125,8 @@ export function AllClassroomsPage() {
   const context = useQuery({ ...contextOptions(userId), enabled: !!userId })
   const oversight = context.data?.organizations.find(item => item.can_read_academic_directory)
   const institutions = (context.data?.institutions ?? []).filter(item => item.status === "active")
-  const access = useQueries({ queries: institutions.map(item => classroomManagementOptions(item.id, userId)) })
-  const managed = institutions.filter((_, index) => access[index].data?.manage)
-  const checkingAccess = context.isPending || access.some(item => item.isPending)
+  const { managed, checking } = useManagedInstitutions(institutions, userId)
+  const checkingAccess = context.isPending || checking
   const queries = useQueries({ queries: institutions.map(item => ({
     ...classroomOptions(item.id, userId), enabled: !oversight && !checkingAccess && !managed.length,
   })) })

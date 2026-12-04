@@ -124,9 +124,11 @@ function ResultsList({
   group: string
 }) {
   const { t } = useTranslation("classroom")
+  const [expanded, setExpanded] = useState(false)
   const rows = useQuery({
-    queryKey: ["activity-attempts", activity.id],
-    queryFn: () =>
+    queryKey: ["activity-attempts", institution, activity.id, token],
+    enabled: expanded,
+    queryFn: ({ signal }) =>
       api(
         `${pathFor(institution)}/activities/${activity.id}/attempts`,
         token,
@@ -137,11 +139,11 @@ function ResultsList({
             number: z.number(),
             status: z.string(),
           })
-        )
+        ), { signal }
       ),
   })
   return (
-    <details>
+    <details onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary className="cursor-pointer text-sm underline">
         {t("results")}
       </summary>
@@ -191,28 +193,28 @@ export function ClassroomPage() {
   const [activityPage, setActivityPage] = useState(0)
   const [activityLimit, setActivityLimit] = useState(20)
   const [questionPage, setQuestionPage] = useState(0)
+  const [tab, setTab] = useState("activities")
   const activities = useQuery({
     queryKey: ["classroom", institutionId, groupId, activityPage, activityLimit],
-    enabled: access.isSuccess,
-    queryFn: () =>
+    enabled: access.isSuccess && tab === "activities",
+    queryFn: ({ signal }) =>
       api(
         `${base}/classrooms/${groupId}/activities?limit=${activityLimit + 1}&offset=${activityPage * activityLimit}`,
         token,
-        z.array(activitySchema)
+        z.array(activitySchema), { signal }
       ),
   })
   const questions = useQuery({
     queryKey: ["questions", institutionId, groupId, questionPage],
-    enabled: teacher,
-    queryFn: () =>
+    enabled: teacher && tab === "questions",
+    queryFn: ({ signal }) =>
       api(
         `${base}/classrooms/${groupId}/questions?limit=20&offset=${questionPage * 20}`,
         token,
-        z.array(questionSchema)
+        z.array(questionSchema), { signal }
       ),
   })
   const confirmation = useActionConfirmation()
-  const [tab, setTab] = useState("activities")
   const [activityEdit, setActivityEdit] = useState<
     Activity | null | undefined
   >()

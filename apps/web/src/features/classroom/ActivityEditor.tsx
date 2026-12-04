@@ -11,7 +11,7 @@ import { QuestionEditor, type QuestionDraftEditor } from "./QuestionEditor"
 import { StudentPreviewToggle } from "./StudentPreviewToggle"
 import { NumberNav } from "./QuestionNavigation"
 import { navigationSections, questionSection, questionSectionRank } from "./QuestionSections"
-import { useId, useRef, useState, type FormEvent } from "react"
+import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
@@ -67,31 +67,37 @@ export function ActivityEditor({
   const [bankPage, setBankPage] = useState(1)
   const bankSearchId = useId()
   const activityFormId = useId()
-  const bankQuery = useQuery({
-    queryKey: ["questions", institution, group, "activity-bank"],
-    enabled: edit !== null && mode === "questions" && (bankOpen || selection.length > 0),
-    queryFn: async ({ signal }) => {
-      const items: Question[] = []
-      const limit = 100
-      for (let offset = 0; ; offset += limit) {
-        const page = await api(
-          `${pathFor(institution)}/classrooms/${group}/questions?limit=${limit}&offset=${offset}`,
-          token,
-          z.array(questionSchema),
-          { signal }
-        )
-        items.push(...page)
-        if (page.length < limit) return items
-      }
+  const [term, setTerm] = useState("")
+  const searchPending = bankSearch.trim() !== term
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTerm(bankSearch.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [bankSearch])
+  const bankPath = `${pathFor(institution)}/classrooms/${group}/questions`
+  const selectedIds = [...new Set(selection.map(({ question_id }) => question_id))].sort()
+  const selectedQuery = useQuery<Question[]>({
+    queryKey: ["questions", institution, group, "activity-selection", token, selectedIds],
+    enabled: edit !== null && mode === "questions" && selectedIds.length > 0,
+    placeholderData: previous => previous,
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ limit: String(selectedIds.length) })
+      for (const id of selectedIds) params.append("ids", id)
+      return api(`${bankPath}?${params}`, token, z.array(questionSchema), { signal })
     },
   })
-  const bank = [
-    ...created,
-    ...(bankQuery.data ?? questions).filter((q) => !created.some((newQ) => newQ.id === q.id)),
-  ]
-  const term = bankSearch.trim().toLocaleLowerCase()
-  const matches = bank.filter((question) => question.content.state === "approved" &&
-    question.content.prompt.toLocaleLowerCase().includes(term))
+  const bankQuery = useQuery({
+    queryKey: ["questions", institution, group, "activity-bank", token, term, bankPage, bankLimit],
+    enabled: edit !== null && mode === "questions" && bankOpen && !searchPending,
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({
+        limit: String(bankLimit + 1), offset: String((bankPage - 1) * bankLimit), approved_only: "true",
+      })
+      if (term) params.set("search", term)
+      return api(`${bankPath}?${params}`, token, z.array(questionSchema), { signal })
+    },
+  })
+  const bank = [...questions, ...(bankQuery.data ?? []), ...(selectedQuery.data ?? []), ...created]
+  const matches = bankQuery.data ?? []
   const bankById = new Map(bank.map((question) => [question.id, question]))
   const sectionOf = (id: string) => questionSection(bankById.get(id)?.content)
   const orderedSelection = [...selection].sort((a, b) =>
@@ -273,18 +279,18 @@ export function ActivityEditor({
                 onLimitChange={(limit) => { setBankLimit(limit); setBankPage(1) }}
                 page={bankPage}
                 hasPrevious={bankPage > 1}
-                hasNext={bankPage * bankLimit < matches.length}
+                hasNext={matches.length > bankLimit}
                 previous={() => setBankPage((page) => page - 1)}
                 next={() => setBankPage((page) => page + 1)}
-                loading={bankQuery.isFetching}
+                loading={bankQuery.isFetching || searchPending}
                 filters={<Field>
                   <FieldLabel htmlFor={bankSearchId}>{t("searchQuestionBank")}</FieldLabel>
-                  <Input id={bankSearchId} type="search" value={bankSearch}
+                  <Input id={bankSearchId} type="search" maxLength={200} value={bankSearch}
                     onChange={(event) => { setBankSearch(event.target.value); setBankPage(1) }} />
                 </Field>}
-                results={bankQuery.isPending ? <p role="status" className="p-4">{t("loading")}</p>
+                results={bankQuery.isPending || searchPending ? <p role="status" className="p-4">{t("loading")}</p>
                   : bankQuery.isError ? <p role="alert" className="p-4">{t("requestError")}</p>
-                  : matches.length ? matches.slice((bankPage - 1) * bankLimit, bankPage * bankLimit).map((question) => {
+                  : matches.length ? matches.slice(0, bankLimit).map((question) => {
                     const entry = selection.find(
                       (item) => item.question_id === question.id
                     )
@@ -377,9 +383,7 @@ export function ActivityEditor({
                       <span>
                         {index + 1}.{" "}
                         {
-                          bank.find(
-                            (question) => question.id === item.question_id
-                          )?.content.prompt
+                          bankById.get(item.question_id)?.content.prompt
                         }
                       </span>
                       <Button
@@ -583,9 +587,9 @@ export function ActivityEditor({
       </form>
       {editingQuestions && [...selection.map(({ question_id }) => question_id), ...(adding ? ["new"] : [])].map((id) => {
         if (id !== activeEditor && !visited.includes(id)) return null
-        const question = bank.find((item) => item.id === id)
+        const question = bankById.get(id)
         if (id !== "new" && !question) return id === activeEditor
-          ? <p key={id} role="status">{t(bankQuery.isFetching ? "loading" : "requestError")}</p>
+          ? <p key={id} role="status">{t(selectedQuery.isFetching ? "loading" : "requestError")}</p>
           : null
         return (
           <div key={id} hidden={id !== activeEditor}>
@@ -594,6 +598,7 @@ export function ActivityEditor({
               group={group}
               token={token}
               edit={question ?? null}
+              mediaEnabled={id === activeEditor}
               initialPoints={selection.find((item) => item.question_id === id)?.points}
               subjectId={subjectId}
               studentPreview={preview}

@@ -1,3 +1,7 @@
+from contextlib import asynccontextmanager
+from time import perf_counter
+
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
@@ -9,6 +13,7 @@ from app.academic.catalog_router import router as academic_catalog_router
 from app.academic.router import router as academic_router
 from app.attendance.router import router as attendance_router
 from app.classroom.router import router as classroom_router
+from app.classroom.storage import bind_storage_client
 from app.core.config import get_settings
 from app.documents_rag.router import router as curriculum_router
 from app.gradebook import models as gradebook_models  # noqa: F401
@@ -24,9 +29,16 @@ from app.tenancy.router import router as tenancy_router
 from app.tenancy.territorial_router import router as territorial_router
 
 
+@asynccontextmanager
+async def lifespan(api: FastAPI):
+    async with httpx.AsyncClient(timeout=15) as client:
+        api.state.classroom_storage_client = client
+        yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
-    api = FastAPI(title="EduMentor AI API")
+    api = FastAPI(title="EduMentor AI API", lifespan=lifespan)
 
     @api.exception_handler(RequestValidationError)
     async def redact_auth_validation(request: Request, exc: RequestValidationError):
@@ -60,7 +72,14 @@ def create_app() -> FastAPI:
                     headers={"Cache-Control": "no-store"},
                 )
 
-        response = await call_next(request)
+        start = perf_counter()
+        with bind_storage_client(
+            getattr(request.app.state, "classroom_storage_client", None)
+        ):
+            response = await call_next(request)
+        response.headers["Server-Timing"] = (
+            f"app;dur={(perf_counter() - start) * 1000:.1f}"
+        )
         response.headers["Cache-Control"] = "no-store"
         return response
 

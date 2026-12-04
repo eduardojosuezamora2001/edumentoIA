@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query"
+import { queryOptions, useQueries } from "@tanstack/react-query"
 import { z } from "zod"
 import { api, institutionSchema } from "./api"
+import { classroomManagementOptions } from "../classroom/api"
 
 const scope = z.object({ id: z.guid(), name: z.string(), status: z.string() })
 const organizationScope = scope.extend({
@@ -8,7 +9,19 @@ const organizationScope = scope.extend({
   can_manage_catalog: z.boolean().optional(),
   can_read_academic_directory: z.boolean().optional(),
 })
-const context = z.object({ organizations: z.array(organizationScope), institutions: z.array(scope) })
+const institutionScope = scope.extend({ can_manage_academic: z.boolean().optional() })
+const context = z.object({ organizations: z.array(organizationScope), institutions: z.array(institutionScope) })
+
+export function useManagedInstitutions(institutions: readonly z.infer<typeof institutionScope>[], userId: string) {
+  // Older responses do not include the permission hint.
+  const unchecked = institutions.filter(item => item.can_manage_academic === undefined)
+  const queries = useQueries({ queries: unchecked.map(item => classroomManagementOptions(item.id, userId)) })
+  const allowed = new Set(unchecked.filter((_, index) => queries[index]?.data?.manage).map(item => item.id))
+  return {
+    managed: institutions.filter(item => item.can_manage_academic ?? allowed.has(item.id)),
+    checking: queries.some(query => query.isPending),
+  }
+}
 const directoryPage = z.object({
   items: z.array(institutionSchema.extend({
     institution_type: z.string(),

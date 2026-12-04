@@ -149,6 +149,19 @@ class PreviewAnswerIn(Input):
     answer: str | list[str] | dict[str, str] = Field(max_length=5000)
 
 
+class PreviewMediaIn(Input):
+    media_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+
+
+class PreviewMediaOut(BaseModel):
+    urls: dict[str, str]
+
+
+class PreviewAnswerOut(BaseModel):
+    status: Literal["correct", "incorrect", "manual"]
+    pair_results: dict[str, bool] | None = None
+
+
 class GradeIn(Input):
     revision: int = Field(ge=0)
     question_id: uuid.UUID
@@ -186,6 +199,12 @@ class ActivityOut(EntityOut):
     status: str
     revision: int
     content: dict
+
+
+class ActivitySummaryOut(EntityOut):
+    title: str
+    kind: str
+    status: str
 
 
 class AttemptOut(EntityOut):

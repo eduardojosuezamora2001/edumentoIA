@@ -690,41 +690,53 @@ async def upload_attachment(
     return {"id": item.id, "name": item.name, "size": item.size}
 
 
-async def attachment_list(session: AsyncSession, actor, institution, activity_id):
+async def attachment_list(
+    session: AsyncSession, actor, institution, activity_id, *, attachment_id=None
+):
     activity = await required(session, m.Activity, institution, activity_id)
     teacher = await group_access(session, actor, institution, activity.group_id)
     if not teacher and activity.status == "draft":
         raise HTTPException(404, "Activity unavailable")
-    rows = (
-        await session.scalars(
-            select(m.Attachment)
-            .where(m.Attachment.activity_id == activity_id)
-            .limit(100)
+    query = select(m.Attachment).where(
+        m.Attachment.activity_id == activity_id,
+        m.Attachment.institution_id == institution,
+    )
+    if attachment_id is not None:
+        query = query.where(m.Attachment.id == attachment_id)
+    if not teacher:
+        query = query.where(
+            (m.Attachment.uploader_id == actor) | (m.Attachment.purpose == "material")
         )
-    ).all()
+    rows = (await session.scalars(query.limit(100))).all()
     # Materials are teacher uploads; student uploads remain private until submission.
-    result = []
-    for row in rows:
-        if row.uploader_id == actor:
-            result.append(row)
-            continue
-        if row.purpose == "material":
-            result.append(row)
-        elif teacher:
-            submissions = (
-                await session.scalars(
-                    select(m.Submission).where(
-                        m.Submission.activity_id == activity_id,
-                        m.Submission.owner_id == row.uploader_id,
-                    )
-                )
-            ).all()
-            if any(
-                str(row.id) in submission.content.get("attachments", [])
-                for submission in submissions
-            ):
-                result.append(row)
-    return result
+    if not teacher:
+        return rows
+    owners = {
+        row.uploader_id
+        for row in rows
+        if row.uploader_id != actor and row.purpose != "material"
+    }
+    submitted = set()
+    if owners:
+        submissions = await session.execute(
+            select(m.Submission.owner_id, m.Submission.content["attachments"]).where(
+                m.Submission.institution_id == institution,
+                m.Submission.activity_id == activity_id,
+                m.Submission.owner_id.in_(owners),
+            )
+        )
+        submitted = {
+            (owner, item)
+            for owner, attachments in submissions
+            for item in (attachments or [])
+        }
+    return [
+        row
+        for row in rows
+        if row.uploader_id == actor
+        or row.purpose == "material"
+        or (row.uploader_id, str(row.id)) in submitted
+    ]
 
 
 async def grade_submission(

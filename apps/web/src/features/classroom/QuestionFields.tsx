@@ -5,7 +5,7 @@ import { Button } from "@workspace/ui/components/button"
 import { control } from "./api"
 
 type Choice = { id: string; text: string }
-type Pair = { id: string; left: string; right: string }
+export type Pair = { id: string; left: string; right: string }
 
 type ChoiceFieldsProps = {
   displayedChoices: Choice[]

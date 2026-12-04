@@ -92,9 +92,13 @@ class OrganizationScopeOut(ScopeOut):
     can_read_academic_directory: bool = False
 
 
+class InstitutionScopeOut(ScopeOut):
+    can_manage_academic: bool
+
+
 class MyContextOut(BaseModel):
     organizations: list[OrganizationScopeOut]
-    institutions: list[ScopeOut]
+    institutions: list[InstitutionScopeOut]
 
 
 class PlatformCapabilitiesOut(BaseModel):
