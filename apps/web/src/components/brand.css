@@ -1,0 +1,48 @@
+@layer components {
+  .brand-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: .1em;
+    color: var(--primary);
+  }
+
+  .brand-mark::before,
+  .brand-mark::after {
+    content: "";
+    inline-size: .49em;
+    block-size: .74em;
+    border: .085em solid currentColor;
+  }
+
+  .brand-mark::before {
+    border-radius: .16em .04em .04em .16em;
+    transform: skewY(9deg);
+  }
+
+  .brand-mark::after {
+    border-radius: .04em .16em .16em .04em;
+    transform: skewY(-9deg);
+  }
+
+  .folio-band {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .folio-band::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block-start: -1.25rem;
+    inset-inline-end: 1.2rem;
+    inline-size: 5.35rem;
+    block-size: 6.1rem;
+    border: 1px solid currentColor;
+    border-inline-start: .35rem double currentColor;
+    border-radius: .25rem .45rem .45rem .25rem;
+    opacity: .35;
+    transform: rotate(17deg);
+  }
+}

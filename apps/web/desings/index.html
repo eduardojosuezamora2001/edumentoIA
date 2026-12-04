@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Aulas · EduMentor AI</title>
+  <script src="preview.js" defer></script>
+  <link rel="stylesheet" href="preview.css">
+  <script src="preview.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Barra lateral">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>EduMentor <small>AI</small></span></div>
+      <div class="workspace"><strong>Colegio San Luis Gonzaga</strong><span>Administración institucional</span></div>
+      <nav aria-label="Navegación principal">
+        <a data-route="/" href="http://localhost:5173/"><span aria-hidden="true">⊞</span> Resumen</a>
+        <a data-route="/requests" href="http://localhost:5173/requests"><span aria-hidden="true">✉</span> Solicitudes</a>
+        <a href="#contenido" aria-current="page"><span aria-hidden="true">▤</span> Aulas</a>
+        <a data-center="/students" href="http://localhost:5173/institutions/fc873e9b-1694-f3f5-a074-6176d1556782/students"><span aria-hidden="true">♙</span> Estudiantes</a>
+        <a data-route="/institutions" href="http://localhost:5173/institutions"><span aria-hidden="true">⌂</span> Instituciones</a>
+      </nav>
+      <div class="sidebar-footer">
+        <a data-route="/settings" href="http://localhost:5173/settings"><span aria-hidden="true">⚙</span> Configuración</a>
+        <div class="account"><span class="initials" aria-hidden="true">MC</span><div><strong>María Castro</strong><span>Cuenta de demostración</span></div></div>
+      </div>
+    </aside>
+    <div class="workarea">
+      <header class="topbar">
+        <div class="trail">
+          <button class="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Menú</button>
+          <a data-route="/institutions" href="http://localhost:5173/institutions">Instituciones</a>
+          <span aria-hidden="true">/</span><span>Aulas</span>
+        </div>
+        <div class="theme-control"><label for="theme">Tema de la muestra</label>
+          <select id="theme">
+            <option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option>
+          </select>
+        </div>
+      </header>
+      <main id="contenido" tabindex="-1">
+        <div class="heading">
+          <div><p class="context">Colegio San Luis Gonzaga</p><h1>Aulas</h1><p>Consultá los grupos del centro y organizá su horario semanal.</p></div>
+          <a class="primary" data-center="/classrooms/new" href="http://localhost:5173/institutions/fc873e9b-1694-f3f5-a074-6176d1556782/classrooms/new"><span aria-hidden="true">+</span> Crear aula</a>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Vistas de aulas">
+          <button id="tab-aulas" type="button" role="tab" aria-controls="panel-aulas" aria-selected="true">Aulas</button>
+          <button id="tab-horario" type="button" role="tab" aria-controls="panel-horario" aria-selected="false" tabindex="-1">Horario semanal</button>
+        </div>
+        <section id="panel-aulas" role="tabpanel" aria-labelledby="tab-aulas">
+          <div class="toolbar">
+            <div class="search"><label for="search">Buscar aula</label><input id="search" type="search" placeholder="Asignatura o código del grupo" autocomplete="off"></div>
+            <p id="results" role="status"></p>
+          </div>
+          <ul class="rooms" id="rooms" aria-label="Aulas"></ul>
+          <p class="notice" id="empty" hidden>No se encontraron aulas con ese nombre o código.</p>
+          <div class="pagination">
+            <label for="limit">Aulas por página <select id="limit"><option value="6">6</option><option value="12">12</option><option value="20">20</option></select></label>
+            <div><button type="button" id="previous">Anterior</button><span id="page"></span><button type="button" id="next">Siguiente</button></div>
+          </div>
+          <div class="management">
+            <div><h2>Gestionar acceso</h2><p>Administrá las participaciones de cada aula.</p></div>
+            <a class="secondary" data-center="/classrooms" href="http://localhost:5173/institutions/fc873e9b-1694-f3f5-a074-6176d1556782/classrooms">Abrir gestión en el sistema <span aria-hidden="true">↗</span></a>
+          </div>
+        </section>
+        <section id="panel-horario" class="notice" role="tabpanel" aria-labelledby="tab-horario" hidden>
+          <h2>Horario semanal</h2>
+          <p>En el sistema, entrá a la pestaña Horario semanal para consultar o asignar lecciones.</p>
+          <a class="secondary" data-center="/classrooms" href="http://localhost:5173/institutions/fc873e9b-1694-f3f5-a074-6176d1556782/classrooms">Abrir aulas en el sistema <span aria-hidden="true">↗</span></a>
+        </section>
+        <footer class="preview-note">Propuesta visual · Datos de demostración · <a href="libro-de-marca.md">Libro de marca</a></footer>
+      </main>
+    </div>
+  </div>
+  <dialog id="room-dialog" aria-labelledby="dialog-title">
+    <div><h2 id="dialog-title"></h2><p id="dialog-code"></p><p>Esta ficha ilustra el acceso a un aula. En el sistema, el personal administrador abre su vista de supervisión.</p></div>
+    <form method="dialog"><button type="submit">Volver a las aulas</button></form>
+  </dialog>
+</body>
+</html>

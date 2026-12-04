@@ -1,0 +1,55 @@
+import { z } from "zod"
+import { env } from "../../env"
+
+const sessionSchema = z.object({
+  user: z.object({ id: z.guid(), email: z.string().nullable() }),
+})
+export type BrowserSession = z.infer<typeof sessionSchema>
+export const sessionChanged = "edumentor:session-changed"
+
+async function authRequest(path: string, body?: object) {
+  return fetch(`${env.VITE_API_URL}/api/v1/auth/${path}`, {
+    method: body ? "POST" : "GET",
+    credentials: "include",
+    cache: "no-store",
+    headers: body ? {
+      "Content-Type": "application/json",
+      "X-EduMentor-Request": "1",
+    } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+async function submit(path: string, body: object, changesSession = false) {
+  try {
+    const response = await authRequest(path, body)
+    if (!response.ok) return { error: true }
+    if (changesSession) window.dispatchEvent(new Event(sessionChanged))
+    return { error: false }
+  } catch {
+    return { error: true }
+  }
+}
+
+export const browserAuth = {
+  signInWithPassword: (body: { email: string; password: string }) => submit("password", body, true),
+  signInWithOtp: (body: { email: string }) => submit("email", body),
+  exchangeCode: (code: string) => submit("callback", { code }, true),
+  signOut: () => submit("logout", {}, true),
+  async getSession() {
+    const response = await authRequest("session")
+    if (response.status === 401) return null
+    if (!response.ok) throw new Error("Session unavailable")
+    return sessionSchema.parse(await response.json())
+  },
+}
+
+export function clearLegacySession() {
+  if (!env.VITE_SUPABASE_URL) return
+  const key = `sb-${new URL(env.VITE_SUPABASE_URL).hostname.split(".")[0]}-auth-token`
+  try {
+    window.sessionStorage.removeItem(key)
+  } catch {
+    // Storage can be disabled by browser policy.
+  }
+}

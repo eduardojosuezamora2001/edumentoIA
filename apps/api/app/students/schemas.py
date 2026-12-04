@@ -1,0 +1,180 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+
+class StudentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    display_name: str = Field(min_length=2, max_length=200)
+    linked_user_id: uuid.UUID | None = None
+
+
+class StudentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    display_name: str
+    status: str
+    linked_user_id: uuid.UUID | None
+
+
+class StudentUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    display_name: str | None = Field(default=None, min_length=2, max_length=200)
+    linked_user_id: uuid.UUID | None = None
+    status: Literal["active", "inactive"] | None = None
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class StudentRevisionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    old_payload: dict
+    new_payload: dict
+    reason: str
+    changed_by: uuid.UUID
+    changed_at: datetime
+
+
+class EnrollmentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    group_id: uuid.UUID
+    special_reason: str | None = Field(default=None, min_length=3, max_length=500)
+
+
+class EnrollmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    record_id: uuid.UUID
+    group_id: uuid.UUID
+    status: Literal["active", "withdrawn", "transferred"]
+    started_at: datetime
+    ended_at: datetime | None
+    manual_origin: Literal["direct", "special"] | None = None
+
+
+class SectionPlacementIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    section_id: uuid.UUID
+    reason: str = Field(min_length=3, max_length=500)
+    optional_groups: set[uuid.UUID] = Field(default_factory=set, max_length=100)
+    excluded_groups: set[uuid.UUID] = Field(default_factory=set, max_length=100)
+
+
+class SectionTransferIn(SectionPlacementIn):
+    previous_id: uuid.UUID
+
+
+class GroupTransferIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    group_id: uuid.UUID
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class GroupTransferOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    source_id: uuid.UUID
+    destination_id: uuid.UUID
+    decided_by: uuid.UUID
+    effective_at: datetime
+    reason: str
+
+
+class SectionMembershipOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    section_id: uuid.UUID
+    period_id: uuid.UUID
+    previous_id: uuid.UUID | None
+    started_at: datetime
+    ended_at: datetime | None
+    assigned_by: uuid.UUID
+    reason: str
+
+
+class SectionTransferPreview(BaseModel):
+    kept: list[uuid.UUID]
+    closed: list[uuid.UUID]
+    added: list[uuid.UUID]
+    conflicts: list[
+        Literal[
+            "active_attempt",
+            "published_grade",
+            "unavailable_group",
+            "group_capacity",
+            "closed_group",
+        ]
+    ]
+
+
+class GuardianLinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    guardian_user_id: uuid.UUID
+    relationship_type: str = Field(min_length=2, max_length=80)
+    evidence_ref: str = Field(min_length=3, max_length=1000)
+    can_view_attendance: bool = False
+    can_view_grades: bool = False
+
+
+class GuardianLinkUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    relationship_type: str = Field(min_length=2, max_length=80)
+    evidence_ref: str = Field(min_length=3, max_length=1000)
+    can_view_attendance: bool
+    can_view_grades: bool
+
+
+class GuardianLinkOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    record_id: uuid.UUID
+    guardian_user_id: uuid.UUID
+    relationship_type: str
+    can_view_attendance: bool
+    can_view_grades: bool
+    status: Literal["active", "revoked"]
+    verified_at: datetime
+    revoked_at: datetime | None
+
+
+class LinkedStudentOut(BaseModel):
+    record_id: uuid.UUID
+    display_name: str
+    relationship_type: str
+    can_view_attendance: bool
+    can_view_grades: bool
+
+
+class LinkedAttendanceOut(BaseModel):
+    occurs_on: date
+    status: Literal["present", "absent", "late"]
+    justified: bool
+
+
+class PublishedGradeOut(BaseModel):
+    group_id: uuid.UUID
+    activity_id: uuid.UUID
+    activity_title: str
+    points: Decimal
+    max_points: Decimal
+    recorded_at: datetime
+
+
+Category = Literal["very_minor", "minor", "serious", "very_serious", "critical"]
+
+
+class ConductReportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    category: Category
+    occurred_at: AwareDatetime
+    description: str = Field(min_length=10, max_length=4000)
+    proposed_action: str | None = Field(default=None, min_length=3, max_length=1500)
+
+
+class ConductReportOut(ConductReportIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    created_at: datetime
+    reference_points: int

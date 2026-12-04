@@ -1,0 +1,237 @@
+import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon } from "@hugeicons/core-free-icons"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { useQueries, useQuery } from "@tanstack/react-query"
+import { useState, type ComponentProps, type ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+import { Link, NavLink, matchPath, useLocation } from "react-router-dom"
+import { z } from "zod"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
+  SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
+  SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem,
+  SidebarRail, useSidebar,
+} from "@workspace/ui/components/sidebar"
+import { api } from "../features/institutional/api"
+import { contextOptions, directoryPresenceOptions } from "../features/institutional/directory"
+import { classroomManagementOptions } from "../features/classroom/api"
+import { BrandMark } from "./BrandMark"
+
+const capabilities = z.object({ can_verify_organizations: z.boolean() })
+
+function SidebarSection({ label, icon, active, children }: {
+  label: string
+  icon: ComponentProps<typeof HugeiconsIcon>["icon"]
+  active: boolean
+  children: ReactNode
+}) {
+  const { isMobile, state, setOpen } = useSidebar()
+  const [expanded, setExpanded] = useState<boolean>()
+  const iconOnly = !isMobile && state === "collapsed"
+
+  return (
+    <Collapsible render={<SidebarMenuItem />} open={!iconOnly && (expanded ?? active)}
+      onOpenChange={next => {
+        if (iconOnly) setOpen(true)
+        setExpanded(next)
+      }}>
+      <CollapsibleTrigger render={<SidebarMenuButton isActive={active} tooltip={label} />}
+        aria-label={label} className="group/section-trigger">
+        <HugeiconsIcon icon={icon} aria-hidden="true" />
+        <span className="truncate">{label}</span>
+        <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true"
+          className="ml-auto motion-safe:transition-transform group-aria-expanded/section-trigger:rotate-90" />
+      </CollapsibleTrigger>
+      <CollapsibleContent render={<SidebarMenuSub />}>{children}</CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+export function AppSidebar({ userId, email, onSignOut }: { userId: string; email: string | null; onSignOut: () => void }) {
+  const { t } = useTranslation()
+  const { pathname, search } = useLocation()
+  const { setOpenMobile } = useSidebar()
+  const context = useQuery(contextOptions(userId))
+  const institutions = useQuery(directoryPresenceOptions(userId))
+  const activeInstitutions = context.data?.institutions.filter(item => item.status === "active") ?? []
+  const academicAccess = useQueries({
+    queries: activeInstitutions.map(item => classroomManagementOptions(item.id, userId)),
+  })
+  const managedInstitutions = activeInstitutions.filter((_, index) => academicAccess[index]?.data?.manage)
+  const admin = useQuery({
+    queryKey: ["platform-capabilities", userId],
+    queryFn: ({ signal }) => api("/me/platform-capabilities", userId, capabilities, { signal }),
+  })
+  const organizations = context.data?.organizations ?? []
+  const catalogOrganizations = organizations.filter(item => item.can_manage_catalog)
+  const oversightOrganizations = organizations.filter(item => item.can_read_academic_directory)
+  const isOversightPath = !!matchPath("/organizations/:organizationId/academic-oversight", pathname)
+  const organizationId = matchPath("/organizations/:organizationId/*", pathname)?.params.organizationId
+  const selectedOrganization = organizations.find(item => item.id === organizationId)
+  const institutionId = matchPath("/institutions/:institutionId/*", pathname)?.params.institutionId
+  const namedInstitution = activeInstitutions.find(item => item.id === institutionId)
+    ?? (!institutionId && !organizationId && activeInstitutions.length === 1 ? activeInstitutions[0] : undefined)
+  const isCatalogPath = !!matchPath("/organizations/:organizationId/academic-catalog", pathname)
+  const closeMobile = () => setOpenMobile(false)
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="px-3 pt-4 group-data-[collapsible=icon]:px-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" render={<Link to="/" onClick={closeMobile} />} aria-label="EduMentor AI" tooltip="EduMentor AI">
+              <BrandMark className="text-xl" />
+              <span className="truncate text-lg font-extrabold tracking-tight">EduMentor <small className="text-primary">AI</small></span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        {namedInstitution && <div className="mt-1 grid gap-0.5 border-y px-2 py-3 group-data-[collapsible=icon]:hidden">
+          <span className="truncate text-sm font-semibold" title={namedInstitution.name}>{namedInstitution.name}</span>
+          <span className="text-xs text-muted-foreground">{t("institution")}</span>
+        </div>}
+      </SidebarHeader>
+      <SidebarContent role="navigation" aria-label={t("navigation")}>
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("navigation")}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton render={<NavLink to="/" end onClick={closeMobile} />} isActive={pathname === "/"} aria-label={t("overview")} tooltip={t("overview")}>
+                  <HugeiconsIcon icon={DashboardSquare01Icon} aria-hidden="true" />
+                  <span>{t("overview")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton render={<NavLink to="/requests" onClick={closeMobile} />} isActive={pathname === "/requests"} aria-label={t("requests")} tooltip={t("requests")}>
+                  <HugeiconsIcon icon={Mail01Icon} aria-hidden="true" />
+                  <span>{t("requests")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {admin.data?.can_verify_organizations ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton render={<NavLink to="/admin" onClick={closeMobile} />} isActive={pathname === "/admin"} aria-label={t("adminTitle")} tooltip={t("adminTitle")}>
+                    <HugeiconsIcon icon={Shield01Icon} aria-hidden="true" />
+                    <span>{t("adminTitle")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
+              {oversightOrganizations.length === 0 && <SidebarMenuItem>
+                <SidebarMenuButton render={<NavLink to="/classrooms" end onClick={closeMobile} />}
+                  isActive={!!matchPath("/classrooms", pathname) || !!matchPath("/institutions/:institutionId/classrooms/*", pathname)}
+                  aria-label={t("academic:classroomsTab")} tooltip={t("academic:classroomsTab")}>
+                  <HugeiconsIcon icon={BookOpen01Icon} aria-hidden="true" />
+                  <span>{t("academic:classroomsTab")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>}
+              {managedInstitutions.length > 0 && (
+                <SidebarSection label={t("students:studentsNavigation")} icon={StudentIcon}
+                  active={managedInstitutions.some(item => !!matchPath(`/institutions/${item.id}/students/*`, pathname))}>
+                  {managedInstitutions.map(item => {
+                    const path = `/institutions/${item.id}/students`
+                    return <SidebarMenuSubItem key={item.id}>
+                      <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />} isActive={pathname === path}>
+                        <span>{managedInstitutions.length === 1 ? t("students:studentDirectory") : item.name}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  })}
+                </SidebarSection>
+              )}
+              {oversightOrganizations.length > 0 && (
+                <SidebarSection label={t("oversightNav")} icon={Shield01Icon} active={isOversightPath}>
+                  {oversightOrganizations.flatMap(org => {
+                    const path = `/organizations/${org.id}/academic-oversight`
+                    return (["students", "teachers", "employees", "centers"] as const).map(section => (
+                      <SidebarMenuSubItem key={org.id + section}>
+                        <SidebarMenuSubButton render={<NavLink to={path + "?section=" + section} onClick={closeMobile} />}
+                          isActive={pathname === path && (new URLSearchParams(search).get("section") ?? "centers") === section}>
+                          <span>{t(`oversightSection.${section}`)}{oversightOrganizations.length > 1 ? ` · ${org.name}` : ""}</span>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))
+                  })}
+                </SidebarSection>
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        {organizations.length > 0 ? (
+          <SidebarGroup>
+            {selectedOrganization && <SidebarGroupLabel className="truncate">{selectedOrganization.name}</SidebarGroupLabel>}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarSection label={t("organizations")} icon={BankIcon} active={!!selectedOrganization && !isCatalogPath}>
+                  {organizations.map(org => (
+                    <SidebarMenuSubItem key={org.id}>
+                      <SidebarMenuSubButton render={<NavLink to={`/organizations/${org.id}`} end onClick={closeMobile} />}
+                        isActive={organizationId === org.id && !isCatalogPath}>
+                        <span>{org.name}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarSection>
+                {catalogOrganizations.length > 0 && (
+                  <SidebarSection label={t("academic:catalogsSidebar")} icon={BookOpen01Icon} active={isCatalogPath}>
+                    {catalogOrganizations.map(org => {
+                      const path = `/organizations/${org.id}/academic-catalog`
+                      return <SidebarMenuSubItem key={org.id}>
+                        <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />}
+                          isActive={pathname === path} aria-label={t("academic:catalogSidebarFor", { organization: org.name })}>
+                          <span>{org.name}</span>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    })}
+                  </SidebarSection>
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
+        {institutions.data ? (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton render={<NavLink to="/institutions" onClick={closeMobile} />} isActive={!!matchPath("/institutions/*", pathname)} aria-label={t("institutions")} tooltip={t("institutions")}>
+                    <HugeiconsIcon icon={Building03Icon} aria-hidden="true" />
+                    <span>{t("institutions")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
+      </SidebarContent>
+      <SidebarFooter className="border-t px-3 py-3 group-data-[collapsible=icon]:px-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton render={<NavLink to="/settings" onClick={closeMobile} />} isActive={pathname === "/settings"} tooltip={t("workspaceSettings")}>
+              <HugeiconsIcon icon={Settings01Icon} aria-hidden="true" />
+              <span>{t("workspaceSettings")}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" tooltip={t("accountMenu")} />} aria-label={t("accountMenu")}>
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-folio-jade text-xs font-semibold text-folio-jade-ink">
+                  {email?.slice(0, 2).toUpperCase() || "?"}
+                </span>
+                <span className="grid min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
+                  <span className="truncate font-medium">{t("accountMenu")}</span>
+                  {email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
+                </span>
+                <span aria-hidden="true" className="group-data-[collapsible=icon]:hidden">⋮</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={onSignOut}>{t("signOut")}</DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  )
+}

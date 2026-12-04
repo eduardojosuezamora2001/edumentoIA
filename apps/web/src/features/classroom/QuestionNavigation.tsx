@@ -1,0 +1,170 @@
+import { useRef, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
+import { z } from "zod"
+import { Button } from "@workspace/ui/components/button"
+import { api, ApiError } from "../institutional/api"
+import type { QuestionMedia } from "./api"
+
+export function NumberNav({
+  count,
+  current,
+  select,
+  status,
+  sections,
+}: {
+  count: number
+  current: number
+  select: (position: number) => void
+  status?: (position: number) => "pending" | "ready"
+  sections?: readonly { label: string; count: number }[]
+}) {
+  const { t } = useTranslation("classroom")
+  function buttons(start: number, length: number) {
+    return Array.from({ length }, (_, offset) => {
+      const i = start + offset
+      return (
+        <Button
+          type="button"
+          key={i}
+          size="sm"
+          aria-current={current === i ? "step" : undefined}
+          aria-label={t(status ? (status(i) === "pending" ? "pendingQuestionNumber" : "readyQuestionNumber") : "questionNumber", { number: i + 1 })}
+          variant={status ? (status(i) === "pending" ? "warning" : "success") : current === i ? "default" : "outline"}
+          className={status && current === i ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined}
+          onClick={() => select(i)}
+        >
+          {i + 1}
+        </Button>
+      )
+    })
+  }
+  let start = 0
+  return (
+    <nav aria-label={t("questions")} className="flex flex-wrap gap-x-5 gap-y-3">
+      {sections ? sections.map(({ label, count }, index) => {
+        const group = buttons(start, count)
+        start += count
+        return (
+          <div key={index} role="group" aria-label={t(label)} className="grid gap-2">
+            <span className="text-sm font-medium">{t(label)}</span>
+            <div className="flex flex-wrap gap-2">{group}</div>
+          </div>
+        )
+      }) : buttons(0, count)}
+    </nav>
+  )
+}
+
+export function AttemptMedia({
+  media,
+  token,
+  path,
+}: {
+  media: QuestionMedia
+  token: string
+  path: string
+}) {
+  const { t } = useTranslation("classroom")
+  const audio = useRef<HTMLAudioElement>(null)
+  const [playing, setPlaying] = useState(false)
+  const [url, setUrl] = useState("")
+  const cache = useQueryClient()
+  const key = ["question-media-status", path, token]
+  const status = useQuery({
+    queryKey: key,
+    enabled: media.kind === "audio" && path.includes("/attempts/"),
+    queryFn: () =>
+      api(
+        path + "/status",
+        token,
+        z.object({ remaining: z.number().nullable() })
+      ),
+  })
+  const requestId = useRef<string | null>(null)
+  const open = useMutation({
+    mutationFn: () => {
+      requestId.current ??= crypto.randomUUID()
+      return api(
+        media.kind === "audio" && path.includes("/attempts/")
+          ? `${path}?request_id=${requestId.current}`
+          : path,
+        token,
+        z.object({ url: z.url(), remaining: z.number().nullable() }),
+        { method: "POST" }
+      )
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 410)
+        requestId.current = null
+    },
+    onSuccess: (result) => {
+      requestId.current = null
+      cache.setQueryData(key, { remaining: result.remaining })
+      setUrl(result.url)
+    },
+  })
+  const exhausted =
+    status.data?.remaining === 0 ||
+    (open.error instanceof ApiError &&
+      open.error.detail === "Audio play limit reached")
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-medium">{media.label}</span>
+      {!url && (
+        <Button
+          type="button"
+          className="w-fit"
+          variant="outline"
+          disabled={open.isPending || exhausted}
+          onClick={() => open.mutate()}
+        >
+          {t(media.kind === "audio" ? "playAudio" : "openMedia")}
+        </Button>
+      )}
+      {media.kind === "audio" &&
+        (exhausted || status.data?.remaining != null) && (
+          <span role="status">
+            {t("playsLeft", {
+              count: exhausted
+                ? 0
+                : (status.data?.remaining ?? media.play_limit),
+            })}
+          </span>
+        )}
+      {url &&
+        (media.kind === "image" ? (
+          <img
+            src={url}
+            alt={media.label}
+            className="max-h-80 object-contain"
+          />
+        ) : media.kind === "video" ? (
+          <video controls src={url} aria-label={media.label} />
+        ) : (
+          <div>
+            <audio
+              ref={audio}
+              autoPlay
+              src={url}
+              aria-label={media.label}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setUrl("")}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (playing) audio.current?.pause()
+                else void audio.current?.play().catch(() => setPlaying(false))
+              }}
+            >
+              {t(playing ? "pauseAudio" : "resumeAudio")}
+            </Button>
+          </div>
+        ))}
+      {open.isError && !exhausted && <p role="alert">{t("requestError")}</p>}
+    </div>
+  )
+}

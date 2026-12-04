@@ -1,0 +1,13 @@
+{
+  "name": "api",
+  "private": true,
+  "scripts": {
+    "build": "uv run python -m compileall -q app",
+    "dev": "node ../../scripts/run-python.mjs api -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
+    "lint": "uv run ruff check .",
+    "typecheck": "uv run pyright",
+    "test": "uv run pytest",
+    "format": "uv run ruff format .",
+    "openapi": "uv run python -m scripts.export_openapi ../../packages/api-client/openapi.json"
+  }
+}

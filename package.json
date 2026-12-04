@@ -7,7 +7,9 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "generate:api-client": "pnpm --filter api openapi && pnpm --filter @workspace/api-client generate"
   },
   "devDependencies": {
     "prettier": "^3.9.10",

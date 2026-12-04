@@ -1,0 +1,411 @@
+import uuid
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.academic.service import require_manager
+from app.core.database import get_session
+from app.identity_access.auth import CurrentUser, current_user
+from app.students import (
+    conduct,
+    group_transfers,
+    models,
+    repository,
+    schemas,
+    sections,
+    service,
+)
+
+router = APIRouter(prefix="/api/v1/institutions/{institution_id}", tags=["students"])
+Session = Annotated[AsyncSession, Depends(get_session)]
+User = Annotated[CurrentUser, Depends(current_user)]
+
+
+@router.post(
+    "/students/{record_id}/conduct-reports",
+    response_model=schemas.ConductReportOut,
+    status_code=201,
+)
+async def create_conduct_report(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.ConductReportIn,
+    session: Session,
+    user: User,
+):
+    return await conduct.create_report(
+        session, user.id, institution_id, record_id, data
+    )
+
+
+@router.get(
+    "/students/{record_id}/conduct-reports",
+    response_model=list[schemas.ConductReportOut],
+)
+async def list_conduct_reports(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    session: Session,
+    user: User,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    return await conduct.list_reports(
+        session, user.id, institution_id, record_id, limit, offset
+    )
+
+
+@router.post("/students", response_model=schemas.StudentOut, status_code=201)
+async def create_student(
+    institution_id: uuid.UUID, data: schemas.StudentIn, session: Session, user: User
+):
+    return await service.create_student(session, user.id, institution_id, data)
+
+
+@router.get("/students", response_model=list[schemas.StudentOut])
+async def list_students(
+    institution_id: uuid.UUID,
+    session: Session,
+    user: User,
+    search: Annotated[str, Query(max_length=100)] = "",
+    status: Literal["active", "inactive", "transferred"] | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    await require_manager(session, user.id, institution_id)
+    query = select(models.StudentInstitutionRecord).where(
+        models.StudentInstitutionRecord.institution_id == institution_id,
+    )
+    if search:
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(
+            models.StudentInstitutionRecord.display_name.ilike(
+                f"%{escaped}%", escape="\\"
+            )
+        )
+    if status is not None:
+        query = query.where(models.StudentInstitutionRecord.status == status)
+    return (
+        await session.scalars(
+            query.order_by(
+                models.StudentInstitutionRecord.display_name,
+                models.StudentInstitutionRecord.id,
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+
+
+@router.get("/students/{record_id}", response_model=schemas.StudentOut)
+async def read_student(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await require_manager(session, user.id, institution_id)
+    item = await repository.record(session, institution_id, record_id)
+    if item is None:
+        raise HTTPException(404, "Student unavailable")
+    return item
+
+
+@router.patch("/students/{record_id}", response_model=schemas.StudentOut)
+async def update_student(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.StudentUpdate,
+    session: Session,
+    user: User,
+):
+    return await service.update_student(
+        session, user.id, institution_id, record_id, data
+    )
+
+
+@router.get(
+    "/students/{record_id}/revisions", response_model=list[schemas.StudentRevisionOut]
+)
+async def student_revisions(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await require_manager(session, user.id, institution_id)
+    if await repository.record(session, institution_id, record_id) is None:
+        raise HTTPException(404, "Student unavailable")
+    return (
+        await session.scalars(
+            select(models.StudentRecordRevision)
+            .where(
+                models.StudentRecordRevision.institution_id == institution_id,
+                models.StudentRecordRevision.record_id == record_id,
+            )
+            .order_by(models.StudentRecordRevision.changed_at)
+        )
+    ).all()
+
+
+@router.post(
+    "/students/{record_id}/enrollments",
+    response_model=schemas.EnrollmentOut,
+    status_code=201,
+)
+async def enroll(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.EnrollmentIn,
+    session: Session,
+    user: User,
+):
+    return await service.enroll(session, user.id, institution_id, record_id, data)
+
+
+@router.get(
+    "/students/{record_id}/enrollments", response_model=list[schemas.EnrollmentOut]
+)
+async def enrollments(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await require_manager(session, user.id, institution_id)
+    if await repository.record(session, institution_id, record_id) is None:
+        raise HTTPException(404, "Student unavailable")
+    return (
+        await session.scalars(
+            select(models.Enrollment)
+            .where(
+                models.Enrollment.institution_id == institution_id,
+                models.Enrollment.record_id == record_id,
+            )
+            .order_by(models.Enrollment.started_at.desc())
+        )
+    ).all()
+
+
+@router.post(
+    "/enrollments/{enrollment_id}/withdraw", response_model=schemas.EnrollmentOut
+)
+async def withdraw(
+    institution_id: uuid.UUID, enrollment_id: uuid.UUID, session: Session, user: User
+):
+    return await service.withdraw(session, user.id, institution_id, enrollment_id)
+
+
+@router.post(
+    "/enrollments/{enrollment_id}/transfer/preview",
+    response_model=schemas.SectionTransferPreview,
+)
+async def preview_group_transfer(
+    institution_id: uuid.UUID,
+    enrollment_id: uuid.UUID,
+    data: schemas.GroupTransferIn,
+    session: Session,
+    user: User,
+):
+    return await group_transfers.preview(
+        session, user.id, institution_id, enrollment_id, data
+    )
+
+
+@router.post(
+    "/enrollments/{enrollment_id}/transfer", response_model=schemas.GroupTransferOut
+)
+async def confirm_group_transfer(
+    institution_id: uuid.UUID,
+    enrollment_id: uuid.UUID,
+    data: schemas.GroupTransferIn,
+    session: Session,
+    user: User,
+):
+    return await group_transfers.confirm(
+        session, user.id, institution_id, enrollment_id, data
+    )
+
+
+@router.get(
+    "/students/{record_id}/sections", response_model=list[schemas.SectionMembershipOut]
+)
+async def student_sections(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await require_manager(session, user.id, institution_id)
+    if await repository.record(session, institution_id, record_id) is None:
+        raise HTTPException(404, "Student unavailable")
+    return (
+        await session.scalars(
+            select(models.SectionMembership)
+            .where(
+                models.SectionMembership.institution_id == institution_id,
+                models.SectionMembership.record_id == record_id,
+            )
+            .order_by(models.SectionMembership.started_at.desc())
+        )
+    ).all()
+
+
+@router.post(
+    "/students/{record_id}/sections",
+    response_model=schemas.SectionMembershipOut,
+    status_code=201,
+)
+async def place_student(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.SectionPlacementIn,
+    session: Session,
+    user: User,
+):
+    return await sections.place(session, user.id, institution_id, record_id, data)
+
+
+@router.post(
+    "/students/{record_id}/sections/transfer/preview",
+    response_model=schemas.SectionTransferPreview,
+)
+async def preview_section_transfer(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.SectionTransferIn,
+    session: Session,
+    user: User,
+):
+    return await sections.preview_transfer(
+        session, user.id, institution_id, record_id, data
+    )
+
+
+@router.post(
+    "/students/{record_id}/sections/transfer",
+    response_model=schemas.SectionMembershipOut,
+)
+async def transfer_section(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.SectionTransferIn,
+    session: Session,
+    user: User,
+):
+    return await sections.place(session, user.id, institution_id, record_id, data)
+
+
+@router.post(
+    "/students/{record_id}/guardians",
+    response_model=schemas.GuardianLinkOut,
+    status_code=201,
+)
+async def link_guardian(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    data: schemas.GuardianLinkIn,
+    session: Session,
+    user: User,
+):
+    return await service.link_guardian(
+        session, user.id, institution_id, record_id, data
+    )
+
+
+@router.get(
+    "/students/{record_id}/guardians", response_model=list[schemas.GuardianLinkOut]
+)
+async def list_guardians(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await require_manager(session, user.id, institution_id)
+    if await repository.record(session, institution_id, record_id) is None:
+        raise HTTPException(404, "Student unavailable")
+    return (
+        await session.scalars(
+            select(models.GuardianLink)
+            .where(
+                models.GuardianLink.institution_id == institution_id,
+                models.GuardianLink.record_id == record_id,
+            )
+            .order_by(models.GuardianLink.verified_at.desc())
+        )
+    ).all()
+
+
+@router.put("/guardian-links/{link_id}", response_model=schemas.GuardianLinkOut)
+async def update_guardian_link(
+    institution_id: uuid.UUID,
+    link_id: uuid.UUID,
+    data: schemas.GuardianLinkUpdate,
+    session: Session,
+    user: User,
+):
+    return await service.update_guardian_link(
+        session, user.id, institution_id, link_id, data
+    )
+
+
+@router.post("/guardian-links/{link_id}/revoke", response_model=schemas.GuardianLinkOut)
+async def revoke_guardian_link(
+    institution_id: uuid.UUID, link_id: uuid.UUID, session: Session, user: User
+):
+    return await service.revoke_guardian_link(session, user.id, institution_id, link_id)
+
+
+@router.get("/guardians/me/students", response_model=list[schemas.LinkedStudentOut])
+async def my_linked_students(institution_id: uuid.UUID, session: Session, user: User):
+    await service.require_guardian_access(session, user.id, institution_id)
+    rows = (
+        await session.execute(
+            select(models.GuardianLink, models.StudentInstitutionRecord.display_name)
+            .join(
+                models.StudentInstitutionRecord,
+                models.StudentInstitutionRecord.id == models.GuardianLink.record_id,
+            )
+            .where(
+                *repository.verified_guardian_links(institution_id, user.id),
+                models.StudentInstitutionRecord.institution_id == institution_id,
+            )
+            .order_by(models.StudentInstitutionRecord.display_name)
+        )
+    ).all()
+    return [
+        schemas.LinkedStudentOut(
+            record_id=link.record_id,
+            display_name=name,
+            relationship_type=link.relationship_type,
+            can_view_attendance=link.can_view_attendance,
+            can_view_grades=link.can_view_grades,
+        )
+        for link, name in rows
+    ]
+
+
+@router.get(
+    "/guardians/me/students/{record_id}/attendance",
+    response_model=list[schemas.LinkedAttendanceOut],
+)
+async def guardian_attendance(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await service.require_guardian_link(
+        session, user.id, institution_id, record_id, attendance=True
+    )
+    return await service.attendance_for_record(session, institution_id, record_id)
+
+
+@router.get(
+    "/guardians/me/students/{record_id}/grades",
+    response_model=list[schemas.PublishedGradeOut],
+)
+async def guardian_grades(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    await service.require_guardian_link(
+        session, user.id, institution_id, record_id, grades=True
+    )
+    return await service.grades_for_record(session, institution_id, record_id)
+
+
+@router.get("/my/attendance", response_model=list[schemas.LinkedAttendanceOut])
+async def my_attendance(institution_id: uuid.UUID, session: Session, user: User):
+    record = await service.own_student_record(session, user.id, institution_id)
+    return await service.attendance_for_record(session, institution_id, record.id)
+
+
+@router.get("/my/grades", response_model=list[schemas.PublishedGradeOut])
+async def my_grades(institution_id: uuid.UUID, session: Session, user: User):
+    record = await service.own_student_record(session, user.id, institution_id)
+    return await service.grades_for_record(session, institution_id, record.id)
