@@ -48,8 +48,18 @@ def test_conflicts_cover_teacher_and_section_and_allow_adjacent_slots():
 
 
 def test_template_sorts_rows_and_rejects_overlapping_breaks():
-    lesson = {"id": uuid.uuid4(), "kind": "class", "start_minute": 480, "end_minute": 525}
-    recess = {"id": uuid.uuid4(), "kind": "break", "start_minute": 525, "end_minute": 540}
+    lesson = {
+        "id": uuid.uuid4(),
+        "kind": "class",
+        "start_minute": 480,
+        "end_minute": 525,
+    }
+    recess = {
+        "id": uuid.uuid4(),
+        "kind": "break",
+        "start_minute": 525,
+        "end_minute": 540,
+    }
     template = TemplateIn.model_validate({"rows": [recess, lesson]})
     assert [row.kind for row in template.rows] == ["class", "break"]
     with pytest.raises(ValidationError):

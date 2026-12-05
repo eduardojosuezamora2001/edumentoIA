@@ -1,9 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import {
   answerSchema,
   input,
@@ -12,7 +13,7 @@ import {
   root,
   send,
   type Answer,
-} from "./api"
+} from "../../services/curriculum"
 
 export function AnswerView({
   answer,
@@ -167,12 +168,12 @@ export function Assistant({
             required
           />
         </label>
-        <Button
+        <PendingButton pending={ask.isPending}
           type="submit"
           disabled={!aiReady || !selected.length || ask.isPending}
         >
           {ask.isPending ? t("thinking") : t("ask")}
-        </Button>
+        </PendingButton>
       </form>
       {ask.isPending && <p role="status">{t("thinking")}</p>}
       {(ask.isError || history.isError || conversations.isError) && (

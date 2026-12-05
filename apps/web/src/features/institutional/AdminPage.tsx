@@ -1,10 +1,12 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api, ApiError, requestSchema } from "./api"
+import { api, ApiError } from "../../services/http"
+import { requestSchema } from "../../services/institutional"
 import { TerritorialDelegations } from "./TerritorialManagement"
 import { PageHeading } from "../../components/WorkspaceUI"
 
@@ -67,8 +69,8 @@ export function AdminPage() {
       {requests.data.length ? <ul className="space-y-4">{requests.data.map(request => <li key={request.id} className="rounded-md border border-border p-4">
         <p className="font-medium">{request.proposed_name} · {request.organization_type}</p>
         <p className="break-words text-sm text-muted-foreground">{t("evidence")}: {request.evidence_ref}</p>
-        <div className="mt-3 flex flex-wrap gap-2"><Button variant="success" type="button" disabled={decide.isPending} onClick={() => decide.mutate({ id: request.id, action: "approve" })}>{t("approveRequest")}</Button><Button variant="destructive" type="button" onClick={() => setSelected(selected === request.id ? "" : request.id)}>{t("rejectRequest")}</Button></div>
-        {selected === request.id && <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (decisionReason.trim().length >= 5) decide.mutate({ id: request.id, action: "reject" }) }}><label className="min-w-0 flex-1 text-sm">{t("reason")}<input className={control} minLength={5} maxLength={1000} required value={decisionReason} onChange={event => setDecisionReason(event.target.value)} /></label><Button variant="destructive" type="submit" disabled={decide.isPending}>{t("confirmReject")}</Button></form>}
+        <div className="mt-3 flex flex-wrap gap-2"><PendingButton pending={decide.isPending} pendingAction="sending" variant="success" type="button" onClick={() => decide.mutate({ id: request.id, action: "approve" })}>{t("approveRequest")}</PendingButton><Button variant="destructive" type="button" onClick={() => setSelected(selected === request.id ? "" : request.id)}>{t("rejectRequest")}</Button></div>
+        {selected === request.id && <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (decisionReason.trim().length >= 5) decide.mutate({ id: request.id, action: "reject" }) }}><label className="min-w-0 flex-1 text-sm">{t("reason")}<input className={control} minLength={5} maxLength={1000} required value={decisionReason} onChange={event => setDecisionReason(event.target.value)} /></label><PendingButton pending={decide.isPending} variant="destructive" type="submit">{t("confirmReject")}</PendingButton></form>}
       </li>)}</ul> : <p role="status" className="text-sm text-muted-foreground">{t("empty")}</p>}
       {decide.isError && <p role="alert" className="mt-3 text-sm text-destructive">{t("adminDecisionError")}</p>}{decide.isSuccess && <p role="status" className="mt-3 text-sm">{t("saved")}</p>}
     </section>
@@ -91,7 +93,7 @@ export function AdminPage() {
             <input type="checkbox" checked={centralGrant} onChange={event => { setCentralGrant(event.target.checked); grant.reset() }} />
             {t("territorial.grantCentral")}
           </label>}
-          <Button type="submit" className="w-fit" disabled={grant.isPending}>{t("grantAuthority")}</Button>
+          <PendingButton pending={grant.isPending} type="submit" className="w-fit">{t("grantAuthority")}</PendingButton>
           {grant.isError && <p role="alert" className="sm:col-span-2 text-sm text-destructive">{t("authorityError")}</p>}
           {grant.isSuccess && <p role="status" className="sm:col-span-2 text-sm">{t("saved")}</p>}
         </form>}
@@ -105,7 +107,7 @@ export function AdminPage() {
         <label className="text-sm">{t("name")}<input className={control} minLength={2} maxLength={200} required value={name} onChange={event => setName(event.target.value)} /></label>
         <label className="text-sm">{t("type")}<select className={control} value={kind} onChange={event => setKind(event.target.value as typeof kind)}><option value="MEP">MEP</option><option value="INA">INA</option><option value="PRIVATE">{t("private")}</option><option value="OTHER">{t("other")}</option></select></label>
         <label className="text-sm sm:col-span-2">{t("evidence")}<input className={control} minLength={3} maxLength={1000} required value={evidence} onChange={event => setEvidence(event.target.value)} /></label>
-        <Button type="submit" className="w-fit" disabled={create.isPending}>{t("create")}</Button>
+        <PendingButton pending={create.isPending} pendingAction="saving" type="submit" className="w-fit">{t("create")}</PendingButton>
       </form>
       {create.isError && <p role="alert" className="mt-3 text-sm text-destructive">{t("requestError")}</p>}
       {create.data && <div role="status" className="mt-3 text-sm">

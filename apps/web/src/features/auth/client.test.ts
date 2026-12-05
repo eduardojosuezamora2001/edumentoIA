@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest"
-import { browserAuth } from "./client"
+import { browserAuth } from "../../services/auth"
 
 afterEach(() => vi.unstubAllGlobals())
 

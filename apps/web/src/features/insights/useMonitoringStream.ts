@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { authenticatedFetch } from "../auth/fetch"
-import { monitorSchema, type Monitor, root } from "./api"
+import { authenticatedFetch } from "../../services/authenticated-fetch"
+import { monitorSchema, type Monitor, root } from "../../services/insights"
 
 export function useMonitoringStream(
   institution: string,

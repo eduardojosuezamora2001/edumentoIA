@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "./http"
 
 const id = z.guid()
 export const monitorSchema = z.object({

@@ -1,15 +1,16 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { z } from "zod"
 import { StatusBadge } from "../../components/StatusBadge"
-import { Button } from "@workspace/ui/components/button"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { FormDialog, useActionConfirmation } from "../../components/WorkspaceUI"
-import { api, ApiError, staffSchema } from "./api"
+import { api, ApiError } from "../../services/http"
+import { staffSchema } from "../../services/institutional"
 
 const staffRole = z.enum(["administrator", "teacher", "student", "guardian"])
 const capabilitiesSchema = z.object({ invite_roles: z.array(staffRole) })
@@ -68,7 +69,7 @@ export function StaffPanel({ institutionId, userId }: { institutionId: string; u
             </Field>
           </FieldGroup>
           {invite.isError && <p role="alert" className="text-sm text-destructive">{t(invite.error instanceof ApiError && invite.error.status === 403 ? "forbidden" : "requestError")}</p>}
-          <Button type="submit" className="self-start" disabled={invite.isPending}>{t("invite")}</Button>
+          <PendingButton pending={invite.isPending} pendingAction="sending" type="submit" className="self-start">{t("invite")}</PendingButton>
         </form>
       </FormDialog>}
     </div>
@@ -89,9 +90,9 @@ export function StaffPanel({ institutionId, userId }: { institutionId: string; u
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={member.status}>{t(`status_${member.status}`, member.status)}</StatusBadge>
-            {actions.map(action => <Button key={action} size="sm" variant={action === "reactivate" ? "success" : action === "revokeStaff" ? "destructive" : "warning"} disabled={update.isPending}
+            {actions.map(action => <PendingButton pending={update.isPending} key={action} size="sm" variant={action === "reactivate" ? "success" : action === "revokeStaff" ? "destructive" : "warning"}
               aria-label={`${t(action)} ${label}`} onClick={() => confirmation.ask(t("staffActionConfirmation", { action: t(action), member: label }), () => update.mutate({ memberId: member.id, action }), action === "reactivate" ? "success" : action === "revokeStaff")}
-            >{t(action)}</Button>)}
+            >{t(action)}</PendingButton>)}
           </div>
         </li>
       })}

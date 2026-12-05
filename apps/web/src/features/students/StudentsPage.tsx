@@ -1,3 +1,8 @@
+import { useStudentSearchLevels } from "./useStudentSearchLevels"
+import { MoreVerticalIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
+import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
 import { FilterLayout } from "../../components/FilterLayout"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
@@ -13,7 +18,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 import { recordSchema } from "../academic/config"
 import { GroupTransfer } from "./GroupTransfer"
 import { GuardianPanel } from "./GuardianPanel"
@@ -51,6 +56,7 @@ export function StudentsPage() {
   const [limit, setLimit] = useState(50)
   const filterId = useId()
   const [selected, setSelected] = useState("")
+  const [grade, setGrade] = useState("")
   const [groupId, setGroupId] = useState("")
   const [transferId, setTransferId] = useState("")
   const [specialReason, setSpecialReason] = useState("")
@@ -58,9 +64,11 @@ export function StudentsPage() {
   const invalidLinkedUser = !!linkedUser && !z.guid().safeParse(linkedUser).success
   const base = `/institutions/${institutionId}`
 
+  const levels = useStudentSearchLevels(valid ? institutionId : undefined, session?.user.id)
+
   const students = useQuery({
-    queryKey: ["students", institutionId, search, statusFilter, page, limit, session?.user.id], enabled: valid,
-    queryFn: ({ signal }) => api(`${base}/students?search=${encodeURIComponent(search)}${statusFilter ? `&status=${statusFilter}` : ""}&limit=${limit + 1}&offset=${page * limit}`, session!.user.id, z.array(studentSchema), { signal }),
+    queryKey: ["students", institutionId, search, statusFilter, grade, page, limit, session?.user.id], enabled: valid,
+    queryFn: ({ signal }) => api(`${base}/students?search=${encodeURIComponent(search)}${statusFilter ? `&status=${statusFilter}` : ""}${grade ? `&level_id=${encodeURIComponent(grade)}` : ""}&limit=${limit + 1}&offset=${page * limit}`, session!.user.id, z.array(studentSchema), { signal }),
   })
   const groups = useQuery({
     queryKey: ["student-groups", institutionId, session?.user.id], enabled: valid,
@@ -114,14 +122,14 @@ export function StudentsPage() {
 
   return <div className="flex flex-col gap-6">
     <Link className="w-fit text-sm underline underline-offset-4" to={base}>{t("back")}</Link>
-    <PageHeading title={t("title")} description={t("scopeHint")} action={
+    <PageHeading title={t("studentSearch")} description={t("scopeHint")} action={
       <FormDialog open={createOpen} onOpenChange={setCreateOpen} title={t("createStudent")} trigger={t("createStudent")} pending={create.isPending}>
       <form onSubmit={submitStudent} className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">{t("displayName")}<input className={inputClass} value={name} minLength={2} maxLength={200} required onChange={event => setName(event.target.value)} /></label>
         <label className="flex flex-col gap-1 text-sm">{t("linkedUser")}<input className={inputClass} value={linkedUser} onChange={event => setLinkedUser(event.target.value)} aria-invalid={invalidLinkedUser} aria-describedby="linked-user-hint" /></label>
         <p id="linked-user-hint" className="text-sm text-muted-foreground sm:col-span-2">{t("linkedUserHint")}</p>
         {invalidLinkedUser && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("invalidAccountId")}</p>}
-        <Button type="submit" className="w-fit" disabled={create.isPending || invalidLinkedUser}>{create.isPending ? t("saving") : t("create")}</Button>
+        <PendingButton pending={create.isPending} pendingAction="saving" type="submit" className="w-fit" disabled={create.isPending || invalidLinkedUser}>{create.isPending ? t("saving") : t("create")}</PendingButton>
       </form>
         <ErrorNotice error={create.error} />
       </FormDialog>
@@ -138,7 +146,7 @@ export function StudentsPage() {
     <FilterLayout
       title={t("studentList")}
       headingAs="h2"
-      filterKey={JSON.stringify([base, search, statusFilter])}
+      filterKey={JSON.stringify([base, search, statusFilter, grade])}
       limit={limit}
       pageSizes={[10, 20, 50]}
       onLimitChange={size => { setLimit(size); setPage(0) }}
@@ -149,10 +157,19 @@ export function StudentsPage() {
       next={() => setPage(value => value + 1)}
       loading={students.isFetching}
       filters={<form onSubmit={event => { event.preventDefault(); setPage(0); setSearch(searchInput.trim()) }}>
-        <FieldGroup className="grid items-end gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <FieldGroup className="grid items-end gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
           <Field>
-            <FieldLabel htmlFor={filterId + "-search"}>{t("search")}</FieldLabel>
+            <FieldLabel htmlFor={filterId + "-search"}>{t("searchByName")}</FieldLabel>
             <Input id={filterId + "-search"} type="search" maxLength={100} value={searchInput} onChange={event => setSearchInput(event.target.value)} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={filterId + "-grade"}>{t("filterGrade")}</FieldLabel>
+            <NativeSelect id={filterId + "-grade"} className="w-full" value={grade} disabled={levels.isPending || levels.isError}
+              onChange={event => { setGrade(event.target.value); setPage(0) }}>
+              <NativeSelectOption value="">{t(levels.isPending ? "loading" : "allGrades")}</NativeSelectOption>
+              {levels.data?.map(level => <NativeSelectOption key={level.id} value={level.id}>{level.name}</NativeSelectOption>)}
+            </NativeSelect>
+            <ErrorNotice error={levels.error} />
           </Field>
           <Field>
             <FieldLabel htmlFor={filterId + "-status"}>{t("filterStatus")}</FieldLabel>
@@ -181,11 +198,19 @@ export function StudentsPage() {
                   <th scope="row" className="px-3 py-3 font-medium">{row.display_name}</th>
                   <td className="px-3 py-3"><StatusBadge status={row.status}>{t(`status_${row.status}`, row.status)}</StatusBadge></td>
                   <td className="px-3 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => { setSelected(row.id); setTransferId(""); setTab("record") }}>{t("conduct.viewProfile")}</Button>
-                      <Button size="sm" variant="outline" onClick={() => { setSelected(row.id); setTransferId(""); setTab("enrollments") }}>{t("viewEnrollments")}</Button>
-                      {row.status === "active" && <Button size="sm" variant="outline" onClick={() => setTicket(row)}>{t("conduct.create")}</Button>}
-                    </div>
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger render={<Button size="icon" variant="ghost" />}
+                        aria-label={t("studentActions", { name: row.display_name })}>
+                        <HugeiconsIcon icon={MoreVerticalIcon} aria-hidden="true" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-max">
+                        <DropdownMenuGroup>
+                          <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("record") }}>{t("conduct.viewProfile")}</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("enrollments") }}>{t("viewEnrollments")}</DropdownMenuItem>
+                          {row.status === "active" && <DropdownMenuItem onClick={() => setTicket(row)}>{t("conduct.create")}</DropdownMenuItem>}
+                        </DropdownMenuGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                 </tr>
               ))}
@@ -200,12 +225,12 @@ export function StudentsPage() {
       <form onSubmit={submitEnrollment} className="mb-4 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 text-sm">{t("group")}<select className={inputClass} required value={groupId} onChange={event => setGroupId(event.target.value)}><option value="">{groups.isPending ? t("loading") : t("selectGroup")}</option>{groups.data?.filter(row => row.status === "active").map(row => <option key={row.id} value={row.id}>{String(row.code || row.id)}</option>)}</select></label>
         <label className="min-w-0 flex-1 text-sm">{t("specialEnrollmentReason")}<input className={inputClass} value={specialReason} maxLength={500} onChange={(event) => setSpecialReason(event.target.value)} /></label>
-        <Button type="submit" disabled={enroll.isPending || groups.isError || (specialReason.trim().length > 0 && specialReason.trim().length < 3)}>{t("enroll")}</Button>
+        <PendingButton pending={enroll.isPending} pendingAction="saving" type="submit" disabled={enroll.isPending || groups.isError || (specialReason.trim().length > 0 && specialReason.trim().length < 3)}>{t("enroll")}</PendingButton>
       </form>
       {groups.isError && <ErrorNotice error={groups.error}/>}<ErrorNotice error={enroll.error}/><ErrorNotice error={withdraw.error}/>
       {enrollments.isPending ? <p role="status">{t("loading")}</p> : enrollments.isError ? <ErrorNotice error={enrollments.error}/> : enrollments.data?.length ? <ul className="divide-y divide-border">{enrollments.data.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span>{String(groups.data?.find(group => group.id === row.group_id)?.code || row.group_id)} · {t(`status_${row.status}`, row.status)}</span>{row.status === "active" && <div className="flex flex-wrap gap-2">
         {row.manual_origin && <Button variant="outline" onClick={() => setTransferId((prior) => prior === row.id ? "" : row.id)}>{t("transferGroup")}</Button>}
-        <Button variant="outline" disabled={withdraw.isPending} onClick={() => confirmation.ask(t("common:confirmWithdrawal"), () => withdraw.mutate(row.id), true)}>{t("withdraw")}</Button>
+        <PendingButton pending={withdraw.isPending} variant="outline" onClick={() => confirmation.ask(t("common:confirmWithdrawal"), () => withdraw.mutate(row.id), true)}>{t("withdraw")}</PendingButton>
       </div>}</li>)}</ul> : <p role="status">{t("emptyEnrollments")}</p>}
       {originEnrollment && <GroupTransfer key={originEnrollment.id} institution={institutionId!} record={selected}
         token={session!.user.id} enrollment={originEnrollment.id} choices={transferChoices} onDone={() => setTransferId("")} />}

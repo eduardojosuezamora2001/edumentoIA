@@ -1,10 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 
 const linkSchema = z.object({
   id: z.guid(), record_id: z.guid(), guardian_user_id: z.guid(),
@@ -45,7 +45,7 @@ function GuardianRow({ link, base, token, queryKey }: { link: Link; base: string
       <label className="text-sm">{t("evidenceRef")}<input className={control} minLength={3} maxLength={1000} required value={evidence} onChange={event => setEvidence(event.target.value)} /></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={attendance} onChange={event => setAttendance(event.target.checked)} />{t("viewAttendance")}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={grades} onChange={event => setGrades(event.target.checked)} />{t("viewGrades")}</label>
-      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" disabled={update.isPending || relationship.trim().length < 2 || evidence.trim().length < 3}>{t("updateGuardian")}</Button>{link.status === "active" && <Button type="button" variant="outline" disabled={revoke.isPending} onClick={() => revoke.mutate()}>{t("revokeGuardian")}</Button>}</div>
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><PendingButton pending={update.isPending} pendingAction="saving" type="submit" disabled={update.isPending || relationship.trim().length < 2 || evidence.trim().length < 3}>{t("updateGuardian")}</PendingButton>{link.status === "active" && <PendingButton pending={revoke.isPending} type="button" variant="outline" onClick={() => revoke.mutate()}>{t("revokeGuardian")}</PendingButton>}</div>
     </form>
     <ErrorNotice error={update.error}/><ErrorNotice error={revoke.error}/>{update.isSuccess && <p role="status" className="text-sm">{t("guardianUpdated")}</p>}
   </li>
@@ -79,7 +79,7 @@ export function GuardianPanel({ institutionId, recordId, token }: { institutionI
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={attendance} onChange={event => setAttendance(event.target.checked)} />{t("viewAttendance")}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={grades} onChange={event => setGrades(event.target.checked)} />{t("viewGrades")}</label>
       {invalidUser && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("invalidAccountId")}</p>}
-      <Button type="submit" className="w-fit" disabled={create.isPending || invalidUser}>{t("linkGuardian")}</Button>
+      <PendingButton pending={create.isPending} type="submit" className="w-fit" disabled={create.isPending || invalidUser}>{t("linkGuardian")}</PendingButton>
     </form>
     <ErrorNotice error={create.error}/>{create.isSuccess && <p role="status" className="text-sm">{t("guardianLinked")}</p>}
     {links.isPending ? <p role="status">{t("loading")}</p> : links.isError ? <ErrorNotice error={links.error}/> : links.data?.length ? <ul className="space-y-3">{links.data.map(link => <GuardianRow key={link.id} link={link} base={base} token={token} queryKey={queryKey}/>)}</ul> : <p role="status" className="text-sm">{t("emptyGuardians")}</p>}

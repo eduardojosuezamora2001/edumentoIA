@@ -1,10 +1,11 @@
-import { useRef, useState } from "react"
+import { PendingButton } from "../../components/PendingButton"
+import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
-import { api, ApiError } from "../institutional/api"
-import type { QuestionMedia } from "./api"
+import { api, ApiError } from "../../services/http"
+import type { QuestionMedia } from "../../services/classroom"
 
 export function NumberNav({
   count,
@@ -60,10 +61,14 @@ export function AttemptMedia({
   media,
   token,
   path,
+  visualIds,
+  active = true,
 }: {
   media: QuestionMedia
   token: string
   path: string
+  visualIds?: string[]
+  active?: boolean
 }) {
   const { t } = useTranslation("classroom")
   const audio = useRef<HTMLAudioElement>(null)
@@ -73,7 +78,7 @@ export function AttemptMedia({
   const key = ["question-media-status", path, token]
   const status = useQuery({
     queryKey: key,
-    enabled: media.kind === "audio" && path.includes("/attempts/"),
+    enabled: active && media.kind === "audio",
     queryFn: () =>
       api(
         path + "/status",
@@ -81,14 +86,33 @@ export function AttemptMedia({
         z.object({ remaining: z.number().nullable() })
       ),
   })
+  useEffect(() => {
+    if (!active) audio.current?.pause()
+  }, [active])
+  const visualKey = ["attempt-visual-media", token, path, visualIds]
   const requestId = useRef<string | null>(null)
   const open = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      if (visualIds) {
+        const { urls } = await cache.fetchQuery({
+          queryKey: visualKey,
+          queryFn: ({ signal }) => api(
+            path,
+            token,
+            z.object({ urls: z.record(z.string(), z.url()) }),
+            { method: "POST", body: JSON.stringify({ media_ids: visualIds }), signal },
+          ),
+          staleTime: 40_000,
+          gcTime: 40_000,
+          retry: false,
+        })
+        const url = urls[media.id]
+        if (!url) throw new Error("Question media unavailable")
+        return { url, remaining: null }
+      }
       requestId.current ??= crypto.randomUUID()
       return api(
-        media.kind === "audio" && path.includes("/attempts/")
-          ? `${path}?request_id=${requestId.current}`
-          : path,
+        `${path}?request_id=${requestId.current}`,
         token,
         z.object({ url: z.url(), remaining: z.number().nullable() }),
         { method: "POST" }
@@ -100,7 +124,7 @@ export function AttemptMedia({
     },
     onSuccess: (result) => {
       requestId.current = null
-      cache.setQueryData(key, { remaining: result.remaining })
+      if (!visualIds) cache.setQueryData(key, { remaining: result.remaining })
       setUrl(result.url)
     },
   })
@@ -108,11 +132,15 @@ export function AttemptMedia({
     status.data?.remaining === 0 ||
     (open.error instanceof ApiError &&
       open.error.detail === "Audio play limit reached")
+  function resetVisual() {
+    cache.removeQueries({ queryKey: visualKey, exact: true })
+    setUrl("")
+  }
   return (
     <div className="grid gap-2">
       <span className="text-sm font-medium">{media.label}</span>
       {!url && (
-        <Button
+        <PendingButton pending={open.isPending}
           type="button"
           className="w-fit"
           variant="outline"
@@ -120,7 +148,7 @@ export function AttemptMedia({
           onClick={() => open.mutate()}
         >
           {t(media.kind === "audio" ? "playAudio" : "openMedia")}
-        </Button>
+        </PendingButton>
       )}
       {media.kind === "audio" &&
         (exhausted || status.data?.remaining != null) && (
@@ -138,17 +166,21 @@ export function AttemptMedia({
             src={url}
             alt={media.label}
             className="max-h-80 object-contain"
+            onError={resetVisual}
           />
         ) : media.kind === "video" ? (
-          <video controls src={url} aria-label={media.label} />
+          <video controls preload="metadata" src={url} aria-label={media.label} onError={resetVisual} />
         ) : (
           <div>
             <audio
               ref={audio}
-              autoPlay
+              autoPlay={active}
               src={url}
               aria-label={media.label}
-              onPlay={() => setPlaying(true)}
+              onPlay={(event) => {
+                if (active) setPlaying(true)
+                else event.currentTarget.pause()
+              }}
               onPause={() => setPlaying(false)}
               onEnded={() => setUrl("")}
             />

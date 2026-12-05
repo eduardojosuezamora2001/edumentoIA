@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api } from "../institutional/api"
-import type { QuestionMedia } from "./api"
+import { api } from "../../services/http"
+import type { QuestionMedia } from "../../services/classroom"
 
 const signedMedia = z.object({ url: z.url() })
 const signedMediaBatch = z.object({ urls: z.record(z.string(), z.url()) })

@@ -1,10 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { read, recommendationSchema, root, versionSchema, write, type Recommendation } from "./api"
+import { read, recommendationSchema, root, versionSchema, write, type Recommendation } from "../../services/insights"
 
 const control = "min-h-11 rounded-md border border-input bg-background px-3 py-2 text-foreground"
 
@@ -21,7 +21,7 @@ function RecommendationRow({ institution, token, item, onUpdated }: { institutio
     {item.status === "ready" && <>
       <p className="mt-2 text-sm text-muted-foreground">{t("recommendationNotice")}</p>
       {item.result.suggestions?.length ? <ul className="mt-3 flex flex-col gap-3">{item.result.suggestions.map((suggestion, index) => <li key={`${item.id}-${index}`} className="rounded-md border border-border p-3"><p className="font-medium">{suggestion.title}</p><p className="mt-1 text-sm">{suggestion.proposed_action}</p><p className="mt-1 text-sm text-muted-foreground">{suggestion.rationale}</p><p className="mt-1 text-xs text-muted-foreground">{t("objectiveIndex")}: {suggestion.objective_index + 1}</p></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{t("emptySuggestions")}</p>}
-      {item.review_status === "pending" && <div className="mt-4 flex flex-col gap-2"><label className="text-sm">{t("reviewNote")}<textarea className={`${control} mt-1 w-full`} minLength={5} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label><div className="flex flex-wrap gap-2"><Button variant="success" disabled={note.trim().length < 5 || review.isPending} onClick={() => review.mutate("accepted")}>{t("acceptSuggestion")}</Button><Button variant="destructive" disabled={note.trim().length < 5 || review.isPending} onClick={() => review.mutate("dismissed")}>{t("dismissSuggestion")}</Button></div>{review.isError && <p role="alert" className="text-destructive">{t("requestError")}</p>}</div>}
+      {item.review_status === "pending" && <div className="mt-4 flex flex-col gap-2"><label className="text-sm">{t("reviewNote")}<textarea className={`${control} mt-1 w-full`} minLength={5} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label><div className="flex flex-wrap gap-2"><PendingButton pending={review.isPending} variant="success" disabled={note.trim().length < 5 || review.isPending} onClick={() => review.mutate("accepted")}>{t("acceptSuggestion")}</PendingButton><PendingButton pending={review.isPending} variant="destructive" disabled={note.trim().length < 5 || review.isPending} onClick={() => review.mutate("dismissed")}>{t("dismissSuggestion")}</PendingButton></div>{review.isError && <p role="alert" className="text-destructive">{t("requestError")}</p>}</div>}
       {item.review_note && <p className="mt-3 text-sm">{t("reviewNote")}: {item.review_note}</p>}
     </>}
   </li>
@@ -44,7 +44,7 @@ export function RecommendationsPanel({ institution, group, token }: { institutio
   })
   return <section className="rounded-lg border border-border p-4" aria-labelledby="recommendations-heading">
     <h2 id="recommendations-heading" className="text-xl font-semibold">{t("recommendationsTitle")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("recommendationsDescription")}</p>
-    <div className="mt-4 flex flex-wrap items-end gap-3"><label className="flex min-w-60 flex-1 flex-col gap-1 text-sm">{t("publishedCurriculum")}<select className={control} value={version} onChange={(event) => setVersion(event.target.value)}><option value="">{t("selectSource")}</option>{versions.data?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><Button disabled={!version || create.isPending} onClick={() => create.mutate()}>{t("requestSuggestions")}</Button></div>
+    <div className="mt-4 flex flex-wrap items-end gap-3"><label className="flex min-w-60 flex-1 flex-col gap-1 text-sm">{t("publishedCurriculum")}<select className={control} value={version} onChange={(event) => setVersion(event.target.value)}><option value="">{t("selectSource")}</option>{versions.data?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><PendingButton pending={create.isPending} pendingAction="sending" disabled={!version || create.isPending} onClick={() => create.mutate()}>{t("requestSuggestions")}</PendingButton></div>
     {versions.isError && <p role="alert" className="mt-3">{t("requestError")}</p>}
     {create.isError && <p role="alert" className="mt-3 text-destructive">{t("requestError")}</p>}
     {create.isSuccess && <p role="status" className="mt-3">{t("requestQueued")}</p>}

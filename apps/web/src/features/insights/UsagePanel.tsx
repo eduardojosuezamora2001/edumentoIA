@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { ApiError } from "../institutional/api"
-import { read, root, usageSchema } from "./api"
+import { ApiError } from "../../services/http"
+import { read, root, usageSchema } from "../../services/insights"
 
 const control = "min-h-11 rounded-md border border-input bg-background px-3 py-2 text-foreground"
 

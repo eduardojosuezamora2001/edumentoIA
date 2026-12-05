@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { BadgeXIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
@@ -31,12 +31,38 @@ export function MatchingBoard({
   const { t } = useTranslation("classroom")
   const board = useRef<HTMLDivElement>(null)
   const [lines, setLines] = useState<Line[]>([])
-  const dragged = useRef<DragCard | null>(null)
+  const [dragged, setDragged] = useState<DragCard | null>(null)
   const [dropTarget, setDropTarget] = useState<DragCard | null>(null)
   const categoryColors = new Map(left.map(({ id }, index) => [
     id, pairColors[index % pairColors.length],
   ]))
   const optionCategories = new Map(links.map(({ left, right }) => [right, left]))
+
+  function startDrag(event: DragEvent<HTMLButtonElement>, side: Side, id: string) {
+    setDragged({ side, id })
+    event.dataTransfer.setData("text/plain", id)
+    event.dataTransfer.effectAllowed = "move"
+  }
+
+  function endDrag() {
+    setDragged(null)
+    setDropTarget(null)
+  }
+
+  function allowDrop(event: DragEvent<HTMLDivElement>, side: Side, id: string) {
+    const source = dragged
+    if (source?.side !== side || source.id === id) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = "move"
+    setDropTarget((current) => current?.side === side && current.id === id ? current : { side, id })
+  }
+
+  function dropCard(event: DragEvent<HTMLDivElement>, side: Side, id: string) {
+    event.preventDefault()
+    const source = dragged
+    endDrag()
+    if (source?.side === side && source.id !== id) onReorder?.(side, source.id, id)
+  }
 
   useLayoutEffect(() => {
     const root = board.current
@@ -83,23 +109,12 @@ export function MatchingBoard({
             <div
               key={side + card.id}
               className="relative flex min-w-0 rounded-lg border bg-card"
-              onDragOver={onReorder ? (event) => {
-                if (dragged.current?.side !== side || dragged.current.id === card.id) return
-                event.preventDefault()
-                event.dataTransfer.dropEffect = "move"
-                setDropTarget((current) => current?.side === side && current.id === card.id ? current : { side, id: card.id })
-              } : undefined}
+              onDragOver={onReorder ? (event) => allowDrop(event, side, card.id) : undefined}
               onDragLeave={onReorder ? (event) => {
                 if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
                 setDropTarget((current) => current?.side === side && current.id === card.id ? null : current)
               } : undefined}
-              onDrop={onReorder ? (event) => {
-                event.preventDefault()
-                const source = dragged.current
-                dragged.current = null
-                setDropTarget(null)
-                if (source?.side === side && source.id !== card.id) onReorder(side, source.id, card.id)
-              } : undefined}
+              onDrop={onReorder ? (event) => dropCard(event, side, card.id) : undefined}
               style={color ? {
                 borderColor: `color-mix(in oklab, ${color} 66%, var(--border))`,
                 backgroundColor: `color-mix(in oklab, ${color} 14%, var(--card))`,
@@ -111,15 +126,8 @@ export function MatchingBoard({
                   <Button type="button" variant="ghost" size="sm" draggable
                     className="self-end cursor-grab active:cursor-grabbing"
                     aria-label={t(side === "left" ? "reorderMatchingCategory" : "reorderMatchingOption", { position: index + 1 })}
-                    onDragStart={(event) => {
-                      dragged.current = { side, id: card.id }
-                      event.dataTransfer.setData("text/plain", card.id)
-                      event.dataTransfer.effectAllowed = "move"
-                    }}
-                    onDragEnd={() => {
-                      dragged.current = null
-                      setDropTarget(null)
-                    }}
+                    onDragStart={(event) => startDrag(event, side, card.id)}
+                    onDragEnd={endDrag}
                     onKeyDown={(event) => {
                       if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
                       event.preventDefault()

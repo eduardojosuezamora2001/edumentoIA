@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -5,8 +6,8 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { z } from "zod"
-import { api } from "../institutional/api"
-import { docSchema, input, openSource, panel, root, send, versionSchema } from "./api"
+import { api } from "../../services/http"
+import { docSchema, input, openSource, panel, root, send, versionSchema } from "../../services/curriculum"
 
 const id = z.guid()
 const catalogSchema = z.object({ id, title: z.string(), code: z.string(), kind: z.string() })
@@ -189,7 +190,7 @@ export function CurriculumCatalog({ institution, token }: Access) {
             <option value="institutional_plan">{t("institutional_plan")}</option>
           </select>
         </label>
-        <Button type="submit" className="w-fit" disabled={create.isPending}>{t("create")}</Button>
+        <PendingButton pending={create.isPending} pendingAction="saving" type="submit" className="w-fit">{t("create")}</PendingButton>
       </form>
       <label className="text-sm">{t("catalog")}
         <select className={input} value={curriculumId} onChange={(event) => {
@@ -210,7 +211,7 @@ export function CurriculumCatalog({ institution, token }: Access) {
                 <span className="text-sm">{t(`layer_${scope.layer}`)} · {scope.quote.slice(0, 130)}</span>
                 <Button type="button" variant="outline" size="sm" onClick={() => setScopes((prior) => prior.filter((_, row) => row !== index))}>{t("remove")}</Button>
               </div>)}
-              <Button className="w-fit" disabled={!scopes.length || save.isPending} onClick={() => save.mutate()}>{t("saveEdition")}</Button>
+              <PendingButton pending={save.isPending} pendingAction="saving" className="w-fit" disabled={!scopes.length || save.isPending} onClick={() => save.mutate()}>{t("saveEdition")}</PendingButton>
             </div>
           </details>
           <label className="text-sm">{t("classificationVersion")}
@@ -221,8 +222,8 @@ export function CurriculumCatalog({ institution, token }: Access) {
               </option>)}
             </select>
           </label>
-          {edition && !edition.published_at && <Button className="w-fit" disabled={publish.isPending}
-            onClick={() => { confirmation.ask(t("confirmPublish"), () => publish.mutate()) }}>{t("publish")}</Button>}
+          {edition && !edition.published_at && <PendingButton pending={publish.isPending} pendingAction="publishing" className="w-fit"
+            onClick={() => { confirmation.ask(t("confirmPublish"), () => publish.mutate()) }}>{t("publish")}</PendingButton>}
           {edition?.published_at && <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
             event.preventDefault(); assign.mutate(new FormData(event.currentTarget))
           }}>
@@ -233,7 +234,7 @@ export function CurriculumCatalog({ institution, token }: Access) {
             <AcademicOption institution={institution} token={token} resource="groups" name="group_id" label={t("groupSelect")} />
             <label className="text-sm">{t("assignmentStart")}<Input type="date" name="starts_on" required /></label>
             <label className="text-sm">{t("assignmentEnd")}<Input type="date" name="ends_on" /></label>
-            <Button type="submit" className="w-fit" disabled={assign.isPending}>{t("assignEdition")}</Button>
+            <PendingButton pending={assign.isPending} type="submit" className="w-fit">{t("assignEdition")}</PendingButton>
           </form>}
         </>
       )}

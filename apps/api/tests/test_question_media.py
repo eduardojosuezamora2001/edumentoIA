@@ -7,7 +7,69 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.classroom import router, service, storage
+from app.classroom import router, schemas, service, storage
+
+
+@pytest.mark.anyio
+async def test_attempt_batch_only_signs_visual_media_from_active_attempt(monkeypatch):
+    institution, attempt_id, question, actor, group, image, video, audio, unknown = [
+        uuid4() for _ in range(9)
+    ]
+    attempt = SimpleNamespace(status="in_progress")
+    activity = SimpleNamespace(
+        content={
+            "snapshots": [
+                {
+                    "id": str(question),
+                    "content": {
+                        "media_group_id": str(group),
+                        "media": [
+                            {"id": str(image), "kind": "image"},
+                            {"id": str(video), "kind": "video"},
+                            {"id": str(audio), "kind": "audio"},
+                        ],
+                    },
+                }
+            ]
+        }
+    )
+    access = AsyncMock(return_value=(attempt, activity, False))
+    monkeypatch.setattr(service, "access_attempt", access)
+    sign = AsyncMock(
+        side_effect=lambda keys: dict.fromkeys(keys, "https://example.test/private")
+    )
+    monkeypatch.setattr(storage, "signed_urls", sign)
+    session = MagicMock(spec=AsyncSession)
+
+    async def request(ids):
+        return await router.attempt_visual_media(
+            institution,
+            attempt_id,
+            question,
+            schemas.PreviewMediaIn(media_ids=ids),
+            session,
+            SimpleNamespace(id=actor),
+        )
+
+    result = await request([image, video, image])
+    access.assert_awaited_once_with(session, actor, institution, attempt_id)
+    sign.assert_awaited_once_with(
+        [
+            f"{institution}/{group}/questions/image/{image}",
+            f"{institution}/{group}/questions/video/{video}",
+        ]
+    )
+    assert set(result["urls"]) == {str(image), str(video)}
+
+    for rejected in (audio, unknown):
+        with pytest.raises(HTTPException) as denied:
+            await request([image, rejected])
+        assert denied.value.status_code == 404
+    attempt.status = "submitted"
+    with pytest.raises(HTTPException) as closed:
+        await request([image])
+    assert closed.value.status_code == 409
+    assert sign.await_count == 1
 
 
 @pytest.mark.anyio

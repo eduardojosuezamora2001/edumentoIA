@@ -1,8 +1,8 @@
 import { createParser, parseAsNumberLiteral, parseAsStringLiteral, useQueryStates } from "nuqs"
 import { z } from "zod"
 
-const uuid = createParser({ parse: value => z.guid().safeParse(value).success ? value.toLowerCase() : null })
-const text = (max: number) => createParser({ parse: value => value.trim().slice(0, max) || null })
+const uuid = createParser({ parse: value => z.guid().safeParse(value).success ? value.toLowerCase() : null, serialize: value => value })
+const text = (max: number) => createParser({ parse: value => value.trim().slice(0, max) || null, serialize: value => value })
 const statuses = ["active", "pending_setup", "suspended", "archived"] as const
 const sizes = [10, 20, 50, 100] as const
 const parsers = {

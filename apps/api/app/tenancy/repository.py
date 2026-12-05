@@ -128,6 +128,16 @@ async def visible_scopes(
         )
         .exists(),
     )
+    membership_roles = (
+        select(InstitutionMembershipRole.membership_id)
+        .join(Role, Role.id == InstitutionMembershipRole.role_id)
+        .where(
+            InstitutionMembershipRole.membership_id == InstitutionMembership.id,
+            Role.scope_type == "institution",
+        )
+    )
+    has_guardian_role = membership_roles.where(Role.name == "guardian").exists()
+    has_other_role = membership_roles.where(Role.name != "guardian").exists()
     institutions = (
         (
             await session.execute(
@@ -136,6 +146,8 @@ async def visible_scopes(
                     Institution.name,
                     Institution.status,
                     can_manage_academic.label("can_manage_academic"),
+                    has_guardian_role.label("has_guardian_role"),
+                    and_(has_guardian_role, ~has_other_role).label("guardian_only"),
                 )
                 .join(
                     InstitutionMembership,

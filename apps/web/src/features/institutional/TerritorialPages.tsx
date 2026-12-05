@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@work
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@workspace/ui/components/empty"
 import { PageHeading } from "../../components/WorkspaceUI"
 import { useAuth } from "../auth/provider"
-import { ApiError } from "./api"
+import { ApiError } from "../../services/http"
 import { contextOptions, regionalDetailOptions, regionalDirectoryOptions, regionalPath } from "./directory"
 import { RegionalInstitutionDirectory } from "./InstitutionDirectoryPage"
 import { CreateTerritoryUnit } from "./CreateTerritoryUnit"

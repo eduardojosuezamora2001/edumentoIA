@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { useState } from "react"
@@ -5,11 +6,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import { AnswerView } from "./Assistant"
 import { GroupReferences } from "./GroupReferences"
 import { PlanApplications } from "./PlanApplications"
-import { answerSchema, input, panel, root, send } from "./api"
+import { answerSchema, input, panel, root, send } from "../../services/curriculum"
 
 export function Plans({
   institution,
@@ -144,12 +145,12 @@ export function Plans({
             required
           />
         </label>
-        <Button
+        <PendingButton pending={generate.isPending}
           type="submit"
           disabled={!aiReady || !groupId || generate.isPending}
         >
           {t("generatePlan")}
-        </Button>
+        </PendingButton>
       </form>
       {groupId && <GroupReferences key={groupId} institution={institution} group={groupId} token={token} />}
       <label>
@@ -211,20 +212,20 @@ export function Plans({
             />
           </label>
           <div className="flex flex-wrap gap-3">
-            <Button
-              disabled={save.isPending}
+            <PendingButton pending={save.isPending} pendingAction="saving"
+
               onClick={() => save.mutate(false)}
             >
               {t("save")}
-            </Button>
-            <Button variant="success"
-              disabled={save.isPending}
+            </PendingButton>
+            <PendingButton pending={save.isPending} variant="success"
+
               onClick={() => {
                 confirmation.ask(t("confirmPlan"), () => save.mutate(true), "success")
               }}
             >
               {t("approvePlan")}
-            </Button>
+            </PendingButton>
           </div>
         </div>
       )}

@@ -1,9 +1,9 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api } from "../institutional/api"
-import { control, pathFor, send } from "./api"
+import { api } from "../../services/http"
+import { control, pathFor, send } from "../../services/classroom"
 
 export function Submissions({
   institution,
@@ -117,9 +117,9 @@ export function Submissions({
                     <input type="checkbox" name="release" />
                     {t("release")}
                   </label>
-                  <Button type="submit" disabled={grade.isPending}>
+                  <PendingButton pending={grade.isPending} pendingAction="grading" type="submit">
                     {t("grade")}
-                  </Button>
+                  </PendingButton>
                 </form>
               )}
             </li>

@@ -1,13 +1,13 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useId, useState, type FormEvent } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { z } from "zod"
-import { Button } from "@workspace/ui/components/button"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { FormDialog } from "../../components/WorkspaceUI"
-import { api, ApiError } from "./api"
+import { api, ApiError } from "../../services/http"
 import { regionalDetailOptions, regionalDirectoryOptions, territoryUnit } from "./directory"
 
 const input = z.object({
@@ -71,7 +71,7 @@ export function CreateTerritoryUnit({ userId, organizationId, regionId }: {
       </FieldGroup>
       {invalid && <p role="alert" className="text-sm text-destructive">{t("territoryInvalidFields")}</p>}
       {create.isError && <p role="alert" className="text-sm text-destructive">{t(create.error instanceof ApiError && create.error.status === 409 ? "territoryDuplicateCode" : "requestError")}</p>}
-      <Button className="self-start" type="submit" disabled={create.isPending}>{t("create")}</Button>
+      <PendingButton pending={create.isPending} pendingAction="saving" className="self-start" type="submit">{t("create")}</PendingButton>
     </form>
   </FormDialog>
 }

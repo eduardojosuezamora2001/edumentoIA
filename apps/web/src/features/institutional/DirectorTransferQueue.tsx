@@ -1,12 +1,12 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { z } from "zod"
 import { Badge } from "@workspace/ui/components/badge"
-import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
-import { api } from "./api"
+import { api } from "../../services/http"
 import { directoryKey } from "./directory"
 
 const transfers = z.array(z.object({
@@ -51,10 +51,10 @@ export function DirectorTransferQueue({ userId }: { userId: string }) {
               <p className="break-words">{item.reason}</p>
               <p className="break-all text-muted-foreground">{t("candidateId")} {item.candidate_user_id}</p>
             </div>
-            {action && <Button variant="success" disabled={transition.isPending} onClick={() => {
+            {action && <PendingButton pending={transition.isPending} variant="success" onClick={() => {
               transition.reset()
               confirmation.ask(t("territorial.directorConfirm", { institution: item.institution_name }), () => transition.mutate({ id: item.id, action }), "success")
-            }}>{t("territorial.directorAction." + action)}</Button>}
+            }}>{t("territorial.directorAction." + action)}</PendingButton>}
           </li>
         })}
       </ul>

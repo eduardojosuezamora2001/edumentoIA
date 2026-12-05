@@ -94,6 +94,8 @@ class OrganizationScopeOut(ScopeOut):
 
 class InstitutionScopeOut(ScopeOut):
     can_manage_academic: bool
+    has_guardian_role: bool
+    guardian_only: bool
 
 
 class MyContextOut(BaseModel):

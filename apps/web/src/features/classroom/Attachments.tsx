@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { authenticatedFetch } from "../auth/fetch"
-import { api, ApiError } from "../institutional/api"
-import { pathFor } from "./api"
+import { authenticatedFetch } from "../../services/authenticated-fetch"
+import { api, ApiError } from "../../services/http"
+import { pathFor } from "../../services/classroom"
 
 export function Attachments({
   institution,
@@ -96,6 +96,7 @@ export function Attachments({
           />
         </label>
       )}
+      {send.isPending && <p role="status" className="text-sm">{t("common:pendingActions.uploading")}</p>}
       {files.data?.map((file) => (
         <div key={file.id} className="flex flex-wrap items-center gap-3">
           {onSelect && file.mine && file.purpose === "submission" && (

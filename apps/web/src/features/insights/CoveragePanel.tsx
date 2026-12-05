@@ -1,9 +1,9 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { coverageSchema, linkSchema, planSchema, read, root, versionSchema, write } from "./api"
+import { coverageSchema, linkSchema, planSchema, read, root, versionSchema, write } from "../../services/insights"
 
 type Activity = { id: string; title: string; status: string }
 const control = "min-h-11 rounded-md border border-input bg-background px-3 py-2 text-foreground"
@@ -35,7 +35,7 @@ export function CoveragePanel({ institution, group, token, activities }: { insti
     {versions.data?.length === 0 && <p className="mt-3 text-sm text-muted-foreground">{t("emptySources")}</p>}
     {coverage.isPending && version && <p role="status" className="mt-3">{t("loading")}</p>}
     {coverage.isError && <p role="alert" className="mt-3">{t("requestError")}</p>}
-    {coverage.data && <><p className="mt-4 text-sm">{t("coverageSummary", { linked: coverage.data.linked_activity_count, total: coverage.data.items.length })}</p><ul className="mt-3 divide-y divide-border">{coverage.data.items.map((item) => <li key={item.index} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{item.label}</p><p className="text-sm text-muted-foreground">{t("plannedCount", { count: item.planned_count })} · {t("activityCount", { count: item.activity_count })}</p></div><Button variant="outline" disabled={!resourceId || link.isPending} onClick={() => link.mutate(item.index)}>{t("linkResource")}</Button></li>)}</ul>{!coverage.data.items.length && <p className="mt-3 text-sm text-muted-foreground">{t("emptyObjectives")}</p>}</>}
+    {coverage.data && <><p className="mt-4 text-sm">{t("coverageSummary", { linked: coverage.data.linked_activity_count, total: coverage.data.items.length })}</p><ul className="mt-3 divide-y divide-border">{coverage.data.items.map((item) => <li key={item.index} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{item.label}</p><p className="text-sm text-muted-foreground">{t("plannedCount", { count: item.planned_count })} · {t("activityCount", { count: item.activity_count })}</p></div><PendingButton pending={link.isPending} variant="outline" disabled={!resourceId || link.isPending} onClick={() => link.mutate(item.index)}>{t("linkResource")}</PendingButton></li>)}</ul>{!coverage.data.items.length && <p className="mt-3 text-sm text-muted-foreground">{t("emptyObjectives")}</p>}</>}
     {link.isError && <p role="alert" className="mt-3 text-destructive">{t("requestError")}</p>}
     {link.isSuccess && <p role="status" className="mt-3">{t("linked")}</p>}
   </section>

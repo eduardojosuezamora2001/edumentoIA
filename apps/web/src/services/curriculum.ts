@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "./http"
 
 export const root = (institution: string) =>
   `/institutions/${institution}/curriculum`

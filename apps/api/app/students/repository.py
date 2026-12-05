@@ -1,8 +1,9 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.academic.models import Group, Offering, Period, ProgramSubject, Section
 from app.identity_access.models import (
     InstitutionMembership,
     InstitutionMembershipRole,
@@ -12,8 +13,57 @@ from app.students.models import (
     ConductReport,
     Enrollment,
     GuardianLink,
+    SectionMembership,
     StudentInstitutionRecord,
 )
+
+
+def matches_student_name(search: str):
+    # Compare decomposed Latin names without combining accents, keeping LIKE wildcards literal.
+    accents = "[\u0300-\u036f]"
+    escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    name = func.regexp_replace(
+        func.normalize(StudentInstitutionRecord.display_name, literal_column("NFD")),
+        accents,
+        "",
+        "g",
+    )
+    pattern = func.regexp_replace(
+        func.normalize(f"%{escaped}%", literal_column("NFD")), accents, "", "g"
+    )
+    return name.ilike(pattern, escape="\\")
+
+
+def has_current_grade(institution_id: uuid.UUID, level_id: uuid.UUID):
+    section = (
+        select(SectionMembership.id)
+        .join(Section, Section.id == SectionMembership.section_id)
+        .join(Period, Period.id == SectionMembership.period_id)
+        .where(
+            SectionMembership.record_id == StudentInstitutionRecord.id,
+            SectionMembership.institution_id == institution_id,
+            SectionMembership.ended_at.is_(None),
+            Section.level_id == level_id,
+            Period.status == "active",
+        )
+        .exists()
+    )
+    group = (
+        select(Enrollment.id)
+        .join(Group, Group.id == Enrollment.group_id)
+        .join(Offering, Offering.id == Group.offering_id)
+        .join(Period, Period.id == Offering.period_id)
+        .join(ProgramSubject, ProgramSubject.id == Offering.program_subject_id)
+        .where(
+            Enrollment.record_id == StudentInstitutionRecord.id,
+            Enrollment.institution_id == institution_id,
+            Enrollment.status == "active",
+            Period.status == "active",
+            ProgramSubject.level_id == level_id,
+        )
+        .exists()
+    )
+    return or_(section, group)
 
 
 async def record(
@@ -138,7 +188,7 @@ async def conduct_reports(
     session: AsyncSession,
     institution_id: uuid.UUID,
     record_id: uuid.UUID,
-    limit: int,
+    limit: int | None,
     offset: int,
 ):
     return (

@@ -13,7 +13,7 @@ import { FilterLayout } from "../../components/FilterLayout"
 import { FolioBand } from "../../components/FolioBand"
 import { useAuth } from "../auth/provider"
 import { contextOptions, useManagedInstitutions } from "../institutional/directory"
-import { classroomOptions, pathFor, type ClassroomListItem } from "./api"
+import { classroomOptions, pathFor, type ClassroomListItem } from "../../services/classroom"
 
 type Classroom = ClassroomListItem & { institutionId: string; institutionName?: string }
 type Institution = { id: string; name: string }

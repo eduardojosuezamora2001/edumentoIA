@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/componen
 import { FilterLayout } from "../../components/FilterLayout"
 import { PageHeading } from "../../components/WorkspaceUI"
 import { useAuth } from "../auth/provider"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import { WeeklySchedule } from "./WeeklySchedule"
 
 const entry = z.object({ id: z.guid(), name: z.string() })

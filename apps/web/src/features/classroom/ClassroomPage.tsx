@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { BookOpen01Icon, Settings01Icon } from "@hugeicons/core-free-icons"
 import { FilterLayout } from "../../components/FilterLayout"
@@ -15,7 +16,7 @@ import { z } from "zod"
 import { useAuth } from "../auth/provider"
 import { GroupReferences } from "../curriculum/GroupReferences"
 import { QuestionGenerator } from "./QuestionGenerator"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import {
   accessSchema,
   activitySchema,
@@ -27,7 +28,7 @@ import {
   send,
   type Activity,
   type Question,
-} from "./api"
+} from "../../services/classroom"
 import { ActivityEditor } from "./ActivityEditor"
 import { QuestionEditor } from "./QuestionEditor"
 import { Submissions } from "./Submissions"
@@ -102,9 +103,9 @@ function WorkForm({
           onSelect={setAttachments}
         />
       )}
-      <Button type="submit" disabled={submit.isPending}>
+      <PendingButton pending={submit.isPending} type="submit">
         {t("submitWork")}
-      </Button>
+      </PendingButton>
       {submit.isError && <p role="alert">{t("requestError")}</p>}
       {submit.isSuccess && <p role="status">{t("saved")}</p>}
       {confirmation.dialog}
@@ -490,14 +491,14 @@ export function ClassroomPage() {
                           {t("viewActivityQuestions")}
                         </Button>
                       )}
-                      <Button
-                        disabled={publish.isPending}
+                      <PendingButton pending={publish.isPending} pendingAction="publishing"
+
                         onClick={() => {
                           confirmation.ask(t("confirmPublish"), () => publish.mutate(activity.id))
                         }}
                       >
                         {t("publish")}
-                      </Button>
+                      </PendingButton>
                     </div>
                   )}
                   {activity.status === "published" &&
@@ -505,12 +506,12 @@ export function ClassroomPage() {
                       activity.content.kind
                     ) &&
                     !teacher && (
-                      <Button
-                        disabled={start.isPending}
+                      <PendingButton pending={start.isPending}
+
                         onClick={() => start.mutate(activity.id)}
                       >
                         {t("startResume")}
-                      </Button>
+                      </PendingButton>
                     )}
                   {activity.status === "published" &&
                     ["assignment", "project"].includes(

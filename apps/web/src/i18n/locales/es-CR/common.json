@@ -1,4 +1,15 @@
 {
+  "pendingActions": {
+    "uploading": "Subiendo archivo…",
+    "processing": "Procesando…",
+    "saving": "Guardando…",
+    "sending": "Enviando…",
+    "publishing": "Publicando…",
+    "checking": "Comprobando…",
+    "signingIn": "Iniciando sesión…",
+    "confirmingTransfer": "Confirmando traslado…",
+    "grading": "Guardando calificación…"
+  },
   "oversightNav": "Supervisión",
   "oversightSection": {
     "students": "Estudiantes",

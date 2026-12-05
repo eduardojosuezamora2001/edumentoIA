@@ -178,3 +178,103 @@ class ConductReportOut(ConductReportIn):
     id: uuid.UUID
     created_at: datetime
     reference_points: int
+
+
+class TransferRequestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    record_id: uuid.UUID
+    destination_id: uuid.UUID
+    guardian_link_id: uuid.UUID
+    evidence_verified: Literal[True]
+    evidence_ref: str = Field(min_length=5, max_length=1000)
+    guardian_phone: str | None = Field(default=None, pattern=r"^\+?[0-9 ()-]{7,30}$")
+
+
+class TransferDecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    section_id: uuid.UUID | None = None
+    note: str = Field(min_length=3, max_length=1500)
+
+
+class TransferConfirmationIn(BaseModel):
+    decided_at: AwareDatetime
+
+
+class CenterLocationIn(BaseModel):
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+
+
+class TransferCenterOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    institution_type: str
+    official_code: str | None
+    jurisdiction: str | None
+    map_coordinates: str | None
+
+
+class TransferSectionOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    level: str
+    period: str
+
+
+class TransferGuardianOut(BaseModel):
+    id: uuid.UUID
+    name: str | None
+    relationship_type: str
+
+
+class InstitutionTransferOut(BaseModel):
+    id: uuid.UUID
+    student_name: str
+    source: TransferCenterOut
+    destination: TransferCenterOut
+    section: TransferSectionOut | None
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    expired: bool
+    decided_at: datetime | None
+    decision_note: str | None
+    completed_at: datetime | None
+
+
+class AcademicEnrollmentOut(BaseModel):
+    group_id: uuid.UUID
+    group: str
+    period: str
+    year: int
+    status: str
+    started_at: datetime
+    ended_at: datetime | None
+
+
+class LinkedActivityOut(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    title: str
+    kind: str
+    due_at: str | None
+
+
+class AcademicRecordOut(BaseModel):
+    record_id: uuid.UUID
+    institution_id: uuid.UUID
+    institution_name: str
+    student_name: str
+    enrollments: list[AcademicEnrollmentOut]
+    attendance: list[LinkedAttendanceOut]
+    grades: list[PublishedGradeOut]
+    conduct: list[ConductReportOut]
+    activities: list[LinkedActivityOut]
+
+
+class TransferReviewOut(BaseModel):
+    record: AcademicRecordOut
+    guardian_name: str | None
+    guardian_phone: str | None
+    relationship_type: str

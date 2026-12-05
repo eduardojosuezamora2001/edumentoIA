@@ -1,10 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { z } from "zod"
-import { api } from "../institutional/api"
-import { input, root, send } from "./api"
+import { api } from "../../services/http"
+import { input, root, send } from "../../services/curriculum"
 
 const applicationSchema = z.object({
   id: z.guid(), plan_id: z.guid(), plan_revision: z.number(), progress: z.number(),
@@ -40,7 +40,7 @@ function PlanProgress({ institution, group, token, entry }: Scope & { entry: App
       <label className="text-sm">{t("planNotes")}
         <textarea className={input} name="notes" defaultValue={entry.notes} maxLength={2000} />
       </label>
-      <Button type="submit" className="w-fit" disabled={save.isPending}>{t("reportPlanProgress")}</Button>
+      <PendingButton pending={save.isPending} type="submit" className="w-fit">{t("reportPlanProgress")}</PendingButton>
       {save.isError && <p role="alert">{t("requestError")}</p>}
       {save.isSuccess && <p role="status">{t("progressSaved")}</p>}
     </form>
@@ -68,9 +68,9 @@ export function PlanApplications({ institution, group, token, plan }: Scope & {
     <section className="flex flex-col gap-2">
       <h3 className="font-medium">{t("appliedPlans")}</h3>
       {plan?.status === "approved" && (
-        <Button className="w-fit" type="button" variant="outline" disabled={apply.isPending} onClick={() => apply.mutate(plan)}>
+        <PendingButton pending={apply.isPending} className="w-fit" type="button" variant="outline" onClick={() => apply.mutate(plan)}>
           {t("applyCurrentPlan")}
-        </Button>
+        </PendingButton>
       )}
       {applications.isPending && <p role="status">{t("loading")}</p>}
       {(applications.isError || apply.isError) && <p role="alert">{t("requestError")}</p>}

@@ -1,14 +1,15 @@
+import { PendingButton } from "../../components/PendingButton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { WeeklySchedule } from "../academic/WeeklySchedule"
 import { PageHeading } from "../../components/WorkspaceUI"
 import { Link, useParams } from "react-router-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { buttonVariants } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
 import { contextOptions } from "../institutional/directory"
-import { classroomManagementOptions, classroomOptions, control, panel, pathFor, send } from "./api"
+import { classroomManagementOptions, classroomOptions, control, panel, pathFor, send } from "../../services/classroom"
 import { ClassroomDirectory } from "./ClassroomDirectory"
 
 export function ClassroomIndex() {
@@ -104,9 +105,9 @@ export function ClassroomIndex() {
                 <option value="revoked">{t("revoked")}</option>
               </select>
             </label>
-            <Button type="submit" disabled={grant.isPending}>
+            <PendingButton pending={grant.isPending} pendingAction="saving" type="submit">
               {t("save")}
-            </Button>
+            </PendingButton>
             {grant.isError && <p role="alert">{t("requestError")}</p>}
             {grant.isSuccess && <p role="status">{t("saved")}</p>}
           </form>

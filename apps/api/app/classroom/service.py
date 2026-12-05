@@ -763,6 +763,45 @@ async def grade_submission(
     return {"status": "graded"}
 
 
+def attempt_question_media(activity, question_id):
+    snapshot = next(
+        (
+            question["content"]
+            for question in activity.content["snapshots"]
+            if question["id"] == str(question_id)
+        ),
+        {},
+    )
+    return snapshot, {entry["id"]: entry for entry in snapshot.get("media", [])}
+
+
+async def authorize_attempt_visual_media(
+    session: AsyncSession, actor, institution_id, attempt_id, question_id, media_ids
+):
+    from app.classroom import storage
+
+    async with session.begin():
+        attempt, activity, teacher = await access_attempt(
+            session, actor, institution_id, attempt_id
+        )
+        if not teacher and attempt.status != "in_progress":
+            raise HTTPException(409, "Attempt closed")
+        snapshot, entries = attempt_question_media(activity, question_id)
+        keys = {}
+        for media_id in dict.fromkeys(media_ids):
+            entry = entries.get(str(media_id))
+            if not entry or entry["kind"] not in {"image", "video"}:
+                raise HTTPException(404, "Question media unavailable")
+            group = entry.get("group_id") or snapshot["media_group_id"]
+            keys[str(media_id)] = (
+                f"{institution_id}/{group}/questions/{entry['kind']}/{media_id}"
+            )
+    urls = await storage.signed_urls(list(keys.values()))
+    return {
+        "urls": {media_id: urls[key] for media_id, key in keys.items() if key in urls}
+    }
+
+
 async def authorize_attempt_media(
     session: AsyncSession,
     actor,
@@ -785,22 +824,8 @@ async def authorize_attempt_media(
         )
         if not teacher and attempt.status != "in_progress":
             raise HTTPException(409, "Attempt closed")
-        snapshot = next(
-            (
-                q["content"]
-                for q in activity.content["snapshots"]
-                if q["id"] == str(question_id)
-            ),
-            {},
-        )
-        media = next(
-            (
-                entry
-                for entry in snapshot.get("media", [])
-                if entry["id"] == str(media_id)
-            ),
-            None,
-        )
+        snapshot, entries = attempt_question_media(activity, question_id)
+        media = entries.get(str(media_id))
         if not media:
             raise HTTPException(404, "Question media unavailable")
         remaining = None

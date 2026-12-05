@@ -113,7 +113,7 @@ test("shows authorization failure without exposing academic data", async () => {
               ok: true,
               json: async () => ({ id, email: "admin@example.test" }),
             }
-          : { ok: false, status: 403 }
+          : Response.json({}, { status: 403 })
       )
   )
   render(
@@ -152,7 +152,7 @@ test("teacher sees only their assigned groups on the dedicated route", async () 
       <App />
     </ThemeProvider>
   )
-  expect(await screen.findByRole("link", { name: "Abrir aula: G-1", exact: true })).toBeTruthy()
+  expect(await screen.findByRole("link", { name: "Abrir aula: G-1" })).toBeTruthy()
   expect(screen.queryByRole("link", { name: "Sedes" })).toBeNull()
 })
 

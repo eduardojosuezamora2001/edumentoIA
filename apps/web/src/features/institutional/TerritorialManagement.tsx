@@ -1,16 +1,16 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { z } from "zod"
 import { Badge } from "@workspace/ui/components/badge"
-import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { FormDialog } from "../../components/WorkspaceUI"
-import { api, ApiError } from "./api"
+import { api, ApiError } from "../../services/http"
 import { directoryKey, regionalDetailOptions, regionalDirectoryOptions, type TerritoryManagement, type TerritoryUnit } from "./directory"
 
 type Scope = { userId: string; organizationId: string }
@@ -132,7 +132,7 @@ function Action({ scope, title, context, path, build, children, tone, withKey = 
       {save.isError && <p role="alert" className="text-sm text-destructive">{t(
         status === 403 || status === 404 ? "territoryUnavailable" : status === 409 ? "territorial.conflict" : "requestError"
       )}</p>}
-      <Button type="submit" variant={tone} className="self-start" disabled={save.isPending}>{t("submit")}</Button>
+      <PendingButton pending={save.isPending} pendingAction="sending" type="submit" variant={tone} className="self-start">{t("submit")}</PendingButton>
     </form>}
   </FormDialog>
 }

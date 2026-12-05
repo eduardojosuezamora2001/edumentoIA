@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -8,7 +9,7 @@ import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { FormDialog } from "../../components/WorkspaceUI"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 
 const points = { very_minor: 5, minor: 10, serious: 20, very_serious: 35, critical: 50 } as const
 const categories = z.enum(Object.keys(points) as [keyof typeof points, ...(keyof typeof points)[]])
@@ -53,7 +54,7 @@ export function ConductReportDialog({ scope, name, close }: { scope: Scope; name
         <Field><FieldLabel htmlFor={`${id}-action`}>{t("conduct.proposal")}</FieldLabel><Input id={`${id}-action`} name="action" maxLength={1500} /></Field>
       </FieldGroup>
       {create.isError && <p role="alert" className="text-sm text-destructive">{t("conduct.error")}</p>}
-      <Button type="submit" className="self-start" disabled={create.isPending}>{t("conduct.save")}</Button>
+      <PendingButton pending={create.isPending} pendingAction="saving" type="submit" className="self-start">{t("conduct.save")}</PendingButton>
     </form>
   </FormDialog>
 }

@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
 import { Badge } from "@workspace/ui/components/badge"
 import { useId, useState, type FormEvent } from "react"
@@ -12,7 +13,7 @@ import { FilterLayout } from "../../components/FilterLayout"
 import { PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 
 const uuid = z.guid()
 const classSessionSchema = z.object({ id: uuid, group_id: uuid, occurs_on: z.string(), label: z.string(), created_at: z.string() })
@@ -60,13 +61,13 @@ function JustificationPanel({ base, token, entry, canDecide }: { base: string; t
       {justification.data.decision_reason && <p>{t("decisionReason")}: {justification.data.decision_reason}</p>}
       {justification.data.status === "submitted" && canDecide && <form className="flex flex-wrap items-end gap-2" onSubmit={event => event.preventDefault()}>
         <label className="min-w-0 flex-1">{t("decisionReason")}<input className={control} required minLength={3} maxLength={500} value={decisionReason} onChange={event => setDecisionReason(event.target.value)} /></label>
-        <Button variant="success" type="button" disabled={decide.isPending || decisionReason.trim().length < 3} onClick={() => decide.mutate("accepted")}>{t("accept")}</Button>
-        <Button variant="destructive" type="button" disabled={decide.isPending || decisionReason.trim().length < 3} onClick={() => decide.mutate("rejected")}>{t("reject")}</Button>
+        <PendingButton pending={decide.isPending && decide.variables === "accepted"} variant="success" type="button" disabled={decide.isPending || decisionReason.trim().length < 3} onClick={() => decide.mutate("accepted")}>{t("accept")}</PendingButton>
+        <PendingButton pending={decide.isPending && decide.variables === "rejected"} variant="destructive" type="button" disabled={decide.isPending || decisionReason.trim().length < 3} onClick={() => decide.mutate("rejected")}>{t("reject")}</PendingButton>
       </form>}
       <ErrorNotice error={decide.error}/>
     </div> : <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (reason.trim().length >= 3) submit.mutate() }}>
       <label className="min-w-0 flex-1 text-sm">{t("justificationReason")}<input className={control} required minLength={3} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>
-      <Button type="submit" disabled={submit.isPending}>{t("submitJustification")}</Button>
+      <PendingButton pending={submit.isPending} pendingAction="sending" type="submit">{t("submitJustification")}</PendingButton>
       <ErrorNotice error={submit.error}/>
     </form>)}
   </details>
@@ -240,12 +241,12 @@ function AttendanceRoster({ base, token, sessionId, students, entries, loading, 
           ])),
         }))}>{t("markPresent")}</Button>
     </div>}
-    paginationAction={<Button type="button" size="sm" variant="success"
+    paginationAction={<PendingButton pending={save.isPending} pendingAction="saving" type="button" size="sm" variant="success"
       disabled={disabled || !changes.length || changes.some(item => !!item.entry && item.change.reason.length < 3)}
       onClick={() => confirmation.ask(t(correcting ? "confirmCorrections" : "confirmAttendance", { count: changes.length }),
         () => save.mutate(changes), "success")}>
       {t(correcting ? "correct" : "record")}
-    </Button>}
+    </PendingButton>}
     filterKey={JSON.stringify([search, statusFilter])}
     limit={limit}
     pageSizes={[10, 20, 50]}
@@ -338,7 +339,7 @@ function AttendanceGroup({ institutionId, groupId }: { institutionId: string; gr
       <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end" onSubmit={(event: FormEvent) => { event.preventDefault(); if (date && label.trim()) create.mutate() }}>
         <label className="text-sm">{t("date")}<input className={control} type="date" value={date} onChange={event => setDate(event.target.value)} required /></label>
         <label className="text-sm">{t("sessionLabel")}<input className={control} value={label} onChange={event => setLabel(event.target.value)} minLength={1} maxLength={100} required /></label>
-        <Button type="submit" disabled={create.isPending}>{t("createSession")}</Button>
+        <PendingButton pending={create.isPending} pendingAction="saving" type="submit">{t("createSession")}</PendingButton>
       </form><ErrorNotice error={create.error}/>
       {sessions.isPending ? <p role="status">{t("loading")}</p> : sessions.isError ? <ErrorNotice error={sessions.error}/> : sessions.data?.length ? <label className="block max-w-md text-sm">{t("selectSession")}<select className={control} value={selected} onChange={event => setSelected(event.target.value)}><option value="">{t("selectSession")}</option>{sessions.data.map(item => <option key={item.id} value={item.id}>{item.occurs_on} · {item.label}</option>)}</select></label> : <p role="status" className="text-sm">{t("emptySessions")}</p>}
     </section>

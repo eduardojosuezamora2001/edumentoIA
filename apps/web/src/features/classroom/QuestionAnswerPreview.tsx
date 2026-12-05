@@ -1,7 +1,7 @@
 import { MatchingQuestion } from "./MatchingBoard"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { control, type Question } from "./api"
+import { control, type Question } from "../../services/classroom"
 
 type PreviewProps = {
   kind: Question["content"]["kind"] | "binary"

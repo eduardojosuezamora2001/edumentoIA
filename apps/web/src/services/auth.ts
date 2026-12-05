@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { env } from "../../env"
+import { env } from "../env"
 
 const sessionSchema = z.object({
   user: z.object({ id: z.guid(), email: z.string().nullable() }),

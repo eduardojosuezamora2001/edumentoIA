@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { catalogRegulation, catalogSource } from "../academic/catalog-contract"
-import { api } from "../institutional/api"
-import { groupReferences, openSource } from "./api"
+import { api } from "../../services/http"
+import { groupReferences, openSource } from "../../services/curriculum"
 
 export function GroupReferences({ institution, group, token, officialOnly = false }: {
   institution: string

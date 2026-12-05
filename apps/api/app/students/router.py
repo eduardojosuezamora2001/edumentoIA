@@ -9,6 +9,7 @@ from app.academic.service import require_manager
 from app.core.database import get_session
 from app.identity_access.auth import CurrentUser, current_user
 from app.students import (
+    academic_record,
     conduct,
     group_transfers,
     models,
@@ -17,10 +18,181 @@ from app.students import (
     sections,
     service,
 )
+from app.students import (
+    institution_transfers as transfers,
+)
 
 router = APIRouter(prefix="/api/v1/institutions/{institution_id}", tags=["students"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 User = Annotated[CurrentUser, Depends(current_user)]
+
+
+@router.get("/student-transfers", response_model=list[schemas.InstitutionTransferOut])
+async def list_transfers(
+    institution_id: uuid.UUID,
+    session: Session,
+    user: User,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    return await transfers.list_transfers(
+        session, user.id, institution_id, offset=offset
+    )
+
+
+@router.get(
+    "/student-transfers/destinations", response_model=list[schemas.TransferCenterOut]
+)
+async def transfer_destinations(
+    institution_id: uuid.UUID,
+    session: Session,
+    user: User,
+    search: Annotated[str, Query(max_length=100)] = "",
+):
+    return await transfers.destinations(
+        session, user.id, institution_id, search.strip()
+    )
+
+
+@router.put("/student-transfers/location", response_model=schemas.TransferCenterOut)
+async def update_transfer_location(
+    institution_id: uuid.UUID,
+    data: schemas.CenterLocationIn,
+    session: Session,
+    user: User,
+):
+    return await transfers.location(session, user.id, institution_id, data)
+
+
+@router.get(
+    "/student-transfers/sections", response_model=list[schemas.TransferSectionOut]
+)
+async def transfer_sections(institution_id: uuid.UUID, session: Session, user: User):
+    return await transfers.available_sections(session, user.id, institution_id)
+
+
+@router.get(
+    "/student-transfers/guardians/{record_id}",
+    response_model=list[schemas.TransferGuardianOut],
+)
+async def transfer_guardians(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    return await transfers.available_guardians(
+        session, user.id, institution_id, record_id
+    )
+
+
+@router.post(
+    "/student-transfers", response_model=schemas.InstitutionTransferOut, status_code=201
+)
+async def request_transfer(
+    institution_id: uuid.UUID,
+    data: schemas.TransferRequestIn,
+    session: Session,
+    user: User,
+):
+    return await transfers.request_transfer(session, user.id, institution_id, data)
+
+
+@router.get(
+    "/student-transfers/{transfer_id}/review", response_model=schemas.TransferReviewOut
+)
+async def review_transfer(
+    institution_id: uuid.UUID, transfer_id: uuid.UUID, session: Session, user: User
+):
+    return await transfers.review(session, user.id, institution_id, transfer_id)
+
+
+@router.post(
+    "/student-transfers/{transfer_id}/decision",
+    response_model=schemas.InstitutionTransferOut,
+)
+async def decide_transfer(
+    institution_id: uuid.UUID,
+    transfer_id: uuid.UUID,
+    data: schemas.TransferDecisionIn,
+    session: Session,
+    user: User,
+):
+    return await transfers.decide(session, user.id, institution_id, transfer_id, data)
+
+
+@router.post(
+    "/student-transfers/{transfer_id}/cancel",
+    response_model=schemas.InstitutionTransferOut,
+)
+async def cancel_transfer(
+    institution_id: uuid.UUID, transfer_id: uuid.UUID, session: Session, user: User
+):
+    return await transfers.cancel(session, user.id, institution_id, transfer_id)
+
+
+@router.get(
+    "/guardians/me/transfers", response_model=list[schemas.InstitutionTransferOut]
+)
+async def guardian_transfers(
+    institution_id: uuid.UUID,
+    session: Session,
+    user: User,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    return await transfers.list_transfers(
+        session, user.id, institution_id, guardian=True, offset=offset
+    )
+
+
+@router.post(
+    "/guardians/me/transfers/{transfer_id}/confirm",
+    response_model=schemas.InstitutionTransferOut,
+)
+async def confirm_transfer(
+    institution_id: uuid.UUID,
+    transfer_id: uuid.UUID,
+    data: schemas.TransferConfirmationIn,
+    session: Session,
+    user: User,
+):
+    return await transfers.confirm(
+        session, user.id, institution_id, transfer_id, data.decided_at
+    )
+
+
+@router.get(
+    "/guardians/me/students/{record_id}/record",
+    response_model=schemas.AcademicRecordOut,
+)
+async def guardian_record(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    return await academic_record.linked_record(
+        session, user.id, institution_id, record_id
+    )
+
+
+@router.get("/my/academic-history", response_model=list[schemas.AcademicRecordOut])
+async def academic_history(institution_id: uuid.UUID, session: Session, user: User):
+    return await academic_record.own_history(session, user.id, institution_id)
+
+
+@router.get(
+    "/students/{record_id}/transfer-record", response_model=schemas.AcademicRecordOut
+)
+async def source_transfer_record(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    transfers.pilot(institution_id)
+    record = await conduct.scoped_record(session, user.id, institution_id, record_id)
+    return await academic_record.details(session, record)
+
+
+@router.get(
+    "/students/{record_id}/academic-record", response_model=schemas.AcademicRecordOut
+)
+async def administrative_academic_record(
+    institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
+):
+    record = await conduct.scoped_record(session, user.id, institution_id, record_id)
+    return await academic_record.details(session, record)
 
 
 @router.post(
@@ -71,6 +243,7 @@ async def list_students(
     user: User,
     search: Annotated[str, Query(max_length=100)] = "",
     status: Literal["active", "inactive", "transferred"] | None = None,
+    level_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
@@ -79,14 +252,11 @@ async def list_students(
         models.StudentInstitutionRecord.institution_id == institution_id,
     )
     if search:
-        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        query = query.where(
-            models.StudentInstitutionRecord.display_name.ilike(
-                f"%{escaped}%", escape="\\"
-            )
-        )
+        query = query.where(repository.matches_student_name(search))
     if status is not None:
         query = query.where(models.StudentInstitutionRecord.status == status)
+    if level_id is not None:
+        query = query.where(repository.has_current_grade(institution_id, level_id))
     return (
         await session.scalars(
             query.order_by(

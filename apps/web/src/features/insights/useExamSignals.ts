@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react"
-import { eventSchema, root, write } from "./api"
+import { eventSchema, root, write } from "../../services/insights"
 
 type Kind = "heartbeat" | "online" | "offline" | "visible" | "hidden" |
   "focus" | "blur" | "fullscreen_enter" | "fullscreen_exit" |

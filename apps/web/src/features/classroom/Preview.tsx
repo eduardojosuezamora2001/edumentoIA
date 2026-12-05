@@ -1,11 +1,12 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { z } from "zod"
-import { api } from "../institutional/api"
-import { attemptSchema, control, pathFor, send, type Attempt } from "./api"
+import { api } from "../../services/http"
+import { attemptSchema, control, pathFor, send, type Attempt } from "../../services/classroom"
 import { MatchingQuestion } from "./MatchingBoard"
 import { NumberNav } from "./QuestionNavigation"
 import { PreviewMedia, usePreviewMediaUrls } from "./PreviewMedia"
@@ -109,7 +110,7 @@ function PreviewQuestions({ questions, path, token, mediaPath }: {
             </label>)}
           </fieldset>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={!hasAnswer || check.isPending}>{t("previewCheckAnswer")}</Button>
+        <PendingButton pending={check.isPending} pendingAction="checking" type="submit" disabled={!hasAnswer || check.isPending}>{t("previewCheckAnswer")}</PendingButton>
         {response?.result && <p role="status" className={response.result.status === "correct" ? "text-success" : response.result.status === "incorrect" ? "text-destructive" : "text-muted-foreground"}>
           {t(`previewResult_${response.result.status}`)}
         </p>}

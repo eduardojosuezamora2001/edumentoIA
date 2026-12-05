@@ -1,7 +1,7 @@
 import { StatusBadge } from "../../components/StatusBadge"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { analyticsSchema, read, root } from "./api"
+import { analyticsSchema, read, root } from "../../services/insights"
 
 const card = "rounded-lg border border-border p-4"
 

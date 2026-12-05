@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState } from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "react-router-dom"
@@ -11,9 +12,9 @@ import { Choice } from "../academic/CatalogScopeFields"
 import { allOptions, classroomResult, teacherOption, teachingOption } from "../academic/classroom-setup-options"
 import { post } from "../academic/catalog-contract"
 import { useAuth } from "../auth/provider"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import { contextOptions, useManagedInstitutions } from "../institutional/directory"
-import { classroomManagementOptions } from "./api"
+import { classroomManagementOptions } from "../../services/classroom"
 
 const entity = z.object({ id: z.guid() })
 const studentList = z.array(entity.extend({ display_name: z.string() }))
@@ -191,8 +192,8 @@ function ClassroomSetup({ institution, userId }: { institution: string; userId: 
         </label>)}
       </fieldset>
       {save.isError && <p role="alert" className="text-destructive">{t(groupId ? "classroomPartialSave" : "requestError")}</p>}
-      <Button className="w-fit" disabled={!teachers.length || !ready || !enrollmentReady || save.isPending}
-        onClick={() => save.mutate()}>{t(save.isPending ? "loading" : groupId ? "classroomRetry" : "createClassroom")}</Button>
+      <PendingButton pending={save.isPending} pendingAction="saving" className="w-fit" disabled={!teachers.length || !ready || !enrollmentReady || save.isPending}
+        onClick={() => save.mutate()}>{t(save.isPending ? "loading" : groupId ? "classroomRetry" : "createClassroom")}</PendingButton>
     </TabsContent>
   </Tabs>
 }

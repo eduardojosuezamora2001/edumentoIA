@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { z } from "zod"
-import { api } from "../institutional/api"
-import { attemptSchema, pathFor, type Activity } from "./api"
+import { api } from "../../services/http"
+import { attemptSchema, pathFor, type Activity } from "../../services/classroom"
 import { examPrintDocument, type ExamPrintFields } from "./examPrintDocument"
 
 const examDocumentSchema = z.object({

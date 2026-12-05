@@ -1,6 +1,10 @@
 # Traslado entre instituciones
 
-**Estado:** flujo funcional confirmado para EduMentor AI, pendiente de implementación. El piloto utiliza expedientes ficticios. La habilitación para datos reales requiere validar el procedimiento de autorización y tratamiento de datos.
+**Estado:** flujo disponible en código para un piloto con expedientes ficticios. Para activarlo, aplica la migración Alembic `3af102c4b569` en la base de pruebas y configura `TRANSFER_PILOT_INSTITUTIONS` con una lista JSON de los UUID de los centros de origen y destino. El valor por defecto es una lista vacía. La habilitación para datos reales requiere validar el procedimiento de autorización y tratamiento de datos.
+
+El personal autorizado puede registrar la ubicación de su centro desde **Estudiantes → Traslados**. El catálogo abre el punto registrado en OpenStreetMap. Las solicitudes caducan después de 30 días. Se puede cancelar una solicitud vencida desde el centro de origen. Los avisos de decisión y las constancias se consultan en el portal del encargado legal.
+
+El cupo se verifica en los grupos obligatorios de la sección al aceptar y al confirmar. La primera decisión no reserva un asiento. Si cambia el cupo, el destino puede modificar la sección. El encargado legal confirma la decisión que vio y debe revisar de nuevo una constancia actualizada. Cuando hay una evaluación en curso, el sistema mantiene la matrícula de origen hasta que el intento deje de estar activo.
 
 ## Actuaciones
 

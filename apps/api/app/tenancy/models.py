@@ -64,6 +64,7 @@ class Institution(Base):
     official_code: Mapped[str | None] = mapped_column(String(80))
     creation_key: Mapped[uuid.UUID] = mapped_column(Uuid)
     jurisdiction: Mapped[str | None] = mapped_column(String(100))
+    map_coordinates: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(20), default="pending_setup")
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("profiles.id"))
     created_at: Mapped[datetime] = mapped_column(

@@ -26,7 +26,7 @@ test("combines institution filters and links each classroom to its own center", 
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><AllClassroomsPage /></MemoryRouter></QueryClientProvider>)
   const caribe = await screen.findByRole("link", { name: "Abrir aula: Curso Caribe" })
   expect(caribe.getAttribute("href")).toBe("/institutions/" + institutions[2].id + "/classrooms/" + roomId)
-  fireEvent.click(screen.getByRole("button", { name: "Institución", exact: true }))
+  fireEvent.click(screen.getByRole("button", { name: "Institución" }))
   fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Norte" }))
   fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Sur" }))
   expect(screen.getByRole("link", { name: "Abrir aula: Curso Norte" })).toBeTruthy()

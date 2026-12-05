@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { FilterLayout } from "../../components/FilterLayout"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
@@ -5,13 +6,13 @@ import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { BookOpen01Icon } from "@hugeicons/core-free-icons"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import { z } from "zod"
 import { QuestionEditor, type QuestionDraftEditor } from "./QuestionEditor"
 import { StudentPreviewToggle } from "./StudentPreviewToggle"
 import { NumberNav } from "./QuestionNavigation"
 import { navigationSections, questionSection, questionSectionRank } from "./QuestionSections"
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
@@ -24,7 +25,7 @@ import {
   send,
   type Activity,
   type Question,
-} from "./api"
+} from "../../services/classroom"
 
 export function ActivityEditor({
   institution,
@@ -52,6 +53,10 @@ export function ActivityEditor({
   const [selection, setSelection] = useState(edit?.content.questions ?? [])
   const confirmation = useActionConfirmation()
   const editors = useRef(new Map<string, QuestionDraftEditor>())
+  const registerEditor = useCallback((id: string, editor: QuestionDraftEditor | null) => {
+    if (editor) editors.current.set(id, editor)
+    else editors.current.delete(id)
+  }, [])
   const [dirty, setDirty] = useState<string[]>([])
   const [visited, setVisited] = useState<string[]>([])
   const [adding, setAdding] = useState(false)
@@ -574,9 +579,9 @@ export function ActivityEditor({
           {t("visibleOnSave")}
         </label>}
         {!editingQuestions && <div className="flex gap-3">
-          <Button type="submit" disabled={save.isPending || savingQuestions}>
+          <PendingButton pending={save.isPending || savingQuestions} pendingAction="publishing" type="submit">
             {t(!edit ? "newActivity" : visible ? "publish" : "saveDraft")}
-          </Button>
+          </PendingButton>
           <Button type="button" variant="outline" onClick={onDone}>
             {t("cancel")}
           </Button>
@@ -603,10 +608,7 @@ export function ActivityEditor({
               subjectId={subjectId}
               studentPreview={preview}
               onDone={onDone}
-              draftRef={(editor) => {
-                if (editor) editors.current.set(id, editor)
-                else editors.current.delete(id)
-              }}
+              onRegisterDraft={registerEditor}
               onDraftChange={() => setDirty((ids) => ids.includes(id) ? ids : [...ids, id])}
             />
           </div>
@@ -614,9 +616,9 @@ export function ActivityEditor({
       })}
       {editingQuestions && (
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" form={activityFormId} variant="success" disabled={save.isPending || savingQuestions}>
+          <PendingButton pending={save.isPending || savingQuestions} pendingAction="saving" type="submit" form={activityFormId} variant="success">
             {t("saveDraft")}
-          </Button>
+          </PendingButton>
           <Button type="button" variant="destructive" onClick={onDone}>
             {t("cancel")}
           </Button>

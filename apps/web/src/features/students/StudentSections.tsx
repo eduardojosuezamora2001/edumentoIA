@@ -1,10 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import type { AcademicRecord } from "../academic/config"
 import { previewSchema } from "./transfer"
 
@@ -129,9 +129,9 @@ export function StudentSections({ institution, record, token, groups = [] }: {
             ))}
           </fieldset>
         ) : null}
-        <Button type="submit" className="w-fit" disabled={!canSave || preview.isPending || save.isPending}>
+        <PendingButton pending={preview.isPending} pendingAction="checking" type="submit" className="w-fit" disabled={!canSave || preview.isPending || save.isPending}>
           {t(prior ? "previewSectionTransfer" : "assignSection")}
-        </Button>
+        </PendingButton>
       </form>
       {(memberships.isPending || sections.isPending || links.isFetching) && <p role="status">{t("loading")}</p>}
       {(memberships.isError || sections.isError || links.isError || preview.isError || save.isError) && <p role="alert">{t("requestError")}</p>}
@@ -139,8 +139,8 @@ export function StudentSections({ institution, record, token, groups = [] }: {
       {preview.data && (
         <div className="flex flex-col gap-2">
           <TransferSummary result={preview.data} />
-          <Button type="button" className="w-fit" disabled={!!preview.data.conflicts.length || save.isPending}
-            onClick={() => save.mutate()}>{t("confirmSectionTransfer")}</Button>
+          <PendingButton pending={save.isPending} type="button" className="w-fit" disabled={!!preview.data.conflicts.length || save.isPending}
+            onClick={() => save.mutate()}>{t("confirmSectionTransfer")}</PendingButton>
         </div>
       )}
       {memberships.data?.length === 0 && <p role="status">{t("emptySections")}</p>}

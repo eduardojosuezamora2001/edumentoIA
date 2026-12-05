@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
@@ -17,6 +17,27 @@ vi.mock("../auth/provider", () => ({
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 beforeEach(async () => { await i18n.changeLanguage("es-CR") })
+
+test("search combines student name and grade in the institutional directory", async () => {
+  const request = vi.fn(async (url: string) => {
+    if (url.includes("/academic/levels")) return Response.json([{ id: groupId, name: "Séptimo" }])
+    return Response.json([])
+  })
+  vi.stubGlobal("fetch", request)
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={[`/institutions/${institutionId}/students/search`]}>
+      <Routes><Route path="/institutions/:institutionId/students/search" element={<StudentsPage />} /></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>)
+  await screen.findByRole("option", { name: "Séptimo" })
+  fireEvent.change(screen.getByLabelText("Grado"), { target: { value: groupId } })
+  fireEvent.change(screen.getByLabelText("Nombre del estudiante"), { target: { value: "Sofia Mora" } })
+  fireEvent.click(screen.getByRole("button", { name: "Buscar" }))
+  await waitFor(() => expect(request).toHaveBeenCalledWith(
+    expect.stringContaining(`/institutions/${institutionId}/students?search=Sofia%20Mora&level_id=${groupId}&limit=51&offset=0`),
+    expect.anything(),
+  ))
+})
 
 test("creates a conduct report from a student row and reads it from the profile", async () => {
   const student = { id: recordId, display_name: "Estudiante Demo", linked_user_id: null, status: "active" }
@@ -45,7 +66,8 @@ test("creates a conduct report from a student row and reads it from the profile"
   fireEvent.change(screen.getByLabelText("Filas por página"), { target: { value: "10" } })
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("limit=11&offset=0"), expect.anything()))
   await screen.findByRole("rowheader", { name: "Estudiante Demo" })
-  fireEvent.click(screen.getByRole("button", { name: "Realizar boleta" }))
+  fireEvent.click(screen.getByRole("button", { name: "Acciones de Estudiante Demo" }))
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Realizar boleta" }))
   fireEvent.change(await screen.findByLabelText("Categoría de falta"), { target: { value: "very_serious" } })
   expect(await screen.findByText("35 puntos")).toBeTruthy()
   fireEvent.change(screen.getByLabelText("Fecha y hora del incidente"), { target: { value: "2026-01-02T08:00" } })
@@ -59,7 +81,8 @@ test("creates a conduct report from a student row and reads it from the profile"
     description: "Incidente ficticio para revisar.",
     proposed_action: null,
   })
-  fireEvent.click(screen.getByRole("button", { name: "Ver perfil" }))
+  fireEvent.click(screen.getByRole("button", { name: "Acciones de Estudiante Demo" }))
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Ver perfil" }))
   expect(await screen.findByText("Incidente ficticio para revisar.")).toBeTruthy()
 })
 
@@ -98,8 +121,8 @@ test("manager registers and enrolls a student in an active group", async () => {
     </MemoryRouter>
   </QueryClientProvider>)
   fireEvent.click(screen.getByRole("button", { name: "Registrar estudiante" }))
-  await screen.findByRole("dialog")
-  fireEvent.change(screen.getByLabelText("Nombre del estudiante"), { target: { value: "Estudiante Demo" } })
+  const dialog = await screen.findByRole("dialog")
+  fireEvent.change(within(dialog).getByLabelText("Nombre del estudiante"), { target: { value: "Estudiante Demo" } })
   fireEvent.click(screen.getByRole("button", { name: "Registrar" }))
   await waitFor(() => expect(created).toBe(true))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())

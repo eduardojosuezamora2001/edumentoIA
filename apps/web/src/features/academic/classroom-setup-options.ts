@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 
 const uuid = z.guid()
 export const resourceOption = z.object({
@@ -43,4 +43,3 @@ export async function allOptions(
     if (next.length < 100) return rows
   }
 }
-

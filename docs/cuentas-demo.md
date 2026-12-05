@@ -48,6 +48,21 @@ La cuenta verificadora de plataforma ya configurada se utiliza en `/admin` para 
 
 Para probar una designación entre personas distintas, el verificador puede conceder el perfil territorial **Autoridad central** a una segunda cuenta demo verificada desde `/admin`, en **Organizaciones**. Quien recibe la designación la acepta desde **Solicitudes**, otra autoridad la aprueba y una autoridad habilitada confirma el nombramiento. Las delegaciones centrales se revocan desde `/admin`.
 
+## Piloto de traslados
+
+| Rol | Correo de ingreso | Centro |
+| --- | --- | --- |
+| Administración de origen · Gabriela Méndez Castro | `administrator@edumentor.example.test` | Colegio San Luis Gonzaga |
+| Administración de destino · Camila Rojas Alvarado | `traslado-admin-destino@edumentor.example.test` | Liceo de San Carlos |
+| Madre · Valeria Vargas Jiménez | `traslado-tutora@edumentor.example.test` | Colegio San Luis Gonzaga |
+| Padre · Andrés Mora Solano | `andres.mora@edumentor.example.test` | Colegio San Luis Gonzaga |
+| Estudiante · Sofía Mora Vargas | `traslado-estudiante-1@edumentor.example.test` | Colegio San Luis Gonzaga |
+| Estudiante · Mateo Mora Vargas | `traslado-estudiante-2@edumentor.example.test` | Colegio San Luis Gonzaga |
+
+Usa la contraseña habitual de las cuentas de prueba. El centro que se indica para cada estudiante corresponde a su matrícula inicial en el piloto.
+
+Valeria y Andrés tienen un vínculo verificado con Sofía y Mateo. Para solicitar un traslado, selecciona a cualquiera de esos estudiantes desde la cuenta administrativa de origen y elige a la persona encargada que recibirá la solicitud.
+
 ## Qué probar con cada cuenta
 
 - **Crear un aula:** con `administrator@edumentor.example.test` (Gabriela Méndez Castro), abrir **Aulas → Crear aula**. Para una prueba directa, elegir **Taller de Matemáticas**, **Sede de prueba**, el período disponible y un código de grupo libre. Continuar a **Estudiantes**, luego a **Docentes**, seleccionar a Diego Chaves Araya y confirmar con **Crear aula**. El docente encontrará el resultado desde **Mis aulas**.

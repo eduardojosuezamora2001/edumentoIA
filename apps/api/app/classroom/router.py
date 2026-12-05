@@ -803,6 +803,23 @@ async def teacher_question_media_batch(
     }
 
 
+@router.post(
+    "/attempts/{attempt_id}/questions/{question_id}/media",
+    response_model=s.PreviewMediaOut,
+)
+async def attempt_visual_media(
+    institution_id: uuid.UUID,
+    attempt_id: uuid.UUID,
+    question_id: uuid.UUID,
+    data: s.PreviewMediaIn,
+    session: Session,
+    user: User,
+):
+    return await service.authorize_attempt_visual_media(
+        session, user.id, institution_id, attempt_id, question_id, data.media_ids
+    )
+
+
 @router.post("/attempts/{attempt_id}/questions/{question_id}/media/{media_id}")
 async def attempt_media(
     institution_id: uuid.UUID,

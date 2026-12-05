@@ -1,11 +1,10 @@
-import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon, WorkflowSquare01Icon } from "@hugeicons/core-free-icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useQuery } from "@tanstack/react-query"
 import { useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, NavLink, matchPath, useLocation } from "react-router-dom"
-import { z } from "zod"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
@@ -13,11 +12,8 @@ import {
   SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem,
   SidebarRail, useSidebar,
 } from "@workspace/ui/components/sidebar"
-import { api } from "../features/institutional/api"
-import { contextOptions, directoryPresenceOptions, useManagedInstitutions } from "../features/institutional/directory"
+import { contextOptions, directoryPresenceOptions, platformCapabilitiesOptions, useManagedInstitutions } from "../features/institutional/directory"
 import { BrandMark } from "./BrandMark"
-
-const capabilities = z.object({ can_verify_organizations: z.boolean() })
 
 function SidebarSection({ label, icon, active, children }: {
   label: string
@@ -47,18 +43,16 @@ function SidebarSection({ label, icon, active, children }: {
   )
 }
 
-export function AppSidebar({ userId, email, onSignOut }: { userId: string; email: string | null; onSignOut: () => void }) {
+export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: string; email: string | null; familyOnly: boolean; onSignOut: () => void }) {
   const { t } = useTranslation()
   const { pathname, search } = useLocation()
   const { setOpenMobile } = useSidebar()
   const context = useQuery(contextOptions(userId))
-  const institutions = useQuery(directoryPresenceOptions(userId))
+  const institutions = useQuery({ ...directoryPresenceOptions(userId), enabled: !familyOnly })
   const activeInstitutions = context.data?.institutions.filter(item => item.status === "active") ?? []
   const { managed: managedInstitutions } = useManagedInstitutions(activeInstitutions, userId)
-  const admin = useQuery({
-    queryKey: ["platform-capabilities", userId],
-    queryFn: ({ signal }) => api("/me/platform-capabilities", userId, capabilities, { signal }),
-  })
+  const admin = useQuery(platformCapabilitiesOptions(userId))
+  const familyInstitutions = activeInstitutions.filter(item => item.has_guardian_role)
   const organizations = context.data?.organizations ?? []
   const catalogOrganizations = organizations.filter(item => item.can_manage_catalog)
   const oversightOrganizations = organizations.filter(item => item.can_read_academic_directory)
@@ -88,6 +82,28 @@ export function AppSidebar({ userId, email, onSignOut }: { userId: string; email
         </div>}
       </SidebarHeader>
       <SidebarContent role="navigation" aria-label={t("navigation")}>
+        {familyInstitutions.length > 0 && <SidebarGroup>
+          <SidebarGroupLabel>{t("students:familyWorkspace")}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {familyInstitutions.flatMap(institution => {
+                const base = `/institutions/${institution.id}/guardians`
+                const suffix = familyInstitutions.length > 1 ? ` · ${institution.name}` : ""
+                return [
+                  { to: base, label: t("students:familyStudents") + suffix, icon: StudentIcon },
+                  { to: base + "/transfers", label: t("students:transfers") + suffix, icon: Mail01Icon },
+                ].map(item => <SidebarMenuItem key={item.to}>
+                  <SidebarMenuButton render={<NavLink to={item.to} end onClick={closeMobile} />}
+                    isActive={pathname === item.to} tooltip={item.label}>
+                    <HugeiconsIcon icon={item.icon} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>)
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>}
+        {!familyOnly && <>
         <SidebarGroup>
           <SidebarGroupLabel>{t("navigation")}</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -120,19 +136,30 @@ export function AppSidebar({ userId, email, onSignOut }: { userId: string; email
                   <span>{t("academic:classroomsTab")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>}
-              {managedInstitutions.length > 0 && (
+              {managedInstitutions.length > 0 && <>
                 <SidebarSection label={t("students:studentsNavigation")} icon={StudentIcon}
-                  active={managedInstitutions.some(item => !!matchPath(`/institutions/${item.id}/students/*`, pathname))}>
+                  active={managedInstitutions.some(item => pathname === `/institutions/${item.id}/students/search`)}>
                   {managedInstitutions.map(item => {
-                    const path = `/institutions/${item.id}/students`
+                    const path = `/institutions/${item.id}/students/search`
                     return <SidebarMenuSubItem key={item.id}>
                       <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />} isActive={pathname === path}>
-                        <span>{managedInstitutions.length === 1 ? t("students:studentDirectory") : item.name}</span>
+                        <span>{t("students:studentSearch")}{managedInstitutions.length > 1 ? ` · ${item.name}` : ""}</span>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   })}
                 </SidebarSection>
-              )}
+                <SidebarSection label={t("students:processesNavigation")} icon={WorkflowSquare01Icon}
+                  active={managedInstitutions.some(item => pathname === `/institutions/${item.id}/students/transfers`)}>
+                  {managedInstitutions.map(item => {
+                    const path = `/institutions/${item.id}/students/transfers`
+                    return <SidebarMenuSubItem key={item.id}>
+                      <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />} isActive={pathname === path}>
+                        <span>{t("students:transfers")}{managedInstitutions.length > 1 ? ` · ${item.name}` : ""}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  })}
+                </SidebarSection>
+              </>}
               {oversightOrganizations.length > 0 && (
                 <SidebarSection label={t("oversightNav")} icon={Shield01Icon} active={isOversightPath}>
                   {oversightOrganizations.flatMap(org => {
@@ -197,6 +224,7 @@ export function AppSidebar({ userId, email, onSignOut }: { userId: string; email
             </SidebarGroupContent>
           </SidebarGroup>
         ) : null}
+        </>}
       </SidebarContent>
       <SidebarFooter className="border-t px-3 py-3 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>

@@ -675,6 +675,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Institution */
+        post: operations["archive_institution_api_v1_institutions__institution_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/attempts/{attempt_id}": {
         parameters: {
             query?: never;
@@ -720,6 +737,23 @@ export interface paths {
         /** Grade */
         put: operations["grade_api_v1_institutions__institution_id__attempts__attempt_id__grades_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/attempts/{attempt_id}/questions/{question_id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attempt Visual Media */
+        post: operations["attempt_visual_media_api_v1_institutions__institution_id__attempts__attempt_id__questions__question_id__media_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2081,6 +2115,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/guardians/me/students/{record_id}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guardian Record */
+        get: operations["guardian_record_api_v1_institutions__institution_id__guardians_me_students__record_id__record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/guardians/me/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guardian Transfers */
+        get: operations["guardian_transfers_api_v1_institutions__institution_id__guardians_me_transfers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/guardians/me/transfers/{transfer_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Transfer */
+        post: operations["confirm_transfer_api_v1_institutions__institution_id__guardians_me_transfers__transfer_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/monitoring/activities/{activity_id}": {
         parameters: {
             query?: never;
@@ -2168,6 +2253,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/my/academic-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Academic History */
+        get: operations["academic_history_api_v1_institutions__institution_id__my_academic_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/my/attendance": {
         parameters: {
             query?: never;
@@ -2247,6 +2349,23 @@ export interface paths {
         put?: never;
         /** Close Period */
         post: operations["close_period_api_v1_institutions__institution_id__periods__period_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate Institution */
+        post: operations["reactivate_institution_api_v1_institutions__institution_id__reactivate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2408,6 +2527,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/student-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Transfers */
+        get: operations["list_transfers_api_v1_institutions__institution_id__student_transfers_get"];
+        put?: never;
+        /** Request Transfer */
+        post: operations["request_transfer_api_v1_institutions__institution_id__student_transfers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transfer Destinations */
+        get: operations["transfer_destinations_api_v1_institutions__institution_id__student_transfers_destinations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/guardians/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transfer Guardians */
+        get: operations["transfer_guardians_api_v1_institutions__institution_id__student_transfers_guardians__record_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Transfer Location */
+        put: operations["update_transfer_location_api_v1_institutions__institution_id__student_transfers_location_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transfer Sections */
+        get: operations["transfer_sections_api_v1_institutions__institution_id__student_transfers_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/{transfer_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Transfer */
+        post: operations["cancel_transfer_api_v1_institutions__institution_id__student_transfers__transfer_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/{transfer_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Transfer */
+        post: operations["decide_transfer_api_v1_institutions__institution_id__student_transfers__transfer_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/student-transfers/{transfer_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Transfer */
+        get: operations["review_transfer_api_v1_institutions__institution_id__student_transfers__transfer_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/students": {
         parameters: {
             query?: never;
@@ -2442,6 +2698,23 @@ export interface paths {
         head?: never;
         /** Update Student */
         patch: operations["update_student_api_v1_institutions__institution_id__students__record_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/students/{record_id}/academic-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Administrative Academic Record */
+        get: operations["administrative_academic_record_api_v1_institutions__institution_id__students__record_id__academic_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/institutions/{institution_id}/students/{record_id}/conduct-reports": {
@@ -2584,6 +2857,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/students/{record_id}/transfer-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source Transfer Record */
+        get: operations["source_transfer_record_api_v1_institutions__institution_id__students__record_id__transfer_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/submissions/{submission_id}/grade": {
         parameters: {
             query?: never;
@@ -2601,7 +2891,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/institutions/{institution_id}/{action}": {
+    "/api/v1/institutions/{institution_id}/suspend": {
         parameters: {
             query?: never;
             header?: never;
@@ -2610,8 +2900,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Transition Institution */
-        post: operations["transition_institution_api_v1_institutions__institution_id___action__post"];
+        /** Suspend Institution */
+        post: operations["suspend_institution_api_v1_institutions__institution_id__suspend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3310,6 +3600,56 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcademicEnrollmentOut */
+        AcademicEnrollmentOut: {
+            /** Ended At */
+            ended_at: string | null;
+            /** Group */
+            group: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Period */
+            period: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Year */
+            year: number;
+        };
+        /** AcademicRecordOut */
+        AcademicRecordOut: {
+            /** Activities */
+            activities: components["schemas"]["LinkedActivityOut"][];
+            /** Attendance */
+            attendance: components["schemas"]["LinkedAttendanceOut"][];
+            /** Conduct */
+            conduct: components["schemas"]["ConductReportOut"][];
+            /** Enrollments */
+            enrollments: components["schemas"]["AcademicEnrollmentOut"][];
+            /** Grades */
+            grades: components["schemas"]["PublishedGradeOut"][];
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string;
+            /** Institution Name */
+            institution_name: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Student Name */
+            student_name: string;
+        };
         /** ActivityIn */
         ActivityIn: {
             /**
@@ -3995,6 +4335,13 @@ export interface components {
             scheme_id: string;
             /** Weight */
             weight: string;
+        };
+        /** CenterLocationIn */
+        CenterLocationIn: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
         };
         /** CircuitAssignmentOut */
         CircuitAssignmentOut: {
@@ -5083,6 +5430,10 @@ export interface components {
         InstitutionScopeOut: {
             /** Can Manage Academic */
             can_manage_academic: boolean;
+            /** Guardian Only */
+            guardian_only: boolean;
+            /** Has Guardian Role */
+            has_guardian_role: boolean;
             /**
              * Id
              * Format: uuid
@@ -5092,6 +5443,39 @@ export interface components {
             name: string;
             /** Status */
             status: string;
+        };
+        /** InstitutionTransferOut */
+        InstitutionTransferOut: {
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+            destination: components["schemas"]["TransferCenterOut"];
+            /** Expired */
+            expired: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            section: components["schemas"]["TransferSectionOut"] | null;
+            source: components["schemas"]["TransferCenterOut"];
+            /** Status */
+            status: string;
+            /** Student Name */
+            student_name: string;
         };
         /** InvitationAcceptIn */
         InvitationAcceptIn: {
@@ -5179,6 +5563,25 @@ export interface components {
              * Format: date-time
              */
             submitted_at: string;
+        };
+        /** LinkedActivityOut */
+        LinkedActivityOut: {
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
         };
         /** LinkedAttendanceOut */
         LinkedAttendanceOut: {
@@ -6609,6 +7012,102 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** TransferCenterOut */
+        TransferCenterOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Institution Type */
+            institution_type: string;
+            /** Jurisdiction */
+            jurisdiction: string | null;
+            /** Map Coordinates */
+            map_coordinates: string | null;
+            /** Name */
+            name: string;
+            /** Official Code */
+            official_code: string | null;
+        };
+        /** TransferConfirmationIn */
+        TransferConfirmationIn: {
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+        };
+        /** TransferDecisionIn */
+        TransferDecisionIn: {
+            /** Note */
+            note: string;
+            /** Section Id */
+            section_id?: string | null;
+        };
+        /** TransferGuardianOut */
+        TransferGuardianOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Relationship Type */
+            relationship_type: string;
+        };
+        /** TransferRequestIn */
+        TransferRequestIn: {
+            /**
+             * Destination Id
+             * Format: uuid
+             */
+            destination_id: string;
+            /** Evidence Ref */
+            evidence_ref: string;
+            /**
+             * Evidence Verified
+             * @constant
+             */
+            evidence_verified: true;
+            /**
+             * Guardian Link Id
+             * Format: uuid
+             */
+            guardian_link_id: string;
+            /** Guardian Phone */
+            guardian_phone?: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+        };
+        /** TransferReviewOut */
+        TransferReviewOut: {
+            /** Guardian Name */
+            guardian_name: string | null;
+            /** Guardian Phone */
+            guardian_phone: string | null;
+            record: components["schemas"]["AcademicRecordOut"];
+            /** Relationship Type */
+            relationship_type: string;
+        };
+        /** TransferSectionOut */
+        TransferSectionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Level */
+            level: string;
+            /** Name */
+            name: string;
+            /** Period */
+            period: string;
         };
         /** UpdateActivity */
         UpdateActivity: {
@@ -8364,6 +8863,41 @@ export interface operations {
             };
         };
     };
+    archive_institution_api_v1_institutions__institution_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     attempt_api_v1_institutions__institution_id__attempts__attempt_id__get: {
         parameters: {
             query?: never;
@@ -8455,6 +8989,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attempt_visual_media_api_v1_institutions__institution_id__attempts__attempt_id__questions__question_id__media_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMediaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewMediaOut"];
                 };
             };
             /** @description Validation Error */
@@ -11525,6 +12096,107 @@ export interface operations {
             };
         };
     };
+    guardian_record_api_v1_institutions__institution_id__guardians_me_students__record_id__record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardian_transfers_api_v1_institutions__institution_id__guardians_me_transfers_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionTransferOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_transfer_api_v1_institutions__institution_id__guardians_me_transfers__transfer_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionTransferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     snapshot_api_v1_institutions__institution_id__monitoring_activities__activity_id__get: {
         parameters: {
             query?: never;
@@ -11761,6 +12433,37 @@ export interface operations {
             };
         };
     };
+    academic_history_api_v1_institutions__institution_id__my_academic_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicRecordOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_attendance_api_v1_institutions__institution_id__my_attendance_get: {
         parameters: {
             query?: never;
@@ -11918,6 +12621,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeriodClosureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reactivate_institution_api_v1_institutions__institution_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionOut"];
                 };
             };
             /** @description Validation Error */
@@ -12300,11 +13038,311 @@ export interface operations {
             };
         };
     };
+    list_transfers_api_v1_institutions__institution_id__student_transfers_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionTransferOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_transfer_api_v1_institutions__institution_id__student_transfers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionTransferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transfer_destinations_api_v1_institutions__institution_id__student_transfers_destinations_get: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferCenterOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transfer_guardians_api_v1_institutions__institution_id__student_transfers_guardians__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferGuardianOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_transfer_location_api_v1_institutions__institution_id__student_transfers_location_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CenterLocationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferCenterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transfer_sections_api_v1_institutions__institution_id__student_transfers_sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferSectionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_transfer_api_v1_institutions__institution_id__student_transfers__transfer_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionTransferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_transfer_api_v1_institutions__institution_id__student_transfers__transfer_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionTransferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_transfer_api_v1_institutions__institution_id__student_transfers__transfer_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_students_api_v1_institutions__institution_id__students_get: {
         parameters: {
             query?: {
                 search?: string;
                 status?: ("active" | "inactive" | "transferred") | null;
+                level_id?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -12426,6 +13464,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    administrative_academic_record_api_v1_institutions__institution_id__students__record_id__academic_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicRecordOut"];
                 };
             };
             /** @description Validation Error */
@@ -12850,6 +13920,38 @@ export interface operations {
             };
         };
     };
+    source_transfer_record_api_v1_institutions__institution_id__students__record_id__transfer_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     grade_submission_api_v1_institutions__institution_id__submissions__submission_id__grade_put: {
         parameters: {
             query?: never;
@@ -12886,13 +13988,12 @@ export interface operations {
             };
         };
     };
-    transition_institution_api_v1_institutions__institution_id___action__post: {
+    suspend_institution_api_v1_institutions__institution_id__suspend_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 institution_id: string;
-                action: string;
             };
             cookie?: never;
         };

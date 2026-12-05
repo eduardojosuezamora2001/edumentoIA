@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { toast } from "sonner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { FormDialog, PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
@@ -8,8 +9,8 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api } from "../institutional/api"
-import { docSchema, input, panel, root, send } from "./api"
+import { api } from "../../services/http"
+import { docSchema, input, panel, root, send } from "../../services/curriculum"
 import { VersionPanel } from "./VersionPanel"
 import { Assistant } from "./Assistant"
 import { Plans } from "./Plans"
@@ -264,9 +265,9 @@ export function CurriculumPage() {
                   <input className={input} name={field} />
                 </label>
               ))}
-              <Button type="submit" disabled={create.isPending}>
+              <PendingButton pending={create.isPending} pendingAction="saving" type="submit">
                 {t("create")}
-              </Button>
+              </PendingButton>
               {create.isError && <p role="alert">{t("requestError")}</p>}
             </form>
           </FormDialog>
@@ -282,15 +283,15 @@ export function CurriculumPage() {
                     {item.document.title} · v{item.number} ·{" "}
                     {item.document.license}
                   </p>
-                  <Button
+                  <PendingButton pending={adopt.isPending}
                     variant="success"
-                    disabled={adopt.isPending}
+
                     onClick={() => {
                       confirmation.ask(t("confirmAdopt"), () => adopt.mutate(item.version_id), "success")
                     }}
                   >
                     {t("adopt")}
-                  </Button>
+                  </PendingButton>
                 </div>
               ))}
               {adopt.isError && <p role="alert">{t("requestError")}</p>}

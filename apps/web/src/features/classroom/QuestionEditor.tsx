@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { QuestionAnswerPreview } from "./QuestionAnswerPreview"
 import { StudentPreviewToggle } from "./StudentPreviewToggle"
 import {
@@ -12,13 +13,13 @@ import {
 } from "./QuestionFields"
 import { PreviewMedia, usePreviewMediaUrls } from "./PreviewMedia"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
-import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react"
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { Add01Icon, Delete02Icon, Image01Icon, MusicNote01Icon, Video01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import { z } from "zod"
 import {
   control,
@@ -28,7 +29,7 @@ import {
   send,
   type QuestionMedia,
   type Question,
-} from "./api"
+} from "../../services/classroom"
 
 const choiceEditors = {
   single: SingleChoiceFields,
@@ -58,7 +59,7 @@ export function QuestionEditor({
   onSaved,
   onNext,
   studentPreview,
-  draftRef,
+  onRegisterDraft,
   onDraftChange,
   initialPoints,
   mediaEnabled = true,
@@ -72,7 +73,7 @@ export function QuestionEditor({
   onSaved?: (question: Question) => void
   onNext?: () => void
   studentPreview?: boolean
-  draftRef?: Ref<QuestionDraftEditor>
+  onRegisterDraft?: (id: string, editor: QuestionDraftEditor | null) => void
   onDraftChange?: () => void
   initialPoints?: string
   mediaEnabled?: boolean
@@ -269,13 +270,17 @@ export function QuestionEditor({
     ] }
   }
 
-  useImperativeHandle(draftRef, () => ({
+  const draftId = edit?.id ?? "new"
+  const registerDraft = useCallback((editor: QuestionDraftEditor | null) => {
+    onRegisterDraft?.(draftId, editor)
+  }, [draftId, onRegisterDraft])
+  useImperativeHandle(onRegisterDraft ? registerDraft : null, () => ({
     collect: () => form.current?.checkValidity() ? collect(form.current) : undefined,
   }))
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (draftRef) return
+    if (onRegisterDraft) return
     const next = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next"
     const draft = collect(event.currentTarget)
     if (!draft) return
@@ -396,6 +401,7 @@ export function QuestionEditor({
               e.target.value = ""
             }}
           />
+          {upload.isPending && <p role="status">{t("common:pendingActions.uploading")}</p>}
           {upload.isError && <p role="alert">{t("mediaError")}</p>}
           {media.map((item) => (
             <div key={item.id} className="flex min-w-0 flex-wrap items-end gap-3">
@@ -452,7 +458,7 @@ export function QuestionEditor({
                   t("confirmRemoveQuestionMedia", { name: item.label || t("questionMediaFile") }),
                   () => removeMedia(item.id),
                   true,
-                  { confirm: t("removeQuestionMedia") },
+                  { cancel: t("common:actionCancel"), confirm: t("removeQuestionMedia") },
                 )}
               >
                 <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
@@ -493,14 +499,14 @@ export function QuestionEditor({
         ) : (
           <QuestionFeedbackField feedback={seed?.feedback} />
         )}
-        {!draftRef && <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="success" disabled={save.isPending || upload.isPending}>
+        {!onRegisterDraft && <div className="flex flex-wrap gap-3">
+          <PendingButton pending={save.isPending} pendingAction="saving" type="submit" variant="success" disabled={save.isPending || upload.isPending}>
             {t("save")}
-          </Button>
+          </PendingButton>
           {onNext && (
-            <Button type="submit" value="next" variant="success" disabled={save.isPending || upload.isPending}>
+            <PendingButton pending={save.isPending} pendingAction="saving" type="submit" value="next" variant="success" disabled={save.isPending || upload.isPending}>
               {t("saveAndNextQuestion")}
-            </Button>
+            </PendingButton>
           )}
           <Button type="button" variant="destructive" disabled={save.isPending} onClick={onDone}>
             {t("cancel")}

@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { toast } from "sonner"
 import { FolioBand } from "../../components/FolioBand"
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
@@ -16,7 +17,7 @@ import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { useAuth } from "../auth/provider"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 import { CatalogDocumentScope, Choice } from "./CatalogScopeFields"
 import { catalogCycles, catalogItem, catalogRegulation, post, scopeGrades } from "./catalog-contract"
 
@@ -196,13 +197,13 @@ function OrganizationCatalogScreen({ organizationId, token }: { organizationId: 
             {scope.attach && capability.data === true && (
               <RegulationFields scopeKey={[scope.cycle, scope.grade].join(":")} grades={documentGrades} />
             )}
-            <Button
+            <PendingButton pending={create.isPending} pendingAction="saving"
               type="submit"
               className="w-fit"
-              disabled={create.isPending}
+
             >
               {t("catalogCreate")}
-            </Button>
+            </PendingButton>
               </FieldGroup>
             </form>
             {create.isError && <p role="alert" className="text-sm text-destructive">{t(catalogCreateError(create.error))}</p>}
@@ -349,7 +350,7 @@ function CatalogItem({ path, item, token, canPublish, cycles, catalogKey }: {
                   onClick={() => confirmation.ask(t("catalogItemDeleteConfirm", { name: item.name }), () => removeItem.mutate(), true)}>
                   {t("catalogItemDelete")}
                 </Button>
-                <Button type="submit" disabled={busy}>{t(save.isPending ? "saving" : "save")}</Button>
+                <PendingButton type="submit" pending={save.isPending} pendingAction="saving" disabled={busy}>{t("save")}</PendingButton>
               </div>
             </FieldGroup>
           </form>
@@ -458,9 +459,9 @@ function Regulations({ endpoint, token, canPublish, grades }: {
             {open.isError && <p role="alert" className="text-sm text-destructive">{t("catalogPlanningOpenError")}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3 sm:px-5">
-            <Button type="button" size="sm" disabled={open.isPending || busy} onClick={() => open.mutate(active.id)}>
+            <PendingButton pending={open.isPending} type="button" size="sm" disabled={open.isPending || busy} onClick={() => open.mutate(active.id)}>
               {t(open.isPending ? "loading" : "catalogOpenPlanning")}
-            </Button>
+            </PendingButton>
             {canPublish && <>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { publish.reset(); setEditing(true) }}>
                 {t("catalogEditPlanning")}
@@ -494,7 +495,7 @@ function Regulations({ endpoint, token, canPublish, grades }: {
           {publish.isError && <p role="alert" className="text-sm text-destructive">{t(editError)}</p>}
           <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
             {active && <Button type="button" variant="outline" disabled={busy} onClick={() => { publish.reset(); setEditing(false) }}>{t("catalogCancelEdit")}</Button>}
-            <Button type="submit" disabled={busy}>{t(publish.isPending ? "saving" : active ? "save" : "catalogUploadPlanning")}</Button>
+            <PendingButton pending={publish.isPending} pendingAction="publishing" type="submit" disabled={busy}>{t(publish.isPending ? "saving" : active ? "save" : "catalogUploadPlanning")}</PendingButton>
           </div>
         </form>
       )}

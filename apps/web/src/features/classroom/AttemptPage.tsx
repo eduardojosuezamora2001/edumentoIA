@@ -2,14 +2,15 @@ import { MatchingQuestion, matchingAnswer } from "./MatchingBoard"
 import { NumberNav, AttemptMedia } from "./QuestionNavigation"
 import { navigationSections, questionSection } from "./QuestionSections"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { useParams } from "react-router-dom"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { PendingButton } from "../../components/PendingButton"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 import { useExamSignals } from "../insights/useExamSignals"
 import {
   accessSchema,
@@ -19,7 +20,7 @@ import {
   pathFor,
   send,
   type Attempt,
-} from "./api"
+} from "../../services/classroom"
 
 function AttemptForm({
   initial,
@@ -36,9 +37,12 @@ function AttemptForm({
   const confirmation = useActionConfirmation()
   const [current, setCurrent] = useState(initial)
   const [position, setPosition] = useState(0)
+  const [visited, setVisited] = useState([0])
+  const cache = useQueryClient()
   const [answers, setAnswers] = useState(initial.answers)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [submittingAttempt, setSubmittingAttempt] = useState(false)
   const [error, setError] = useState(false)
   const busy = useRef(false)
   const serial = useRef(0)
@@ -63,6 +67,7 @@ function AttemptForm({
     if (busy.current || current.status !== "in_progress") return
     busy.current = true
     setSaving(true)
+    setSubmittingAttempt(submit)
     setError(false)
     const sentSerial = serial.current
     try {
@@ -90,6 +95,7 @@ function AttemptForm({
     } finally {
       busy.current = false
       setSaving(false)
+      setSubmittingAttempt(false)
     }
   }
   const persistRef = useRef(persist)
@@ -131,14 +137,28 @@ function AttemptForm({
     setDirty(true)
   }
   const editable = !teacher && current.status === "in_progress" && remaining > 0
-  async function release() {
-    try {
-      setCurrent(await send(`${base}/release`, token, attemptSchema))
-      setError(false)
-    } catch {
-      setError(true)
-    }
-  }
+  const mediaAvailable = teacher || editable
+  useEffect(() => {
+    if (!mediaAvailable) return
+    return () => cache.removeQueries({
+      predicate: ({ queryKey }) => queryKey[0] === "attempt-visual-media"
+        && queryKey[1] === token && typeof queryKey[2] === "string"
+        && queryKey[2].startsWith(base + "/questions/"),
+    })
+  }, [base, cache, mediaAvailable, token])
+  const grade = useMutation({
+    mutationFn: ({ questionId, points, feedback }: { questionId: string; points: number; feedback: string }) =>
+      send(`${base}/grades`, token, attemptSchema, {
+        revision: current.revision, question_id: questionId, points, feedback,
+      }, "PUT"),
+    onSuccess: (next) => { setCurrent(next); setError(false) },
+    onError: () => setError(true),
+  })
+  const release = useMutation({
+    mutationFn: () => send(`${base}/release`, token, attemptSchema),
+    onSuccess: (next) => { setCurrent(next); setError(false) },
+    onError: () => setError(true),
+  })
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -167,25 +187,42 @@ function AttemptForm({
           count={current.questions.length}
           sections={navigationSections(current.questions.map(questionSection))}
           current={position}
-          select={setPosition}
+          select={(next) => {
+            setPosition(next)
+            setVisited((previous) => previous.includes(next) ? previous : [...previous, next])
+          }}
         />
       }
-      {current.questions.slice(position, position + 1).map((question) => (
-        <section key={question.id} className={panel}>
+      {current.questions.slice(position, position + 1).map((question) => {
+        const mediaPath = `${base}/questions/${question.id}/media`
+        const visuals = question.media?.filter(({ kind }) => kind !== "audio") ?? []
+        const visualIds = visuals.map(({ id }) => id)
+        return <section key="current-question" className={panel}>
           <h2 className="text-lg font-semibold leading-relaxed">
             {position + 1}. {question.prompt}
           </h2>
           <p className="text-sm text-muted-foreground">
             {question.points} {t("points")}
           </p>
-          {question.media?.map((media) => (
+          {mediaAvailable && visuals.map((media) => (
             <AttemptMedia
-              key={media.id}
+              key={`${question.id}/${media.id}`}
               media={media}
               token={token}
-              path={`${pathFor(institution)}/attempts/${current.id}/questions/${question.id}/media/${media.id}`}
+              path={mediaPath}
+              visualIds={visualIds}
             />
           ))}
+          {mediaAvailable && visited.map((index) => {
+            const visitedQuestion = current.questions[index]
+            return visitedQuestion?.media?.filter(({ kind }) => kind === "audio").map((media) => (
+              <div key={`${visitedQuestion.id}/${media.id}`} hidden={index !== position}>
+                <AttemptMedia media={media} token={token} active={index === position}
+                  path={`${base}/questions/${visitedQuestion.id}/media/${media.id}`} />
+              </div>
+            ))
+          })}
+          <Fragment key={question.id}>
           {question.kind === "single" ? (
             <fieldset disabled={!editable} className="flex flex-col gap-3">
               <legend className="sr-only">{question.prompt}</legend>
@@ -281,24 +318,13 @@ function AttemptForm({
               className="flex flex-col gap-3"
               onSubmit={(event) => {
                 event.preventDefault()
+                if (grade.isPending || release.isPending) return
                 const values = new FormData(event.currentTarget)
-                void send(
-                  `${base}/grades`,
-                  token,
-                  attemptSchema,
-                  {
-                    revision: current.revision,
-                    question_id: question.id,
-                    points: Number(values.get("points")),
-                    feedback: String(values.get("feedback")),
-                  },
-                  "PUT"
-                )
-                  .then((next) => {
-                    setCurrent(next)
-                    setError(false)
-                  })
-                  .catch(() => setError(true))
+                grade.mutate({
+                  questionId: question.id,
+                  points: Number(values.get("points")),
+                  feedback: String(values.get("feedback")),
+                })
               }}
             >
               <label>
@@ -317,29 +343,31 @@ function AttemptForm({
                 {t("feedback")}
                 <textarea className={control} name="feedback" required />
               </label>
-              <Button type="submit">{t("grade")}</Button>
+              <PendingButton type="submit" pending={grade.isPending && grade.variables?.questionId === question.id}
+                disabled={grade.isPending || release.isPending} pendingAction="grading">{t("grade")}</PendingButton>
             </form>
           )}
+          </Fragment>
         </section>
-      ))}
+      })}
       {editable && (
-        <Button
+        <PendingButton pending={submittingAttempt} pendingAction="sending"
           disabled={saving}
           onClick={() => {
             confirmation.ask(t("confirmSubmit"), () => void persist(true))
           }}
         >
           {t("submitAssessment")}
-        </Button>
+        </PendingButton>
       )}
       {teacher && current.status === "graded" && (
-        <Button
+        <PendingButton pending={release.isPending} pendingAction="publishing" disabled={grade.isPending}
           onClick={() => {
-            confirmation.ask(t("confirmRelease"), () => void release())
+            confirmation.ask(t("confirmRelease"), () => release.mutate())
           }}
         >
           {t("release")}
-        </Button>
+        </PendingButton>
       )}
       {confirmation.dialog}
     </>

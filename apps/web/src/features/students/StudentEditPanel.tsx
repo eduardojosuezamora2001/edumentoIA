@@ -1,9 +1,9 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 
 const studentSchema = z.object({ id: z.guid(), display_name: z.string(), status: z.string(), linked_user_id: z.guid().nullable() })
 const revisionSchema = z.object({ id: z.guid(), old_payload: z.record(z.string(), z.unknown()), new_payload: z.record(z.string(), z.unknown()), reason: z.string(), changed_by: z.guid(), changed_at: z.string() })
@@ -38,7 +38,7 @@ function StudentEditForm({ institutionId, token, student }: { institutionId: str
       <label className="text-sm">{t("changeReason")}<input className={control} minLength={3} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} /></label>
       <p className="text-sm text-muted-foreground sm:col-span-2">{t("studentEditHint")}</p>
       {invalidLinkedUser && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("invalidAccountId")}</p>}
-      <Button type="submit" className="w-fit" disabled={update.isPending || invalidLinkedUser || reason.trim().length < 3}>{t("saveChanges")}</Button>
+      <PendingButton pending={update.isPending} pendingAction="saving" type="submit" className="w-fit" disabled={update.isPending || invalidLinkedUser || reason.trim().length < 3}>{t("saveChanges")}</PendingButton>
     </form>
     {update.isError && <p role="alert" className="text-sm text-destructive">{update.error instanceof ApiError && update.error.status === 409 ? t("error_409") : t("requestError")}</p>}
     {update.isSuccess && <p role="status" className="text-sm">{t("studentUpdated")}</p>}

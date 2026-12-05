@@ -269,6 +269,63 @@ class GuardianLink(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class InstitutionTransfer(Base):
+    __tablename__ = "student_institution_transfers"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["source_record_id", "source_id"],
+            [
+                "student_institution_records.id",
+                "student_institution_records.institution_id",
+            ],
+        ),
+        ForeignKeyConstraint(
+            ["section_id", "destination_id"],
+            ["academic_sections.id", "academic_sections.institution_id"],
+        ),
+        CheckConstraint("source_id <> destination_id"),
+        CheckConstraint(
+            "status IN ('requested','awaiting_guardian_confirmation','completed','rejected','cancelled')"
+        ),
+        Index(
+            "uq_student_transfer_open",
+            "source_record_id",
+            unique=True,
+            postgresql_where=text(
+                "status IN ('requested','awaiting_guardian_confirmation')"
+            ),
+        ),
+        Index("ix_student_transfer_source", "source_id", "created_at"),
+        Index("ix_student_transfer_destination", "destination_id", "created_at"),
+        Index("ix_student_transfer_guardian", "guardian_link_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    source_record_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    source_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("institutions.id"))
+    destination_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("institutions.id")
+    )
+    guardian_link_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("student_guardian_links.id")
+    )
+    section_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    status: Mapped[str] = mapped_column(String(32), default="requested")
+    requested_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("profiles.id"))
+    evidence_ref: Mapped[str] = mapped_column(String(1000))
+    guardian_phone: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("profiles.id")
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(String(1500))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class StudentRecordRevision(Base):
     __tablename__ = "student_record_revisions"
     __table_args__ = (

@@ -120,14 +120,9 @@ test("queues a sourced job and requires explicit review before saving an approve
   fireEvent.click(
     screen.getByRole("button", { name: "Revisar y editar pregunta" })
   )
-  expect((screen.getByLabelText("Estado") as HTMLSelectElement).value).toBe(
-    "draft"
-  )
-  fireEvent.change(screen.getByLabelText("Estado"), {
-    target: { value: "approved" },
-  })
   fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
   expect(await screen.findByRole("alertdialog")).toBeTruthy()
+  expect(requests.filter((item) => item.url.endsWith("/questions"))).toHaveLength(0)
   fireEvent.click(screen.getByRole("button", { name: /^Confirmar$/ }))
   await waitFor(() =>
     expect(
@@ -137,7 +132,8 @@ test("queues a sourced job and requires explicit review before saving an approve
   const saved = requests.at(-1)!.body
   expect(saved.generation_job_id).toBe(id)
   expect(saved.generation_index).toBe(0)
-  expect(saved.expected).toEqual(["1"])
+  expect(saved.expected).toEqual(question.expected)
+  expect(saved.state).toBe("approved")
 })
 
 test("does not expose the generation form when AI is unavailable", async () => {

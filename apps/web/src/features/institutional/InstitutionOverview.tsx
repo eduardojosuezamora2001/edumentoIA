@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api, ApiError } from "./api"
+import { api, ApiError } from "../../services/http"
 import { regionalPath } from "./directory"
 
 const detail = z.object({

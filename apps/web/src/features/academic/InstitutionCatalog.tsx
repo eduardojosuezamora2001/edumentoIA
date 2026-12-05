@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { allOptions, classroomResult, teacherOption, teachingOption, type resourceOption } from "./classroom-setup-options"
 import { WeeklySchedule } from "./WeeklySchedule"
 import { SectionAssignments } from "./SectionAssignments"
@@ -14,10 +15,9 @@ import {
 import { Link, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { useAuth } from "../auth/provider"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 import { Choice } from "./CatalogScopeFields"
 import { catalogCycles, catalogItem, catalogRegulation, post, scopeGrades } from "./catalog-contract"
 
@@ -254,13 +254,13 @@ function CatalogScreen({
               )}
               optional
             />
-            <Button
+            <PendingButton pending={adopt.isPending}
               type="submit"
               className="justify-self-start"
               disabled={adopt.isPending || !items.data.length || !cycles.isSuccess || (!!allowedGrades.length && !compatibleLevels?.length)}
             >
               {t("catalogAdopt")}
-            </Button>
+            </PendingButton>
             {adopt.isError && (
               <p role="alert">
                 {t(
@@ -307,9 +307,9 @@ function CatalogScreen({
             {regulation.data && (
               <div className="grid gap-2 text-sm">
                 <span>{t("catalogRegulation")} · {regulation.data.title} · v{regulation.data.number}</span>
-                <Button type="button" variant="outline" className="justify-self-start" disabled={openRegulation.isPending} onClick={() => openRegulation.mutate()}>
+                <PendingButton pending={openRegulation.isPending} type="button" variant="outline" className="justify-self-start" onClick={() => openRegulation.mutate()}>
                   {t("catalogOpenRegulation")}
-                </Button>
+                </PendingButton>
               </div>
             )}
             <Choice
@@ -348,13 +348,13 @@ function CatalogScreen({
                 required
               />
             </label>
-            <Button
+            <PendingButton pending={assign.isPending}
               type="submit"
               className="justify-self-start"
               disabled={assign.isPending || !adopted.data?.length}
             >
               {t("catalogAssign")}
-            </Button>
+            </PendingButton>
             {assign.isError && (
               <p role="alert">
                 {t(

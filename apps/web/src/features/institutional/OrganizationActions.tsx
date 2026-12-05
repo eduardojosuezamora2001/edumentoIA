@@ -1,10 +1,11 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { Button } from "@workspace/ui/components/button"
 import { useAuth } from "../auth/provider"
-import { api, ApiError, institutionSchema, type Institution } from "./api"
+import { api, ApiError } from "../../services/http"
+import { institutionSchema, type Institution } from "../../services/institutional"
 
 const field = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 export function OrganizationActions({ institution }: { institution: Institution }) {
@@ -26,7 +27,7 @@ export function OrganizationActions({ institution }: { institution: Institution 
     <label>{t("action")}<select className={field} value={action} onChange={e=>setAction(e.target.value as typeof action)}><option value="director">{t("requestDirector")}</option>{institution.status==="active" && <option value="suspend">{t("suspend")}</option>}{institution.status==="suspended" && <option value="reactivate">{t("reactivate")}</option>}{["active","suspended"].includes(institution.status) && <option value="archive">{t("archive")}</option>}</select></label>
     {action==="director" && <label>{t("candidateId")}<input className={field} value={candidate} onChange={e=>setCandidate(e.target.value)} required /></label>}
     <label>{t("reason")}<input className={field} minLength={5} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} required /></label>
-    <Button className="w-fit" disabled={mutation.isPending}>{t("submit")}</Button>
+    <PendingButton type="submit" pending={mutation.isPending} pendingAction="sending" className="w-fit">{t("submit")}</PendingButton>
     {mutation.error && <p role="alert" className="text-destructive">{mutation.error instanceof ApiError && mutation.error.status===403 ? t("forbidden") : t("requestError")}</p>}{message && <p role="status" className="break-all">{message}</p>}
   </form></details>
 }

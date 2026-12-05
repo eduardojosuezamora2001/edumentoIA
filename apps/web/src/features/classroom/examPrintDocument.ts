@@ -1,4 +1,4 @@
-import type { Attempt } from "./api"
+import type { Attempt } from "../../services/classroom"
 import { questionSection } from "./QuestionSections"
 
 export type ExamPrintFields = {

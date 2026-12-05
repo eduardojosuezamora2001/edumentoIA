@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { browserAuth, clearLegacySession, sessionChanged, type BrowserSession } from "./client"
+import { browserAuth, clearLegacySession, sessionChanged, type BrowserSession } from "../../services/auth"
 
 type AuthState = { session: BrowserSession | null; loading: boolean }
 const initialState: AuthState = { session: null, loading: true }

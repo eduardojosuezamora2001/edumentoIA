@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { toast } from "sonner"
 import { FormDialog, PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
 import { useState, type FormEvent } from "react"
@@ -7,7 +8,8 @@ import { Button } from "@workspace/ui/components/button"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
-import { api, ApiError, staffSchema } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
+import { staffSchema } from "../../services/institutional"
 import {
   fields,
   inputSchemas,
@@ -237,9 +239,9 @@ function ResourceForm({
           )
         )}
         <div className="flex items-end gap-2 sm:col-span-2">
-          <Button type="submit" disabled={save.isPending}>
+          <PendingButton pending={save.isPending} pendingAction="saving" type="submit">
             {save.isPending ? t("saving") : t("save")}
-          </Button>
+          </PendingButton>
           {edit && (
             <Button type="button" variant="outline" onClick={onCancel}>
               {t("cancel")}
@@ -474,17 +476,17 @@ function ResourceScreen({
                       )}
                       {resource === "teaching-assignments" ? (
                         row.status === "active" && (
-                          <Button
+                          <PendingButton pending={end.isPending}
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={end.isPending}
+
                             onClick={() => {
                               confirmation.ask(t("confirmEnd"), () => end.mutate(row.id))
                             }}
                           >
                             {t("end")}
-                          </Button>
+                          </PendingButton>
                         )
                       ) : (
                         <>
@@ -498,17 +500,17 @@ function ResourceScreen({
                               {t("edit")}
                             </Button>
                           )}
-                          <Button
+                          <PendingButton pending={remove.isPending}
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={remove.isPending}
+
                             onClick={() => {
                               confirmation.ask(t("confirmDelete"), () => remove.mutate(row.id), true)
                             }}
                           >
                             {t("delete")}
-                          </Button>
+                          </PendingButton>
                         </>
                       )}
                     </td>

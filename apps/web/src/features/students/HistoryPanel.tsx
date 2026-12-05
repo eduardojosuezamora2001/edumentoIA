@@ -2,7 +2,7 @@ import { StatusBadge } from "../../components/StatusBadge"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 
 const totals = z.object({ present: z.number(), absent: z.number(), late: z.number(), justified: z.number() })
 const enrollment = z.object({

@@ -1,9 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useCallback, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { eventSchema, monitorSchema, read, reviewSchema, root, write, type Monitor } from "./api"
+import { eventSchema, monitorSchema, read, reviewSchema, root, write, type Monitor } from "../../services/insights"
 import { useMonitoringStream } from "./useMonitoringStream"
 
 type Exam = { id: string; title: string }
@@ -99,7 +100,7 @@ export function MonitoringPanel({ institution, token, exams }: { institution: st
         <label className="flex flex-col gap-1 text-sm">{t("observation")}
           <textarea className={control} value={observation} onChange={(event) => setObservation(event.target.value)} minLength={5} maxLength={2000} required />
         </label>
-        <Button type="submit" disabled={addReview.isPending}>{t("saveReview")}</Button>
+        <PendingButton pending={addReview.isPending} pendingAction="saving" type="submit">{t("saveReview")}</PendingButton>
         {addReview.isError && <p role="alert" className="text-destructive">{t("requestError")}</p>}
         {addReview.isSuccess && <p role="status">{t("reviewSaved")}</p>}
       </form>

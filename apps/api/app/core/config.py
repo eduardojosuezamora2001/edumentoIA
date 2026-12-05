@@ -2,6 +2,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Self
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,7 @@ class Settings(BaseSettings):
     supabase_publishable_key: str | None = None
     supabase_storage_secret_key: SecretStr | None = None
     classroom_storage_bucket: str = "classroom-private"
+    transfer_pilot_institutions: set[UUID] = Field(default_factory=set)
     curriculum_storage_bucket: str = "curriculum-private"
     ai_api_url: str | None = None
     ai_api_key: SecretStr | None = None

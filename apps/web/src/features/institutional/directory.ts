@@ -1,7 +1,8 @@
 import { queryOptions, useQueries } from "@tanstack/react-query"
 import { z } from "zod"
-import { api, institutionSchema } from "./api"
-import { classroomManagementOptions } from "../classroom/api"
+import { api } from "../../services/http"
+import { institutionSchema } from "../../services/institutional"
+import { classroomManagementOptions } from "../../services/classroom"
 
 const scope = z.object({ id: z.guid(), name: z.string(), status: z.string() })
 const organizationScope = scope.extend({
@@ -9,7 +10,11 @@ const organizationScope = scope.extend({
   can_manage_catalog: z.boolean().optional(),
   can_read_academic_directory: z.boolean().optional(),
 })
-const institutionScope = scope.extend({ can_manage_academic: z.boolean().optional() })
+const institutionScope = scope.extend({
+  can_manage_academic: z.boolean().optional(),
+  has_guardian_role: z.boolean().optional(),
+  guardian_only: z.boolean().optional(),
+})
 const context = z.object({ organizations: z.array(organizationScope), institutions: z.array(institutionScope) })
 
 export function useManagedInstitutions(institutions: readonly z.infer<typeof institutionScope>[], userId: string) {
@@ -73,6 +78,19 @@ export function contextOptions(userId: string) {
     queryKey: ["my-context", userId],
     queryFn: ({ signal }) => api("/me/context", userId, context, { signal }),
   })
+}
+
+export function platformCapabilitiesOptions(userId: string) {
+  return queryOptions({
+    queryKey: ["platform-capabilities", userId],
+    queryFn: ({ signal }) => api("/me/platform-capabilities", userId,
+      z.object({ can_verify_organizations: z.boolean() }), { signal }),
+  })
+}
+
+export function isFamilyOnly(data: z.infer<typeof context> | undefined, platformVerifier: boolean) {
+  return !!data && !platformVerifier && !data.organizations.length && !!data.institutions.length
+    && data.institutions.every(institution => institution.guardian_only)
 }
 
 export const directoryKey = (userId: string) => ["institution-directory", userId] as const

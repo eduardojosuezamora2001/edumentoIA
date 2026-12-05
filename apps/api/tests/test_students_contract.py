@@ -4,11 +4,21 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.dialects import postgresql
 
 from app.core.database import get_session
 from app.identity_access.models import now_utc
 from app.main import app
+from app.students.repository import matches_student_name
 from app.students.schemas import ConductReportIn, StudentIn
+
+
+def test_student_name_search_normalizes_both_operands_and_escapes_wildcards():
+    statement = matches_student_name(r"Sof\%_").compile(dialect=postgresql.dialect())
+    sql = str(statement)
+    assert sql.count(", NFD)") == 2
+    assert "ILIKE" in sql
+    assert r"%Sof\\\%\_%" in statement.params.values()
 
 
 def test_student_inputs_are_minimal_and_strict():
@@ -67,6 +77,7 @@ def test_student_routes_require_supabase_identity(monkeypatch):
         in paths
     )
     assert {path for path in paths if "/students" in path and "transfer" in path} == {
+        "/api/v1/institutions/{institution_id}/students/{record_id}/transfer-record",
         "/api/v1/institutions/{institution_id}/students/{record_id}/sections/transfer",
         "/api/v1/institutions/{institution_id}/students/{record_id}/sections/transfer/preview",
     }

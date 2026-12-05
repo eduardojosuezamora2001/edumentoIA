@@ -1,3 +1,4 @@
+import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { useState } from "react"
@@ -5,8 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
-import { api, ApiError } from "../institutional/api"
-import { authenticatedFetch } from "../auth/fetch"
+import { api, ApiError } from "../../services/http"
+import { authenticatedFetch } from "../../services/authenticated-fetch"
 import {
   input,
   itemSchema,
@@ -16,7 +17,7 @@ import {
   send,
   versionSchema,
   type Version,
-} from "./api"
+} from "../../services/curriculum"
 
 function Review({
   version,
@@ -170,9 +171,9 @@ function Review({
       ))}
       <div className="flex flex-wrap gap-3">
         {["edit", "approve", "reject"].map((decision) => (
-          <Button
+          <PendingButton pending={save.isPending}
             key={decision}
-            disabled={save.isPending}
+
             variant={decision === "approve" ? "success" : decision === "reject" ? "destructive" : "outline"}
             onClick={() => {
               if (decision === "edit") save.mutate(decision)
@@ -180,7 +181,7 @@ function Review({
             }}
           >
             {t(decision)}
-          </Button>
+          </PendingButton>
         ))}
       </div>
       {save.isError && <p role="alert">{t("requestError")}</p>}
@@ -304,6 +305,7 @@ export function VersionPanel({
           }}
         />
       </label>
+      {upload.isPending && <p role="status">{t("common:pendingActions.uploading")}</p>}
       {!storageReady && <p role="status">{t("storageUnavailable")}</p>}
       {versions.isPending ? (
         <p role="status">{t("loading")}</p>
@@ -379,25 +381,25 @@ export function VersionPanel({
               />
             )}
           {detail.data.review_allowed && detail.data.status === "approved" && (
-            <Button
-              disabled={publish.isPending}
+            <PendingButton pending={publish.isPending} pendingAction="publishing"
+
               onClick={() => {
                 confirmation.ask(t("confirmPublish"), () => publish.mutate())
               }}
             >
               {t("publish")}
-            </Button>
+            </PendingButton>
           )}
           {detail.data.status === "failed" && (
-            <Button disabled={retry.isPending} onClick={() => retry.mutate()}>
+            <PendingButton pending={retry.isPending} onClick={() => retry.mutate()}>
               {t("retry")}
-            </Button>
+            </PendingButton>
           )}
           {detail.data.scope_review_allowed &&
             ["approved", "published"].includes(detail.data.status) && !scopeInventory && (
-              <Button type="button" variant="outline" disabled={scopeReview.isPending ||
+              <PendingButton pending={scopeReview.isPending} type="button" variant="outline" disabled={scopeReview.isPending ||
                 ["queued", "running"].includes(detail.data.job?.status ?? "")}
-                onClick={() => scopeReview.mutate()}>{t("prepareScopeReview")}</Button>
+                onClick={() => scopeReview.mutate()}>{t("prepareScopeReview")}</PendingButton>
             )}
           {scopeInventory && (
             <details>

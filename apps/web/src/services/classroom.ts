@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "./http"
 
 export const accessSchema = z.object({
   teacher: z.boolean(),

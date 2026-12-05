@@ -1,10 +1,10 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { z } from "zod"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import type { AcademicRecord } from "../academic/config"
 import { TransferSummary } from "./StudentSections"
 import { previewSchema } from "./transfer"
@@ -53,11 +53,11 @@ export function GroupTransfer({ institution, record, token, enrollment, choices,
         <Input value={reason} minLength={3} maxLength={500} required disabled={busy}
           onChange={(event) => { setReason(event.target.value); preview.reset() }} />
       </label>
-      <Button type="submit" className="w-fit" disabled={busy || !group || reason.trim().length < 3}>{t("previewSectionTransfer")}</Button>
+      <PendingButton pending={preview.isPending} pendingAction="checking" type="submit" className="w-fit" disabled={busy || !group || reason.trim().length < 3}>{t("previewSectionTransfer")}</PendingButton>
       {preview.data && <>
         <TransferSummary result={preview.data} />
-        <Button type="button" className="w-fit" disabled={busy || !!preview.data.conflicts.length}
-          onClick={() => confirm.mutate()}>{t("confirmSectionTransfer")}</Button>
+        <PendingButton pending={confirm.isPending} type="button" className="w-fit" disabled={busy || !!preview.data.conflicts.length}
+          onClick={() => confirm.mutate()}>{t("confirmSectionTransfer")}</PendingButton>
       </>}
       {(preview.isError || confirm.isError) && <p role="alert">{t("requestError")}</p>}
     </form>

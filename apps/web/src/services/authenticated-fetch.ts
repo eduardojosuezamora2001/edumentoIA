@@ -1,4 +1,4 @@
-import { env } from "../../env"
+import { env } from "../env"
 
 export async function authenticatedFetch(path: string, userId: string, init?: RequestInit) {
   const headers = new Headers(init?.headers)

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { PendingButton } from "../../components/PendingButton"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -6,7 +7,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { toast } from "sonner"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
-import { api, ApiError } from "../institutional/api"
+import { api, ApiError } from "../../services/http"
 import { Choice } from "./CatalogScopeFields"
 import { post } from "./catalog-contract"
 
@@ -119,13 +120,13 @@ export function WeeklySchedule({ institution, token, manage = false, oversight }
       <p className="text-sm text-muted-foreground">{t("scheduleSharedHelp")}</p>
       <form id="schedule-template" className="flex flex-wrap gap-2" onSubmit={event => {
         event.preventDefault()
-        saveTemplate.mutate(draft)
+        if (!pending) saveTemplate.mutate(draft)
       }}>
         <Button type="button" variant="outline" disabled={pending || draft.length >= 40} onClick={() => {
           const start = Math.min(Math.max(...draft.map(row => row.end_minute).filter(Number.isFinite), 480), 1395)
           setDraft([...draft, newRow(start)])
         }}>{t("scheduleAdd")}</Button>
-        <Button type="submit" disabled={pending}>{t("scheduleSaveTemplate")}</Button>
+        <PendingButton type="submit" pending={saveTemplate.isPending} pendingAction="saving" disabled={pending}>{t("scheduleSaveTemplate")}</PendingButton>
         <Button type="button" variant="ghost" disabled={pending} onClick={() => { saveTemplate.reset(); setDraft(null) }}>{t("scheduleCancel")}</Button>
       </form>
     </div>}

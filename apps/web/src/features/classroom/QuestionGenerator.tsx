@@ -1,16 +1,17 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import {
   citationSchema,
   groupReferences,
   openSource,
-} from "../curriculum/api"
-import { control, panel, pathFor, questionSchema, send } from "./api"
+} from "../../services/curriculum"
+import { control, panel, pathFor, questionSchema, send } from "../../services/classroom"
 import { QuestionEditor } from "./QuestionEditor"
 
 const generationSchema = z.object({
@@ -165,9 +166,9 @@ export function QuestionGenerator({
               />
             </label>
           </div>
-          <Button type="submit" disabled={busy || selected.length === 0}>
+          <PendingButton pending={busy} type="submit" disabled={busy || selected.length === 0}>
             {t(busy ? "generatingQuestions" : "generateQuestions")}
-          </Button>
+          </PendingButton>
         </form>
       )}
       {job.data && <p role="status" className={job.data.status === "failed" ? "text-destructive" : undefined}>{t(`generation_${job.data.status}`)}</p>}

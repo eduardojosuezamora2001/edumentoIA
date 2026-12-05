@@ -1,12 +1,12 @@
+import { PendingButton } from "../../components/PendingButton"
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { toast } from "sonner"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
-import { api } from "../institutional/api"
+import { api } from "../../services/http"
 import { Choice } from "./CatalogScopeFields"
 import { post } from "./catalog-contract"
 
@@ -60,7 +60,7 @@ export function SectionAssignments({ institution, token, sections, subjects, tea
     <Choice name="campus" label={t("campuses")} options={campuses} />
     <label className="grid gap-1">{t("catalogInitialCapacity")}<Input name="capacity" type="number" min={1} defaultValue={40} required /></label>
     <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="replace" />{t("scheduleReplace")}</label>
-    <Button type="submit" className="w-fit" disabled={!selection.length || selection.length > 30 || assign.isPending}>{t("catalogAssign")}</Button>
+    <PendingButton pending={assign.isPending} type="submit" className="w-fit" disabled={!selection.length || selection.length > 30 || assign.isPending}>{t("catalogAssign")}</PendingButton>
     {assign.isError && <p role="alert">{t("requestError")}</p>}
     {confirmation.dialog}
   </form>

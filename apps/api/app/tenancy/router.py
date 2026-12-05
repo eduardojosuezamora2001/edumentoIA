@@ -386,19 +386,39 @@ async def change_staff_status(
     )
 
 
-@router.post("/institutions/{institution_id}/{action}", response_model=InstitutionOut)
-async def transition_institution(
+@router.post("/institutions/{institution_id}/suspend", response_model=InstitutionOut)
+async def suspend_institution(
     institution_id: uuid.UUID,
-    action: str,
     data: StatusIn,
     session: SessionDep,
     user: UserDep,
 ):
-    statuses = {"suspend": "suspended", "reactivate": "active", "archive": "archived"}
-    if action not in statuses:
-        raise HTTPException(404, "Action unavailable")
     return await service.transition_institution(
-        session, user, institution_id, statuses[action], data.reason
+        session, user, institution_id, "suspended", data.reason
+    )
+
+
+@router.post("/institutions/{institution_id}/reactivate", response_model=InstitutionOut)
+async def reactivate_institution(
+    institution_id: uuid.UUID,
+    data: StatusIn,
+    session: SessionDep,
+    user: UserDep,
+):
+    return await service.transition_institution(
+        session, user, institution_id, "active", data.reason
+    )
+
+
+@router.post("/institutions/{institution_id}/archive", response_model=InstitutionOut)
+async def archive_institution(
+    institution_id: uuid.UUID,
+    data: StatusIn,
+    session: SessionDep,
+    user: UserDep,
+):
+    return await service.transition_institution(
+        session, user, institution_id, "archived", data.reason
     )
 
 

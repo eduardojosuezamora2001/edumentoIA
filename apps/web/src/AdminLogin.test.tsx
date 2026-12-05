@@ -7,7 +7,7 @@ import i18n from "./i18n/config"
 const { signInWithPassword } = vi.hoisted(() => ({
   signInWithPassword: vi.fn().mockResolvedValue({ error: null }),
 }))
-vi.mock("./features/auth/client", () => ({
+vi.mock("./services/auth", () => ({
   browserAuth: { signInWithPassword, signInWithOtp: vi.fn() },
 }))
 vi.mock("./features/auth/provider", () => ({

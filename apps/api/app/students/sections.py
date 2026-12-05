@@ -25,8 +25,12 @@ class Placement:
     retained_manual: set[uuid.UUID]
 
 
-async def prepare(session, institution, record_id, data, *, lock=False) -> Placement:
-    record = await repository.record(session, institution, record_id, lock=lock)
+async def prepare(
+    session, institution, record_id, data, *, lock=False, new_record=None
+) -> Placement:
+    record = new_record or await repository.record(
+        session, institution, record_id, lock=lock
+    )
     section = await session.scalar(
         select(Section)
         .join(Period, Period.id == Section.period_id)
@@ -275,63 +279,71 @@ async def place(
         change = await preview(session, placement, lock=True)
         if change.conflicts:
             raise HTTPException(409, detail=change.conflicts)
-        timestamp = now_utc()
-        if placement.previous:
-            await service.end_section_membership(session, placement.previous, timestamp)
-            await session.flush()
-        membership = models.SectionMembership(
-            institution_id=institution,
-            record_id=record_id,
-            section_id=placement.section.id,
-            period_id=placement.section.period_id,
-            assigned_by=actor,
-            reason=data.reason,
-            previous_id=placement.previous.id if placement.previous else None,
-            started_at=timestamp,
-            group_choices=group_choices,
+        return await apply_placement(
+            session, actor, placement, data, change, group_choices
         )
-        session.add(membership)
+
+
+async def apply_placement(session, actor, placement, data, change, group_choices):
+    institution = placement.section.institution_id
+    record_id = placement.record.id
+    timestamp = now_utc()
+    if placement.previous:
+        await service.end_section_membership(session, placement.previous, timestamp)
         await session.flush()
-        for group_id in change.closed:
-            await service.end_effective_enrollment(
+    membership = models.SectionMembership(
+        institution_id=institution,
+        record_id=record_id,
+        section_id=placement.section.id,
+        period_id=placement.section.period_id,
+        assigned_by=actor,
+        reason=data.reason,
+        previous_id=placement.previous.id if placement.previous else None,
+        started_at=timestamp,
+        group_choices=group_choices,
+    )
+    session.add(membership)
+    await session.flush()
+    for group_id in change.closed:
+        await service.end_effective_enrollment(
+            session,
+            institution,
+            placement.record,
+            placement.current[group_id],
+            "transferred",
+            timestamp,
+        )
+    for group_id in change.kept + change.added:
+        if group_id in placement.retained_manual:
+            continue
+        enrollment = placement.current.get(group_id)
+        if enrollment is None:
+            enrollment = await service.create_effective_enrollment(
                 session,
+                actor,
                 institution,
                 placement.record,
-                placement.current[group_id],
-                "transferred",
-                timestamp,
+                placement.groups[group_id],
+                None,
             )
-        for group_id in change.kept + change.added:
-            if group_id in placement.retained_manual:
-                continue
-            enrollment = placement.current.get(group_id)
-            if enrollment is None:
-                enrollment = await service.create_effective_enrollment(
-                    session,
-                    actor,
-                    institution,
-                    placement.record,
-                    placement.groups[group_id],
-                    None,
-                )
-            session.add(
-                models.SectionEnrollmentOrigin(
-                    membership_id=membership.id,
-                    enrollment_id=enrollment.id,
-                    institution_id=institution,
-                    record_id=record_id,
-                )
+        session.add(
+            models.SectionEnrollmentOrigin(
+                membership_id=membership.id,
+                enrollment_id=enrollment.id,
+                institution_id=institution,
+                record_id=record_id,
             )
-        audit(
-            session,
-            actor,
-            "academic.section.transferred"
-            if placement.previous
-            else "academic.section.placed",
-            institution_id=institution,
-            target_id=membership.id,
-            reason=data.reason,
         )
+    audit(
+        session,
+        actor,
+        "academic.section.transferred"
+        if placement.previous
+        else "academic.section.placed",
+        institution_id=institution,
+        target_id=membership.id,
+        reason=data.reason,
+    )
     return membership
 
 
