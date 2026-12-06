@@ -17,11 +17,11 @@ from app.attendance import models as attendance_models
 from app.attendance import schemas as attendance_schemas
 from app.attendance import service as attendance_service
 from app.classroom import models as m
-from app.classroom import router as classroom_router
 from app.classroom import schemas as s
 from app.classroom import service
 from app.classroom.grading import attempt_questions, objective_grade, public_question
 from app.classroom.policies import group_access
+from app.classroom.routes import activities as classroom_router
 from app.core.config import get_settings
 from app.core.database import Base
 from app.gradebook import models as gradebook_models

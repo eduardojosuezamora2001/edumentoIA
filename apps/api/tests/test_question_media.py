@@ -7,7 +7,8 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.classroom import router, schemas, service, storage
+from app.classroom import schemas, service, storage
+from app.classroom.routes import media as media_routes
 
 
 @pytest.mark.anyio
@@ -42,7 +43,7 @@ async def test_attempt_batch_only_signs_visual_media_from_active_attempt(monkeyp
     session = MagicMock(spec=AsyncSession)
 
     async def request(ids):
-        return await router.attempt_visual_media(
+        return await media_routes.attempt_visual_media(
             institution,
             attempt_id,
             question,
@@ -88,7 +89,7 @@ async def test_teacher_media_batch_reuses_one_privacy_check_and_one_signature_ca
         },
     )
     permission = AsyncMock()
-    monkeypatch.setattr(router, "group_access", permission)
+    monkeypatch.setattr(media_routes, "group_access", permission)
     monkeypatch.setattr(service, "required", AsyncMock(return_value=resource))
     monkeypatch.setattr(
         storage,
@@ -122,11 +123,11 @@ async def test_teacher_media_batch_reuses_one_privacy_check_and_one_signature_ca
     session = MagicMock(spec=AsyncSession)
     user = SimpleNamespace(id=teacher)
 
-    result = await router.teacher_question_media_batch(
+    result = await media_routes.teacher_question_media_batch(
         institution,
         group,
         question,
-        router.s.PreviewMediaIn(media_ids=[image, video]),
+        schemas.PreviewMediaIn(media_ids=[image, video]),
         session,
         user,
     )
@@ -140,11 +141,11 @@ async def test_teacher_media_batch_reuses_one_privacy_check_and_one_signature_ca
     )
 
     with pytest.raises(HTTPException) as denied:
-        await router.teacher_question_media_batch(
+        await media_routes.teacher_question_media_batch(
             institution,
             group,
             question,
-            router.s.PreviewMediaIn(media_ids=[image, uuid4()]),
+            schemas.PreviewMediaIn(media_ids=[image, uuid4()]),
             session,
             user,
         )
@@ -177,12 +178,12 @@ async def test_audio_authorizations_stop_at_configured_limit(monkeypatch):
     sign = AsyncMock(return_value="https://example.test/private")
     monkeypatch.setattr(storage, "signed_url", sign)
     for remaining in (2, 1, 0):
-        result = await router.attempt_media(
+        result = await media_routes.attempt_media(
             institution, attempt_id, question, media, session, SimpleNamespace(id=user)
         )
         assert result["remaining"] == remaining
     with pytest.raises(HTTPException) as denied:
-        await router.attempt_media(
+        await media_routes.attempt_media(
             institution, attempt_id, question, media, session, SimpleNamespace(id=user)
         )
     assert denied.value.status_code == 409
