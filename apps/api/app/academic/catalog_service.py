@@ -229,14 +229,11 @@ async def remove_regulation(session, actor, organization, item_id, publication_i
 
 async def current_regulation(session, item_id, positions=None):
     regulation = a.CatalogRegulation
+    query = repo.regulation_versions(item_id).where(regulation.retired_at.is_(None))
+    if positions is not None:
+        query = query.where(regulation.level_position.in_(positions))
     return await session.scalar(
-        repo.regulation_versions(item_id)
-        .where(regulation.retired_at.is_(None))
-        .where(
-            regulation.level_position.in_(positions) if positions is not None else True
-        )
-        .order_by(regulation.published_at.desc(), regulation.id)
-        .limit(1)
+        query.order_by(regulation.published_at.desc(), regulation.id).limit(1)
     )
 
 

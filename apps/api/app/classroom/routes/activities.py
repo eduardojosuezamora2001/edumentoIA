@@ -247,7 +247,7 @@ async def preview(
     if exam_document and activity.content.get("kind") != "exam":
         raise HTTPException(422, "Only exams have a printable template")
     snapshots = await _preview_snapshots(session, activity)
-    result = {
+    result: dict[str, object] = {
         "questions": sorted(
             (public_question(question) for question in snapshots),
             key=question_section_rank,

@@ -80,7 +80,9 @@ async def visible_scopes(
                     GoverningOrganization.status,
                     GoverningOrganization.organization_type,
                     can_manage_catalog.label("can_manage_catalog"),
-                    academic_directory_grants(user_id, GoverningOrganization.id)
+                    academic_directory_grants(
+                        user_id, GoverningOrganization.id.expression
+                    )
                     .correlate(GoverningOrganization)
                     .exists()
                     .label("can_read_academic_directory"),
