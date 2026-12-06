@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.identity_access.models import OrganizationMembership, Role, RolePermission
 from app.identity_access.policies import organization_permission_query
@@ -81,7 +82,9 @@ def circuit_in_scope():
     )
 
 
-def academic_directory_grants(user_id: uuid.UUID, organization_id: uuid.UUID):
+def academic_directory_grants(
+    user_id: uuid.UUID, organization_id: uuid.UUID | ColumnElement[uuid.UUID]
+):
     return grants_query(user_id, ACADEMIC_DIRECTORY).where(
         TerritorialGrant.organization_id == organization_id,
         TerritorialGrant.profile.in_(("mep_central", "mep_regional")),
