@@ -1,6 +1,6 @@
 import { PendingButton } from "../../components/PendingButton"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
@@ -276,63 +276,67 @@ export function ActivityEditor({
             </DialogTrigger>
             <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-3xl">
               <DialogTitle className="sr-only">{t("questions")}</DialogTitle>
-              <FilterLayout
-                title={t("questions")}
-                headingAs="h2"
-                filterKey={term}
-                limit={bankLimit}
-                onLimitChange={(limit) => { setBankLimit(limit); setBankPage(1) }}
-                page={bankPage}
-                hasPrevious={bankPage > 1}
-                hasNext={matches.length > bankLimit}
-                previous={() => setBankPage((page) => page - 1)}
-                next={() => setBankPage((page) => page + 1)}
-                loading={bankQuery.isFetching || searchPending}
-                filters={<Field>
+              <FilterLayout>
+                <FilterHeading title={t("questions")} headingAs="h2" />
+                <Field>
                   <FieldLabel htmlFor={bankSearchId}>{t("searchQuestionBank")}</FieldLabel>
                   <Input id={bankSearchId} type="search" maxLength={200} value={bankSearch}
                     onChange={(event) => { setBankSearch(event.target.value); setBankPage(1) }} />
-                </Field>}
-                results={bankQuery.isPending || searchPending ? <p role="status" className="p-4">{t("loading")}</p>
-                  : bankQuery.isError ? <p role="alert" className="p-4">{t("requestError")}</p>
-                  : matches.length ? matches.slice(0, bankLimit).map((question) => {
-                    const entry = selection.find(
-                      (item) => item.question_id === question.id
-                    )
-                    return (
-                      <div
-                        key={question.id}
-                        className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"
-                      >
-                        <label className="flex flex-1 gap-2">
-                          <input
-                            type="checkbox"
-                            checked={!!entry}
-                            onChange={(event) => {
-                              const checked = event.currentTarget.checked
-                              if (!checked) setDirty((ids) => ids.filter((id) => id !== question.id))
-                              setSelection((current) =>
-                                checked
-                                  ? current.some((item) => item.question_id === question.id) ? current : [
-                                      ...current,
-                                      {
-                                        question_id: question.id,
-                                        points: question.content.points,
-                                      },
-                                    ]
-                                  : current.filter(
-                                      (item) => item.question_id !== question.id
-                                    )
-                              )
-                            }}
-                          />
-                          <span>{question.content.prompt}{entry && <span className="ml-2 text-sm text-success">{t("questionInActivity")}</span>}</span>
-                        </label>
-                      </div>
-                    )
-                  })
-                  : <p className="p-4">{t(term ? "noMatchingQuestions" : "emptyQuestions")}</p>}
-              />
+                </Field>
+                <FilterPanel>
+                  <FilterResults filterKey={term} limit={bankLimit} page={bankPage} loading={bankQuery.isFetching || searchPending}>
+                    {bankQuery.isPending || searchPending ? <p role="status" className="p-4">{t("loading")}</p>
+                      : bankQuery.isError ? <p role="alert" className="p-4">{t("requestError")}</p>
+                      : matches.length ? matches.slice(0, bankLimit).map((question) => {
+                        const entry = selection.find(
+                          (item) => item.question_id === question.id
+                        )
+                        return (
+                          <div
+                            key={question.id}
+                            className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"
+                          >
+                            <label className="flex flex-1 gap-2">
+                              <input
+                                type="checkbox"
+                                checked={!!entry}
+                                onChange={(event) => {
+                                  const checked = event.currentTarget.checked
+                                  if (!checked) setDirty((ids) => ids.filter((id) => id !== question.id))
+                                  setSelection((current) =>
+                                    checked
+                                      ? current.some((item) => item.question_id === question.id) ? current : [
+                                          ...current,
+                                          {
+                                            question_id: question.id,
+                                            points: question.content.points,
+                                          },
+                                        ]
+                                      : current.filter(
+                                          (item) => item.question_id !== question.id
+                                        )
+                                  )
+                                }}
+                              />
+                              <span>{question.content.prompt}{entry && <span className="ml-2 text-sm text-success">{t("questionInActivity")}</span>}</span>
+                            </label>
+                          </div>
+                        )
+                      })
+                      : <p className="p-4">{t(term ? "noMatchingQuestions" : "emptyQuestions")}</p>}
+                  </FilterResults>
+                  <FilterPagination
+                    limit={bankLimit}
+                    page={bankPage}
+                    loading={bankQuery.isFetching || searchPending}
+                    onLimitChange={(limit) => { setBankLimit(limit); setBankPage(1) }}
+                    hasPrevious={bankPage > 1}
+                    hasNext={matches.length > bankLimit}
+                    previous={() => setBankPage((page) => page - 1)}
+                    next={() => setBankPage((page) => page + 1)}
+                  />
+                </FilterPanel>
+              </FilterLayout>
             </DialogContent>
           </Dialog>
         )}

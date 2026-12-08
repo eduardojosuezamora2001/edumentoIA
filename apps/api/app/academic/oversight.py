@@ -3,15 +3,16 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import func, null, or_, select
+from sqlalchemy import Select, func, null, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.academic import models, schedule
 from app.attendance.models import AttendanceEntry, ClassSession
 from app.classroom.models import Activity
 from app.core.database import get_session
+from app.core.search import contains_ignoring_accents
 from app.gradebook.models import GradeEntry, GradeItem
 from app.identity_access.auth import CurrentUser, current_user
 from app.identity_access.models import (
@@ -102,7 +103,7 @@ class StaffDetail(StaffEntry):
 
 
 def contains(column, search: str):
-    return column.icontains(search.strip(), autoescape=True)
+    return contains_ignoring_accents(column, search)
 
 
 async def authorized_centers(
@@ -118,24 +119,34 @@ async def authorized_centers(
     )
 
 
+async def directory_page(
+    session: AsyncSession, response: Response, query: Select, offset: int, limit: int
+):
+    total = await session.scalar(
+        select(func.count()).select_from(query.order_by(None).subquery())
+    )
+    response.headers["X-Total-Count"] = str(total or 0)
+    result = await session.execute(query.limit(limit).offset(offset))
+    return result.mappings().all()
+
+
 @router.get("/centers", response_model=list[DirectoryEntry])
 async def centers(
     organization_id: uuid.UUID,
     session: Session,
     user: User,
+    response: Response,
     search: Search = "",
     offset: Offset = 0,
     limit: Limit = PAGE_SIZE,
 ):
     allowed = await authorized_centers(session, user.id, organization_id)
-    result = await session.execute(
+    query = (
         select(Institution.id, Institution.name)
         .where(Institution.id.in_(allowed), contains(Institution.name, search))
         .order_by(Institution.name, Institution.id)
-        .limit(limit)
-        .offset(offset)
     )
-    return result.mappings().all()
+    return await directory_page(session, response, query, offset, limit)
 
 
 @router.get("/students", response_model=list[StudentEntry])
@@ -143,6 +154,7 @@ async def students(
     organization_id: uuid.UUID,
     session: Session,
     user: User,
+    response: Response,
     search: Search = "",
     offset: Offset = 0,
     institution_id: uuid.UUID | None = None,
@@ -151,6 +163,7 @@ async def students(
 ):
     allowed = await authorized_centers(session, user.id, organization_id)
     if len(search.strip()) < 2 and institution_id is None and group_id is None:
+        response.headers["X-Total-Count"] = "0"
         return []
     record = StudentInstitutionRecord
     filters = []
@@ -167,7 +180,7 @@ async def students(
             )
             .exists()
         )
-    result = await session.execute(
+    query = (
         select(
             record.id,
             record.display_name.label("name"),
@@ -180,10 +193,8 @@ async def students(
             *filters,
         )
         .order_by(record.display_name, record.id)
-        .limit(limit)
-        .offset(offset)
     )
-    return result.mappings().all()
+    return await directory_page(session, response, query, offset, limit)
 
 
 async def require_center(
@@ -203,6 +214,7 @@ async def classrooms(
     institution_id: uuid.UUID,
     session: Session,
     user: User,
+    response: Response,
     search: Search = "",
     offset: Offset = 0,
     limit: Limit = PAGE_SIZE,
@@ -210,7 +222,7 @@ async def classrooms(
     await require_center(session, user.id, organization_id, institution_id)
     group = models.Group
     subject = models.Subject
-    result = await session.execute(
+    query = (
         select(group.id, subject.name, group.code)
         .join(models.Offering, models.Offering.id == group.offering_id)
         .join(
@@ -224,10 +236,8 @@ async def classrooms(
             or_(contains(group.code, search), contains(subject.name, search)),
         )
         .order_by(group.code, group.id)
-        .limit(limit)
-        .offset(offset)
     )
-    return result.mappings().all()
+    return await directory_page(session, response, query, offset, limit)
 
 
 @router.get("/centers/{institution_id}/schedule", response_model=schedule.ScheduleOut)
@@ -341,7 +351,7 @@ async def staff_scope(
     roles = (
         (Role.name == "teacher")
         if kind == "teachers"
-        else Role.name.not_in(("teacher", "student", "guardian"))
+        else Role.name.not_in(("student", "guardian"))
     )
     institutional = (
         select(
@@ -431,20 +441,29 @@ async def staff(
     kind: StaffKind,
     session: Session,
     user: User,
+    response: Response,
     search: Search = "",
+    category: Literal["teacher", "director"] | None = None,
+    institution_id: uuid.UUID | None = None,
     offset: Offset = 0,
     limit: Limit = PAGE_SIZE,
 ):
     scope = await staff_scope(session, user.id, organization_id, kind)
+    members = select(scope.c.user_id)
+    if category is not None:
+        members = members.where(scope.c.role == category)
+    if institution_id is not None:
+        members = members.where(scope.c.institution_id == institution_id)
     name = func.coalesce(Profile.display_name, Profile.email, "—")
-    result = await session.execute(
+    query = (
         select(Profile.id, name.label("name"), Profile.email)
-        .where(Profile.id.in_(select(scope.c.user_id)), contains(name, search))
+        .where(
+            Profile.id.in_(members),
+            or_(contains(name, search), contains(Profile.email, search)),
+        )
         .order_by(name, Profile.id)
-        .limit(limit)
-        .offset(offset)
     )
-    return result.mappings().all()
+    return await directory_page(session, response, query, offset, limit)
 
 
 @router.get("/staff/{kind}/{profile_id}", response_model=StaffDetail)

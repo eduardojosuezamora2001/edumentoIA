@@ -32,15 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     clearLegacySession()
-    const url = new URL(window.location.href)
-    const code = url.searchParams.get("code")
-    if (code) {
-      url.searchParams.delete("code")
-      window.history.replaceState(window.history.state, "", url)
-      void browserAuth.exchangeCode(code).then(reload)
-    } else {
-      void reload()
-    }
+    void reload()
     window.addEventListener(sessionChanged, reload)
     window.addEventListener("focus", reload)
     return () => {

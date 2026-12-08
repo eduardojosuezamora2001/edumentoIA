@@ -1,9 +1,10 @@
 import uuid
 
-from sqlalchemy import func, literal_column, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.academic.models import Group, Offering, Period, ProgramSubject, Section
+from app.core.search import contains_ignoring_accents
 from app.identity_access.models import (
     InstitutionMembership,
     InstitutionMembershipRole,
@@ -19,19 +20,7 @@ from app.students.models import (
 
 
 def matches_student_name(search: str):
-    # Compare decomposed Latin names without combining accents, keeping LIKE wildcards literal.
-    accents = "[\u0300-\u036f]"
-    escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    name = func.regexp_replace(
-        func.normalize(StudentInstitutionRecord.display_name, literal_column("NFD")),
-        accents,
-        "",
-        "g",
-    )
-    pattern = func.regexp_replace(
-        func.normalize(f"%{escaped}%", literal_column("NFD")), accents, "", "g"
-    )
-    return name.ilike(pattern, escape="\\")
+    return contains_ignoring_accents(StudentInstitutionRecord.display_name, search)
 
 
 def has_current_grade(institution_id: uuid.UUID, level_id: uuid.UUID):

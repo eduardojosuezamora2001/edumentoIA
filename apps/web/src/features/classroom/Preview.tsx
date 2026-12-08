@@ -15,6 +15,7 @@ import { navigationSections, questionSection } from "./QuestionSections"
 const resultSchema = z.object({
   status: z.enum(["correct", "incorrect", "manual"]),
   pair_results: z.record(z.string(), z.boolean()).optional(),
+  feedback: z.string().optional(),
 })
 type Answer = string | string[] | Record<string, string>
 type Result = z.infer<typeof resultSchema>
@@ -116,6 +117,12 @@ function PreviewQuestions({ questions, path, token, mediaPath }: {
         </p>}
         {check.isError && check.variables?.id === current.id && <p role="alert" className="text-destructive">{t("requestError")}</p>}
       </div>
+      {response?.result?.feedback && (
+        <div className="grid gap-1 rounded-lg border bg-muted/40 p-3 text-sm">
+          <h4 className="font-semibold">{t("feedback")}</h4>
+          <p className="whitespace-pre-wrap wrap-break-word">{response.result.feedback}</p>
+        </div>
+      )}
     </form>
   </>
 }

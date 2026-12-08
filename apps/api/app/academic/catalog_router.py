@@ -478,14 +478,16 @@ async def assign_section(
 async def reference(
     institution_id: uuid.UUID, group_id: uuid.UUID, session: Session, user: User
 ):
-    _, regulation = await service.classroom_regulation(
+    item, regulation = await service.classroom_catalog_details(
         session, user.id, institution_id, group_id
     )
+    catalog_item = s.CatalogItemOut.model_validate(item) if item else None
     if regulation:
         return s.ClassroomReferenceOut(
             provisioned=True,
             reference=None,
             regulation=s.CatalogRegulationOut.model_validate(regulation),
+            catalog_item=catalog_item,
         )
     snapshot, row = await service.classroom_reference(
         session, user.id, institution_id, group_id
@@ -496,7 +498,9 @@ async def reference(
         source = s.CatalogReferenceOut(
             version_id=version.id, title=title, number=version.number
         )
-    return s.ClassroomReferenceOut(provisioned=snapshot is not None, reference=source)
+    return s.ClassroomReferenceOut(
+        provisioned=snapshot is not None, reference=source, catalog_item=catalog_item
+    )
 
 
 @router.get(

@@ -5,8 +5,10 @@ from typing import Annotated
 import httpx
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import text
 
 from app.core.config import get_settings
+from app.core.database import create_session_factory
 from app.identity_access.browser import (
     browser_origin,
     router,
@@ -56,6 +58,22 @@ async def current_user(
         if response.status_code != 200:
             raise HTTPException(401, "Invalid access token")
         payload = response.json()
+        user_id = uuid.UUID(payload["id"])
+        if (payload.get("app_metadata") or {}).get("enrollment_activation"):
+            async with create_session_factory()() as session:
+                activated = await session.scalar(
+                    text(
+                        "SELECT 1 FROM enrollment_activations WHERE id = :id AND user_id = :user_id"
+                    ),
+                    {
+                        "id": uuid.UUID(
+                            payload["app_metadata"]["enrollment_activation"]
+                        ),
+                        "user_id": user_id,
+                    },
+                )
+            if not activated:
+                raise HTTPException(401, "Account activation required")
         if (
             digest
             and not credentials
@@ -64,7 +82,7 @@ async def current_user(
         ):
             raise HTTPException(409, "Browser identity changed")
         return CurrentUser(
-            id=uuid.UUID(payload["id"]),
+            id=user_id,
             email=payload.get("email"),
             email_verified=bool(payload.get("email_confirmed_at")),
         )

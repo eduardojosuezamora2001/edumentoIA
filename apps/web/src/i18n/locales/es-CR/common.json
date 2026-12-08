@@ -37,6 +37,9 @@
     "absent": "Ausente",
     "late": "Tardía"
   },
+  "oversightStaffCategory": "Categoría",
+  "oversightAllInstitutions": "Todas las instituciones",
+  "oversightStaffRoles": "Cargos",
   "oversightRole": {
     "director": "Dirección",
     "administrator": "Administración",
@@ -132,6 +135,7 @@
     "rowsPerPage":  "Filas por página",
     "retry":  "Reintentar",
     "institutionActive":  "Activa",
+    "pageNumberWithTotal": "Página {{page}} / {{total}}",
     "pageNumber":  "Página {{page}}",
     "pagination":  "Paginación",
     "clearFilters":  "Limpiar filtros",

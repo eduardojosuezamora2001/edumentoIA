@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { CenterCard, centerSchema, TransferCenterPicker, type TransferCenter } from "./TransferCenterPicker"
 import { TransferStudentPicker, type TransferStudent } from "./TransferStudentPicker"
 import { PendingButton } from "../../components/PendingButton"
+import { PageLoading } from "../../components/PageLoading"
 import { StatusBadge } from "../../components/StatusBadge"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -278,7 +279,7 @@ export function TransferInbox({ institutionId, token, guardian = false }: Scope 
   })
   return <section className="grid gap-4">
     <h2 className="text-lg font-semibold">{t(guardian ? "transferUpdates" : "transferRequests")}</h2>
-    {query.isPending && <p role="status">{t("loading")}</p>}
+    {query.isPending && (guardian ? <PageLoading /> : <p role="status">{t("loading")}</p>)}
     {!query.data?.length && query.isSuccess && <p>{t("transferEmpty")}</p>}
     <StudentRequestError error={query.error || action.error} />
     {guardian && action.isSuccess && <p role="status">{t("transferStatus_completed")}</p>}

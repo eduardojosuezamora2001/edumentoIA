@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { PageHeading } from "../../components/WorkspaceUI"
+import { PageLoading } from "../../components/PageLoading"
 import { useAuth } from "../auth/provider"
 import { api } from "../../services/http"
 import { AcademicRecord, academicRecordSchema, StudentRequestError } from "./AcademicRecord"
@@ -27,27 +28,28 @@ export function GuardianStudentsPage({ transfersOnly = false }: { transfersOnly?
     queryKey: ["guardian-students", institutionId, token], enabled: valid && !transfersOnly,
     queryFn: ({ signal }) => api(`${base}/guardians/me/students`, token, z.array(linkedSchema), { signal }),
   })
-  const current = students.data?.find(student => student.record_id === selected)
+  const current = students.data?.find(student => student.record_id === selected) ?? students.data?.[0]
+  const recordId = current?.record_id
   const record = useQuery({
-    queryKey: ["guardian-record", institutionId, selected, token], enabled: valid && !transfersOnly && !!current,
-    queryFn: ({ signal }) => api(`${base}/guardians/me/students/${selected}/record`, token, academicRecordSchema, { signal }),
+    queryKey: ["guardian-record", institutionId, recordId, token], enabled: valid && !transfersOnly && !!recordId,
+    queryFn: ({ signal }) => api(`${base}/guardians/me/students/${recordId}/record`, token, academicRecordSchema, { signal }),
   })
   if (!valid) return <p role="alert">{t("invalidScope")}</p>
   return <div className="grid gap-6">
     <PageHeading title={t(transfersOnly ? "transfers" : "familyStudents")} description={t("guardianAccessHint")} />
     {transfersOnly ? <TransferInbox institutionId={institutionId} token={token} guardian /> : (
       <section className="grid gap-4">
-        {students.isPending && <p role="status">{t("loading")}</p>}
+        {(students.isPending || (current && record.isPending)) && <PageLoading />}
         <StudentRequestError error={students.error || record.error} />
         {students.isSuccess && !students.data.length && <p>{t("emptyLinkedStudents")}</p>}
-        <ul className="divide-y">{students.data?.map(student => <li key={student.record_id}
-          className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <span>{student.display_name} · {student.relationship_type}</span>
-          <Button type="button" variant="outline" aria-pressed={selected === student.record_id}
-            onClick={() => setSelected(student.record_id)}>{t("viewLinkedStudent")}</Button>
-        </li>)}</ul>
-        {current && record.isPending && <p role="status">{t("loading")}</p>}
-        {current && record.data && <AcademicRecord record={record.data} activities
+        {students.data && students.data.length > 1 && <ul className="flex flex-wrap gap-2">
+          {students.data.map(student => <li key={student.record_id}>
+            <Button type="button" variant={recordId === student.record_id ? "default" : "outline"}
+              aria-pressed={recordId === student.record_id}
+              onClick={() => setSelected(student.record_id)}>{student.display_name}</Button>
+          </li>)}
+        </ul>}
+        {current && record.data && <AcademicRecord key={recordId} record={record.data} activities family
           canViewAttendance={current.can_view_attendance} canViewGrades={current.can_view_grades} />}
       </section>
     )}

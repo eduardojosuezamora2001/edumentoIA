@@ -27,3 +27,16 @@ El flujo de transferencia de expedientes permanece cerrado. No hay endpoint que 
 ## Verificación
 
 Ejecutar desde `apps/api`: `.venv/Scripts/pytest.exe tests/test_classroom.py -q` y `.venv/Scripts/alembic.exe check`. Las pruebas de integración crean un esquema PostgreSQL temporal y lo revierten; no conservan datos demo. Consulte [ATTENDANCE.md](ATTENDANCE.md) y [GRADEBOOK.md](GRADEBOOK.md) para el resto de la fase.
+# Matrícula presencial y activación de cuentas
+
+En la interfaz institucional, abrí **Procesos → Matrícula presencial**. La gestión requiere permiso académico en una institución activa. Podés elegir una sección de un período activo o dejarla pendiente. Si queda pendiente, completá la asignación desde **Estudiantes → Buscar estudiantes → Ver matrículas → Secciones**. Al asignar una sección, el sistema sincroniza los grupos obligatorios.
+
+Para menores, verificá presencialmente la identidad, el correo y el vínculo de la persona encargada. Se pueden registrar hasta diez estudiantes en un trámite. El correo contiene un usuario y un enlace individual por cuenta. El estudiante mayor de edad recibe el acceso en su propio correo. Cada enlace vence en 48 horas y se consume al establecer la contraseña. Los menores ingresan con el usuario individual indicado en el mensaje.
+
+Configuración del backend:
+
+1. Aplicá las revisiones Alembic hasta `8f07d3c2b51e` en el entorno correspondiente.
+2. Configurá las variables `ENROLLMENT_*` descritas en `apps/api/.env.example`. El origen web debe estar en `CORS_ORIGINS`. El relay SMTP usa TLS implícito y el remitente debe estar autorizado por el proveedor.
+3. Probá con un buzón controlado. Si falta configurar el correo o falla el envío, se conserva la matrícula. Podés reenviar los enlaces desde su pantalla de confirmación. Guardá la URL si necesitás volver al trámite.
+
+Si el correo ya corresponde a una cuenta creada por otro flujo, la matrícula muestra un conflicto para revisión administrativa. El sistema reutiliza a una persona encargada registrada en esta sección de la misma institución cuando coinciden su identificación y correo.

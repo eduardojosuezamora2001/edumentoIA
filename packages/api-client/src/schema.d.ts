@@ -38,7 +38,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/callback": {
+    "/api/v1/auth/activate-enrollment": {
         parameters: {
             query?: never;
             header?: never;
@@ -47,15 +47,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Email Callback */
-        post: operations["email_callback_api_v1_auth_callback_post"];
+        /** Activate */
+        post: operations["activate_api_v1_auth_activate_enrollment_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/email": {
+    "/api/v1/auth/enrollment-activation-name": {
         parameters: {
             query?: never;
             header?: never;
@@ -64,8 +64,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Email Login */
-        post: operations["email_login_api_v1_auth_email_post"];
+        /** Activation Name */
+        post: operations["activation_name_api_v1_auth_enrollment_activation_name_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2166,6 +2166,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/in-person-enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admit */
+        post: operations["admit_api_v1_institutions__institution_id__in_person_enrollments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/in-person-enrollments/{batch_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend */
+        post: operations["resend_api_v1_institutions__institution_id__in_person_enrollments__batch_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/monitoring/activities/{activity_id}": {
         parameters: {
             query?: never;
@@ -3620,6 +3654,10 @@ export interface components {
             started_at: string;
             /** Status */
             status: string;
+            /** Subject Name */
+            subject_name?: string | null;
+            /** Teacher Names */
+            teacher_names?: string[];
             /** Year */
             year: number;
         };
@@ -3631,6 +3669,8 @@ export interface components {
             attendance: components["schemas"]["LinkedAttendanceOut"][];
             /** Conduct */
             conduct: components["schemas"]["ConductReportOut"][];
+            /** Current Sections */
+            current_sections?: string[];
             /** Enrollments */
             enrollments: components["schemas"]["AcademicEnrollmentOut"][];
             /** Grades */
@@ -3649,6 +3689,28 @@ export interface components {
             record_id: string;
             /** Student Name */
             student_name: string;
+        };
+        /** ActivateIn */
+        ActivateIn: {
+            /** Password */
+            password: string;
+            /**
+             * Privacy Accepted
+             * @constant
+             */
+            privacy_accepted: true;
+            /** Token */
+            token: string;
+        };
+        /** ActivationLinkIn */
+        ActivationLinkIn: {
+            /** Token */
+            token: string;
+        };
+        /** ActivationNameOut */
+        ActivationNameOut: {
+            /** Name */
+            name: string;
         };
         /** ActivityIn */
         ActivityIn: {
@@ -3747,6 +3809,34 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** AdmissionIn */
+        AdmissionIn: {
+            /** Adult Email */
+            adult_email?: string | null;
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            guardian?: components["schemas"]["Guardian"] | null;
+            /** Students */
+            students: components["schemas"]["Applicant"][];
+            /** Verified */
+            verified: boolean;
+        };
+        /** AdmissionOut */
+        AdmissionOut: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /**
+             * Email Status
+             * @enum {string}
+             */
+            email_status: "sent" | "failed" | "unconfigured" | "complete";
+        };
         /** AnalyticsOut */
         AnalyticsOut: {
             /** Activities Published */
@@ -3805,6 +3895,22 @@ export interface components {
             };
             /** Revision */
             revision: number;
+        };
+        /** Applicant */
+        Applicant: {
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Identity Number */
+            identity_number: string;
+            /** Name */
+            name: string;
+            /** Relationship */
+            relationship?: string | null;
+            /** Section Id */
+            section_id?: string | null;
         };
         /** AssessmentItem */
         AssessmentItem: {
@@ -4455,6 +4561,7 @@ export interface components {
         };
         /** ClassroomReferenceOut */
         ClassroomReferenceOut: {
+            catalog_item?: components["schemas"]["CatalogItemOut"] | null;
             /** Provisioned */
             provisioned: boolean;
             reference: components["schemas"]["CatalogReferenceOut"] | null;
@@ -4482,11 +4589,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-        };
-        /** CodeInput */
-        CodeInput: {
-            /** Code */
-            code: string;
         };
         /** ConductReportIn */
         ConductReportIn: {
@@ -4810,11 +4912,6 @@ export interface components {
             published_at: string | null;
             /** Published By */
             published_by: string | null;
-        };
-        /** EmailInput */
-        EmailInput: {
-            /** Email */
-            email: string;
         };
         /** EnrollmentHistory */
         EnrollmentHistory: {
@@ -5254,6 +5351,15 @@ export interface components {
              * Format: uuid
              */
             source_id: string;
+        };
+        /** Guardian */
+        Guardian: {
+            /** Email */
+            email: string;
+            /** Identity Number */
+            identity_number: string;
+            /** Name */
+            name: string;
         };
         /** GuardianLinkIn */
         GuardianLinkIn: {
@@ -5934,6 +6040,8 @@ export interface components {
         };
         /** PreviewAnswerOut */
         PreviewAnswerOut: {
+            /** Feedback */
+            feedback?: string | null;
             /** Pair Results */
             pair_results?: {
                 [key: string]: boolean;
@@ -7408,7 +7516,7 @@ export interface operations {
             };
         };
     };
-    email_callback_api_v1_auth_callback_post: {
+    activate_api_v1_auth_activate_enrollment_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7417,7 +7525,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CodeInput"];
+                "application/json": components["schemas"]["ActivateIn"];
             };
         };
         responses: {
@@ -7439,7 +7547,7 @@ export interface operations {
             };
         };
     };
-    email_login_api_v1_auth_email_post: {
+    activation_name_api_v1_auth_enrollment_activation_name_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7448,16 +7556,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmailInput"];
+                "application/json": components["schemas"]["ActivationLinkIn"];
             };
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ActivationNameOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -12197,6 +12307,73 @@ export interface operations {
             };
         };
     };
+    admit_api_v1_institutions__institution_id__in_person_enrollments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdmissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_api_v1_institutions__institution_id__in_person_enrollments__batch_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     snapshot_api_v1_institutions__institution_id__monitoring_activities__activity_id__get: {
         parameters: {
             query?: never;
@@ -14852,6 +15029,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
+                category?: ("teacher" | "director") | null;
+                institution_id?: string | null;
                 offset?: number;
                 limit?: number;
             };

@@ -214,21 +214,24 @@ async def check_preview_answer(
     )
     question = await _preview_question(session, activity, question_id)
     result = objective_grade(question["content"], data.answer, question["points"])
+    feedback = question["content"].get("feedback", "").strip()
+    extra = {"feedback": feedback} if feedback else {}
     if result["manual"]:
-        return {"status": "manual"}
+        return {"status": "manual", **extra}
     correct = Decimal(result["points"]) == Decimal(question["points"])
     status = "correct" if correct else "incorrect"
     if question["content"]["kind"] == "matching" and isinstance(data.answer, dict):
         expected = question["content"]["pairs"]
         return {
             "status": status,
+            **extra,
             "pair_results": {
                 category: expected[category] == option
                 for category, option in data.answer.items()
                 if category in expected
             },
         }
-    return {"status": status}
+    return {"status": status, **extra}
 
 
 @router.get("/activities/{activity_id}/preview")

@@ -7,7 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { api } from "../../services/http"
 import { StudentRequestError } from "./AcademicRecord"
 
@@ -65,13 +65,9 @@ function CenterPickerContent({ path, token, center, onConfirm }: Props) {
         {candidate && <TabsTrigger value="details">{t("transferCenterDetails")}</TabsTrigger>}
       </TabsList>
       <TabsContent value="search">
-        <FilterLayout title={t("transferSearchCenters")} headingAs="h2" headingVisuallyHidden
-          filterKey={search} limit={limit} pageSizes={[10, 20, 50]}
-          onLimitChange={size => { setLimit(size); setPage(0) }} page={page + 1}
-          hasPrevious={page > 0} hasNext={(centers.data?.length ?? 0) > (page + 1) * limit}
-          previous={() => setPage(value => Math.max(0, value - 1))} next={() => setPage(value => value + 1)}
-          loading={centers.isFetching}
-          filters={<form onSubmit={event => { event.preventDefault(); setSearch(input.trim()); setPage(0) }}>
+        <FilterLayout>
+          <FilterHeading title={t("transferSearchCenters")} headingAs="h2" headingVisuallyHidden />
+          <form onSubmit={event => { event.preventDefault(); setSearch(input.trim()); setPage(0) }}>
             <FieldGroup className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <Field>
                 <FieldLabel htmlFor={inputId}>{t("transferSearchCenter")}</FieldLabel>
@@ -79,20 +75,36 @@ function CenterPickerContent({ path, token, center, onConfirm }: Props) {
               </Field>
               <Button type="submit" variant="outline">{t("searchButton")}</Button>
             </FieldGroup>
-          </form>}
-          results={centers.isPending ? <p role="status" className="p-4">{t("loading")}</p>
-            : centers.isError ? <div className="p-4"><StudentRequestError error={centers.error} /></div>
-            : centers.data.length ? <ul className="divide-y">
-              {centers.data.slice(page * limit, (page + 1) * limit).map(row => <li key={row.id}>
-                <Button variant="ghost" className="h-auto w-full justify-start whitespace-normal px-4 py-3 text-left"
-                  onClick={() => { setCandidate(row); setTab("details") }}>
-                  <span className="grid gap-1">
-                    <span>{row.name}</span>
-                    {row.official_code && <span className="text-xs text-muted-foreground">{row.official_code}</span>}
-                  </span>
-                </Button>
-              </li>)}
-            </ul> : <p role="status" className="p-4">{t("transferNoCenters")}</p>} />
+          </form>
+          <FilterPanel>
+            <FilterResults filterKey={search} limit={limit} page={page + 1} loading={centers.isFetching}>
+              {centers.isPending ? <p role="status" className="p-4">{t("loading")}</p>
+                : centers.isError ? <div className="p-4"><StudentRequestError error={centers.error} /></div>
+                : centers.data.length ? <ul className="divide-y">
+                  {centers.data.slice(page * limit, (page + 1) * limit).map(row => <li key={row.id}>
+                    <Button variant="ghost" className="h-auto w-full justify-start whitespace-normal px-4 py-3 text-left"
+                      onClick={() => { setCandidate(row); setTab("details") }}>
+                      <span className="grid gap-1">
+                        <span>{row.name}</span>
+                        {row.official_code && <span className="text-xs text-muted-foreground">{row.official_code}</span>}
+                      </span>
+                    </Button>
+                  </li>)}
+                </ul> : <p role="status" className="p-4">{t("transferNoCenters")}</p>}
+            </FilterResults>
+            <FilterPagination
+              limit={limit}
+              pageSizes={[10, 20, 50]}
+              page={page + 1}
+              loading={centers.isFetching}
+              onLimitChange={size => { setLimit(size); setPage(0) }}
+              hasPrevious={page > 0}
+              hasNext={(centers.data?.length ?? 0) > (page + 1) * limit}
+              previous={() => setPage(value => Math.max(0, value - 1))}
+              next={() => setPage(value => value + 1)}
+            />
+          </FilterPanel>
+        </FilterLayout>
       </TabsContent>
       {candidate && <TabsContent value="details">
         <div className="rounded-lg border bg-card p-4"><CenterCard center={candidate} /></div>

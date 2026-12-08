@@ -24,6 +24,7 @@ from app.identity_access.browser import router as browser_router
 from app.insights.router import router as insights_router
 from app.reports.router import router as reports_router
 from app.students import models as student_models  # noqa: F401
+from app.students.enrollment_admission import router as enrollment_admission_router
 from app.students.router import router as students_router
 from app.tenancy.router import router as tenancy_router
 from app.tenancy.territorial_router import router as territorial_router
@@ -46,6 +47,8 @@ def create_app() -> FastAPI:
             return JSONResponse(
                 {"detail": "Invalid authentication input"}, status_code=422
             )
+        if request.url.path.endswith("/in-person-enrollments"):
+            return JSONResponse({"detail": "Invalid enrollment input"}, status_code=422)
         return await request_validation_exception_handler(request, exc)
 
     @api.middleware("http")
@@ -94,6 +97,7 @@ def create_app() -> FastAPI:
             "X-EduMentor-Request",
             "X-EduMentor-User",
         ],
+        expose_headers=["X-Total-Count"],
         allow_credentials=True,
     )
 
@@ -106,6 +110,7 @@ def create_app() -> FastAPI:
     api.include_router(classroom_router)
     api.include_router(curriculum_router)
     api.include_router(students_router)
+    api.include_router(enrollment_admission_router)
     api.include_router(attendance_router)
     api.include_router(gradebook_router)
     api.include_router(reports_router)

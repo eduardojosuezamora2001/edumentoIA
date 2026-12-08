@@ -251,6 +251,8 @@ class AcademicEnrollmentOut(BaseModel):
     status: str
     started_at: datetime
     ended_at: datetime | None
+    subject_name: str | None = None
+    teacher_names: list[str] = Field(default_factory=list)
 
 
 class LinkedActivityOut(BaseModel):
@@ -262,6 +264,7 @@ class LinkedActivityOut(BaseModel):
 
 
 class AcademicRecordOut(BaseModel):
+    current_sections: list[str] = Field(default_factory=list)
     record_id: uuid.UUID
     institution_id: uuid.UUID
     institution_name: str

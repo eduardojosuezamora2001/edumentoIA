@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
@@ -25,6 +25,7 @@ export function Attachments({
   const { t } = useTranslation("classroom")
   const cache = useQueryClient()
   const [error, setError] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
   const path = `${pathFor(institution)}/activities/${activity}/attachments`
   const filesKey = ["attachments", institution, activity, token] as const
   const files = useQuery({
@@ -81,20 +82,24 @@ export function Attachments({
     <section className="flex flex-col gap-2">
       <h3 className="font-medium">{t("attachments")}</h3>
       {upload && (
-        <label className="text-sm">
-          {t("fileHint")}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" disabled={send.isPending} onClick={() => picker.current?.click()}>
+            {t("addAttachment")}
+          </Button>
+          <span className="text-sm text-muted-foreground">{t("fileHint")}</span>
           <input
+            ref={picker}
             type="file"
             accept="application/pdf,image/png,image/jpeg"
             disabled={send.isPending}
-            className="block min-h-11 w-full py-2"
+            hidden
             onChange={(event) => {
               const file = event.target.files?.[0]
               if (file) send.mutate(file)
               event.target.value = ""
             }}
           />
-        </label>
+        </div>
       )}
       {send.isPending && <p role="status" className="text-sm">{t("common:pendingActions.uploading")}</p>}
       {files.data?.map((file) => (

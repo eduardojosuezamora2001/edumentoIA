@@ -1,10 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -29,6 +30,46 @@ class Student(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc
     )
+
+
+class EnrollmentActivation(Base):
+    __tablename__ = "enrollment_activations"
+    __table_args__ = (
+        UniqueConstraint("id", "institution_id"),
+        UniqueConstraint("institution_id", "role", "identity_number"),
+        ForeignKeyConstraint(
+            ["record_id", "institution_id"],
+            [
+                "student_institution_records.id",
+                "student_institution_records.institution_id",
+            ],
+        ),
+        ForeignKeyConstraint(
+            ["guardian_id", "institution_id"],
+            ["enrollment_activations.id", "enrollment_activations.institution_id"],
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("institutions.id")
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    registrar_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("profiles.id"))
+    name: Mapped[str] = mapped_column(String(160))
+    identity_number: Mapped[str] = mapped_column(String(40))
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    role: Mapped[str] = mapped_column(String(10))
+    login_email: Mapped[str] = mapped_column(String(254), unique=True)
+    contact_email: Mapped[str] = mapped_column(String(254))
+    record_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, unique=True)
+    guardian_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    relationship: Mapped[str | None] = mapped_column(String(80))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_email_attempt_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("profiles.id"))
 
 
 class StudentInstitutionRecord(Base):

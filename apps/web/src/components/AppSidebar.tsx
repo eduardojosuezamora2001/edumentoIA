@@ -149,25 +149,27 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
                   })}
                 </SidebarSection>
                 <SidebarSection label={t("students:processesNavigation")} icon={WorkflowSquare01Icon}
-                  active={managedInstitutions.some(item => pathname === `/institutions/${item.id}/students/transfers`)}>
-                  {managedInstitutions.map(item => {
-                    const path = `/institutions/${item.id}/students/transfers`
-                    return <SidebarMenuSubItem key={item.id}>
+                  active={managedInstitutions.some(item => ["transfers", "enrollment"].some(page => pathname === `/institutions/${item.id}/students/${page}`))}>
+                  {managedInstitutions.flatMap(item => (["transfers", "enrollment"] as const).map(page => {
+                    const path = `/institutions/${item.id}/students/${page}`
+                    return <SidebarMenuSubItem key={path}>
                       <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />} isActive={pathname === path}>
-                        <span>{t("students:transfers")}{managedInstitutions.length > 1 ? ` · ${item.name}` : ""}</span>
+                        <span>{t(page === "transfers" ? "students:transfers" : "students:inPersonEnrollment")}{managedInstitutions.length > 1 ? ` · ${item.name}` : ""}</span>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
-                  })}
+                  }))}
                 </SidebarSection>
               </>}
               {oversightOrganizations.length > 0 && (
                 <SidebarSection label={t("oversightNav")} icon={Shield01Icon} active={isOversightPath}>
                   {oversightOrganizations.flatMap(org => {
                     const path = `/organizations/${org.id}/academic-oversight`
-                    return (["students", "teachers", "employees", "centers"] as const).map(section => (
+                    const requestedSection = new URLSearchParams(search).get("section")
+                    const activeSection = requestedSection === "teachers" ? "employees" : requestedSection ?? "centers"
+                    return (["students", "employees", "centers"] as const).map(section => (
                       <SidebarMenuSubItem key={org.id + section}>
                         <SidebarMenuSubButton render={<NavLink to={path + "?section=" + section} onClick={closeMobile} />}
-                          isActive={pathname === path && (new URLSearchParams(search).get("section") ?? "centers") === section}>
+                          isActive={pathname === path && activeSection === section}>
                           <span>{t(`oversightSection.${section}`)}{oversightOrganizations.length > 1 ? ` · ${org.name}` : ""}</span>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>

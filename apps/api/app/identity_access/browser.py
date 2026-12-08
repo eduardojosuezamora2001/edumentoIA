@@ -1,6 +1,5 @@
 """Browser auth over a revocable server-side session."""
 
-from base64 import urlsafe_b64encode
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from secrets import token_urlsafe
@@ -157,16 +156,9 @@ async def session_access_token(digest: str) -> str:
         return str(values["access"])
 
 
-class EmailInput(BaseModel):
+class PasswordInput(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-
-
-class PasswordInput(EmailInput):
     password: str = Field(min_length=1, max_length=1024)
-
-
-class CodeInput(BaseModel):
-    code: str = Field(min_length=1, max_length=1024)
 
 
 @router.post("/password", status_code=204)
@@ -176,47 +168,6 @@ async def password_login(
     browser_origin(request)
     payload = await auth_request("token?grant_type=password", body.model_dump())
     await open_session(request, response, payload)
-
-
-@router.post("/email", status_code=204)
-async def email_login(body: EmailInput, request: Request, response: Response) -> None:
-    from urllib.parse import urlencode
-
-    origin = browser_origin(request)
-    verifier = token_urlsafe(48)
-    challenge = (
-        urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
-    )
-    await auth_request(
-        f"otp?{urlencode({'redirect_to': origin})}",
-        {
-            **body.model_dump(),
-            "create_user": False,
-            "code_challenge": challenge,
-            "code_challenge_method": "s256",
-        },
-    )
-    response.set_cookie(
-        cookie_name("pkce"),
-        verifier,
-        max_age=900,
-        **{**cookie_options(), "samesite": "lax"},
-    )
-
-
-@router.post("/callback", status_code=204)
-async def email_callback(body: CodeInput, request: Request, response: Response) -> None:
-    browser_origin(request)
-    verifier = request.cookies.get(cookie_name("pkce"))
-    if not verifier:
-        raise HTTPException(401, "Start login in this browser")
-    payload = await auth_request(
-        "token?grant_type=pkce", {"auth_code": body.code, "code_verifier": verifier}
-    )
-    await open_session(request, response, payload)
-    response.delete_cookie(
-        cookie_name("pkce"), **{**cookie_options(), "samesite": "lax"}
-    )
 
 
 @router.post("/logout", status_code=204)

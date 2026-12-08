@@ -160,6 +160,7 @@ class PreviewMediaOut(BaseModel):
 class PreviewAnswerOut(BaseModel):
     status: Literal["correct", "incorrect", "manual"]
     pair_results: dict[str, bool] | None = None
+    feedback: str | None = None
 
 
 class GradeIn(Input):

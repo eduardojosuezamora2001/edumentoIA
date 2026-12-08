@@ -255,7 +255,7 @@ class CatalogDefaultOut(CatalogReferenceOut):
 
 
 class CatalogRegulationIn(Input):
-    title: str = Field(min_length=2, max_length=200)
+    title: str = Field(min_length=1, max_length=200)
     evidence_ref: str = Field(min_length=3, max_length=1000)
 
 
@@ -278,6 +278,7 @@ class ClassroomReferenceOut(BaseModel):
     provisioned: bool
     reference: CatalogReferenceOut | None
     regulation: CatalogRegulationOut | None = None
+    catalog_item: CatalogItemOut | None = None
 
 
 class CatalogSourceOut(BaseModel):

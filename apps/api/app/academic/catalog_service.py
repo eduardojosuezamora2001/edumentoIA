@@ -80,7 +80,7 @@ async def create_item_with_regulation(session, actor, organization, data, payloa
             organization,
             None,
             data.level_position,
-            s.CatalogRegulationIn(title=data.name, evidence_ref=data.evidence_ref),
+            s.CatalogRegulationIn(title=data.code, evidence_ref=data.evidence_ref),
             payload,
             new_item=details,
         )
@@ -244,12 +244,12 @@ async def resolved_regulation(session, context):
     item, position, organization_type = row
     grades = item_grades(organization_type, item.cycle_code, item.grade_position)
     if not compatible_grade(grades, position):
-        return None, None
+        return item, None
     positions = publication_positions(grades, position)
-    return item.organization_id, await current_regulation(session, item.id, positions)
+    return item, await current_regulation(session, item.id, positions)
 
 
-async def classroom_regulation(session, actor, institution, group):
+async def classroom_catalog_details(session, actor, institution, group):
     await curriculum.permit(session, actor, institution)
     await curriculum.teacher_group(session, actor, institution, group)
     context = (
@@ -261,14 +261,26 @@ async def classroom_regulation(session, actor, institution, group):
     return await resolved_regulation(session, context)
 
 
+async def classroom_regulation(session, actor, institution, group):
+    item, regulation = await classroom_catalog_details(
+        session, actor, institution, group
+    )
+    return (
+        item.organization_id if item is not None and regulation is not None else None
+    ), regulation
+
+
 async def adopted_regulation(session, actor, institution, program_subject):
     await institution_organization(session, actor, institution)
-    return await resolved_regulation(
+    item, regulation = await resolved_regulation(
         session,
         repo.regulation_context(institution).where(
             a.ProgramSubject.id == program_subject
         ),
     )
+    return (
+        item.organization_id if item is not None and regulation is not None else None
+    ), regulation
 
 
 async def institution_organization(session, actor, institution):

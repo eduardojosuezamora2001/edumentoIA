@@ -1,17 +1,23 @@
+import type { PropsWithChildren } from "react"
 import { useTranslation } from "react-i18next"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { z } from "zod"
 import { StatusBadge } from "../../components/StatusBadge"
 import { ApiError } from "../../services/http"
+import { ClassroomDirectory } from "../classroom/ClassroomDirectory"
 
 const enrollment = z.object({
   group_id: z.guid(), group: z.string(), period: z.string(), year: z.number(), status: z.string(),
   started_at: z.string(), ended_at: z.string().nullable(),
+  subject_name: z.string().nullish(),
+  teacher_names: z.array(z.string()).default([]),
 })
 export const academicRecordSchema = z.object({
   record_id: z.guid(),
   institution_id: z.guid(),
   institution_name: z.string(),
   student_name: z.string(),
+  current_sections: z.array(z.string()).default([]),
   enrollments: z.array(enrollment),
   attendance: z.array(z.object({ occurs_on: z.string(), status: z.enum(["present", "absent", "late"]), justified: z.boolean() })),
   grades: z.array(z.object({
@@ -33,11 +39,22 @@ export function StudentRequestError({ error }: { error: unknown }) {
   </p>
 }
 
-export function AcademicRecord({ record, activities = false, canViewAttendance = true, canViewGrades = true }: {
+function RecordSection({ tabbed, label, value, open, children }: PropsWithChildren<{
+  tabbed: boolean; label: string; value: string; open?: boolean
+}>) {
+  if (tabbed) return <TabsContent value={value} className="pt-2">{children}</TabsContent>
+  return <details open={open}>
+    <summary className="cursor-pointer font-semibold">{label}</summary>
+    {children}
+  </details>
+}
+
+export function AcademicRecord({ record, activities = false, canViewAttendance = true, canViewGrades = true, family = false }: {
   record: z.infer<typeof academicRecordSchema>
   activities?: boolean
   canViewAttendance?: boolean
   canViewGrades?: boolean
+  family?: boolean
 }) {
   const { t, i18n } = useTranslation("students")
   const date = (value: string) => new Intl.DateTimeFormat(i18n.language, {
@@ -51,10 +68,28 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
     if (rows) rows.push(row)
     else periods.set(key, [row])
   }
-  return <section className="grid gap-4 rounded-lg border bg-card p-4">
-    <header><h2 className="text-lg font-semibold">{record.student_name}</h2><p>{record.institution_name}</p></header>
-    <details open>
-      <summary className="cursor-pointer font-semibold">{t("recordClasses")}</summary>
+  const sections = <>
+    <RecordSection tabbed={family} value="classes" label={t("recordClasses")} open>
+      {family ? <div className="grid gap-5">
+        <div className="grid gap-1 rounded-lg border bg-muted/40 px-4 py-3">
+          <h3 className="font-semibold">{t("academic:section_id")}</h3>
+          <p className="text-muted-foreground">{Array.from(new Set(record.current_sections)).join(" · ") || t("familyClassNoSection")}</p>
+        </div>
+        <ClassroomDirectory
+          headingAs="h2"
+          readOnly
+          loading={false}
+          error={false}
+          emptyMessage={t("familyClassEmpty")}
+          rooms={record.enrollments.filter(row => row.status === "active").map(row => ({
+            id: row.group_id,
+            code: row.group,
+            subject_name: row.subject_name ?? undefined,
+            teacherNames: row.teacher_names,
+            institutionId: record.institution_id,
+          }))}
+        />
+      </div> : <>
       {Array.from(periods, ([period, rows]) => <div key={period} className="mt-3">
         <h3 className="text-sm font-medium">{period}</h3>
         <ul className="divide-y">{rows.map(row => <li key={`${row.group_id}/${row.started_at}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
@@ -63,26 +98,24 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
         </li>)}</ul>
       </div>)}
       {!record.enrollments.length && <p className="text-sm text-muted-foreground">{t("recordEmpty")}</p>}
-    </details>
-    {activities && <details open>
-      <summary className="cursor-pointer font-semibold">{t("recordActivities")}</summary>
+      </>}
+    </RecordSection>
+    {activities && <RecordSection tabbed={family} value="activities" label={t("recordActivities")} open>
       <ul className="divide-y">{record.activities.map(row => <li key={row.id} className="py-2 text-sm">
         {row.title} · {groups.get(row.group_id)} · {t(`classroom:${row.kind}`, { defaultValue: row.kind })}
         {row.due_at && ` · ${date(row.due_at)}`}
       </li>)}</ul>
       {!record.activities.length && <p className="text-sm text-muted-foreground">{t("recordEmpty")}</p>}
-    </details>}
-    <details>
-      <summary className="cursor-pointer font-semibold">{t("grades")}</summary>
+    </RecordSection>}
+    <RecordSection tabbed={family} value="grades" label={t("grades")}>
       {!canViewGrades ? <p>{t("gradesNotGranted")}</p> : <>
         <ul className="divide-y">{record.grades.map(row => <li key={`${row.activity_id}/${row.recorded_at}`} className="py-2 text-sm">
           {row.activity_title} · {groups.get(row.group_id)} · {date(row.recorded_at)} · {row.points} / {row.max_points}
         </li>)}</ul>
         {!record.grades.length && <p>{t("emptyGrades")}</p>}
       </>}
-    </details>
-    <details>
-      <summary className="cursor-pointer font-semibold">{t("attendance")}</summary>
+    </RecordSection>
+    <RecordSection tabbed={family} value="attendance" label={t("attendance")}>
       {!canViewAttendance ? <p>{t("attendanceNotGranted")}</p> : <>
         <ul className="divide-y">{record.attendance.map((row, index) => <li key={index} className="flex flex-wrap gap-2 py-2 text-sm">
           <time dateTime={row.occurs_on}>{date(row.occurs_on)}</time>
@@ -91,14 +124,29 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
         </li>)}</ul>
         {!record.attendance.length && <p>{t("emptyAttendance")}</p>}
       </>}
-    </details>
-    <details>
-      <summary className="cursor-pointer font-semibold">{t("recordConduct")}</summary>
+    </RecordSection>
+    <RecordSection tabbed={family} value="conduct" label={t("recordConduct")}>
       <ul className="divide-y">{record.conduct.map(row => <li key={row.id} className="grid gap-1 py-2 text-sm">
         <strong>{date(row.occurred_at)} · {t(`conduct.options.${row.category}.name`, { defaultValue: row.category })} · {row.reference_points} {t("recordPoints")}</strong>
         <span>{row.description}</span>{row.proposed_action && <span>{row.proposed_action}</span>}
       </li>)}</ul>
       {!record.conduct.length && <p>{t("recordEmpty")}</p>}
-    </details>
+    </RecordSection>
+  </>
+  return <section className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-6">
+    <header className="grid gap-1">
+      <h2 className={family ? "wrap-break-word text-2xl font-semibold tracking-tight sm:text-3xl" : "text-lg font-semibold"}>{record.student_name}</h2>
+      <p className="text-muted-foreground">{record.institution_name}</p>
+    </header>
+    {family ? <Tabs defaultValue="classes">
+      <TabsList variant="line" aria-label={t("familyStudents")}>
+        <TabsTrigger value="classes">{t("academic:classroomsTab")}</TabsTrigger>
+        {activities && <TabsTrigger value="activities">{t("recordActivities")}</TabsTrigger>}
+        <TabsTrigger value="grades">{t("grades")}</TabsTrigger>
+        <TabsTrigger value="attendance">{t("attendance")}</TabsTrigger>
+        <TabsTrigger value="conduct">{t("recordConduct")}</TabsTrigger>
+      </TabsList>
+      {sections}
+    </Tabs> : sections}
   </section>
 }

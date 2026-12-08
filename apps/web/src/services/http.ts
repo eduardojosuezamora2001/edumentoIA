@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, userId: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+export async function api<T>(path: string, userId: string, schema: z.ZodType<T>, init?: RequestInit, onHeaders?: (headers: Headers) => void): Promise<T> {
   const response = await authenticatedFetch(path, userId, {
     ...init,
     headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers },
@@ -26,6 +26,7 @@ export async function api<T>(path: string, userId: string, schema: z.ZodType<T>,
       .safeParse(body?.detail)
     throw new ApiError(response.status, detail, issues.success ? issues.data.map(issue => issue.loc[1]) : [])
   }
+  onHeaders?.(response.headers)
   if (response.status === 204) return schema.parse(undefined)
   return schema.parse(await response.json())
 }

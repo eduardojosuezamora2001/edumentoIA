@@ -7,9 +7,9 @@ import { FieldGroup } from "@workspace/ui/components/field"
 import { Empty, EmptyHeader, EmptyTitle } from "@workspace/ui/components/empty"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { FormDialog, useActionConfirmation } from "../../components/WorkspaceUI"
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -36,13 +36,10 @@ export function OrganizationCatalog() {
 
 function OrganizationCatalogScreen({ organizationId, token }: { organizationId: string; token: string }) {
   const { t } = useTranslation("academic")
-  const cache = useQueryClient()
-  const [createOpen, setCreateOpen] = useState(false)
   const [category, setCategory] = useState("all")
   const [search, setSearch] = useState("")
   const [limit, setLimit] = useState(20)
   const [requestedPage, setPage] = useState(1)
-  const [scope, setScope] = useState({ cycle: "", grade: "", attach: false })
   const enabled = !!token && z.guid().safeParse(organizationId).success
   const path = `/organizations/${organizationId}/academic-catalog`
   const key = ["organization-catalog", organizationId, token]
@@ -58,13 +55,132 @@ function OrganizationCatalogScreen({ organizationId, token }: { organizationId: 
     queryFn: () => api(`${path}/cycles`, token, catalogCycles),
   })
   const cyclesList = cycles.data ?? []
-  const cycleGrades = scopeGrades(cyclesList, scope.cycle)
-  const documentGrades = scope.grade ? [Number(scope.grade)] : cycleGrades
   const capability = useQuery({
     queryKey: [...key, "publication-capability"],
     enabled,
     queryFn: () => api(`${path}/publication-capability`, token, z.boolean()),
   })
+  function resetFilters() {
+    setCategory("all")
+    setSearch("")
+    setPage(1)
+  }
+  function changeCategory(value: string) {
+    setCategory(value)
+    setPage(1)
+  }
+  function changeSearch(value: string) {
+    setSearch(value)
+    setPage(1)
+  }
+  const needle = search.trim().toLocaleLowerCase()
+  const matches = (items.data ?? []).filter(item =>
+    (category === "all" || item.kind === category) &&
+    (!needle || [item.code, item.name].some(value => value.toLocaleLowerCase().includes(needle)))
+  )
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(matches.length / limit)))
+  const rows = matches.slice((page - 1) * limit, page * limit)
+  const loading = enabled && (items.isPending || cycles.isPending)
+  const ready = items.isSuccess && cycles.isSuccess
+  return (
+    <section className="grid min-w-0 gap-5">
+      <Link className="w-fit text-sm underline underline-offset-4" to={`/organizations/${organizationId}`}>
+        {t("catalogBackOrganization")}
+      </Link>
+      <FilterLayout presentation="cards">
+        <FilterHeading title={t("organizationCatalog")} description={t("catalogSourceHelp")}>
+          <CreateCatalogItem ready={ready} path={path} token={token} cycles={cyclesList}
+            canPublish={capability.data === true} catalogKey={key} onCreated={resetFilters} />
+        </FilterHeading>
+        {ready && <CatalogFilters category={category} search={search}
+          onCategoryChange={changeCategory} onSearchChange={changeSearch} />}
+        <FilterPanel>
+          <FilterResults filterKey={JSON.stringify([category, needle])} limit={limit} page={page} loading={loading}>
+            <CatalogResults unavailable={!enabled || items.isError || cycles.isError}
+              loading={loading} hasItems={Boolean(items.data?.length)} rows={rows}
+              path={path} token={token} canPublish={capability.data === true} cycles={cyclesList} catalogKey={key} />
+          </FilterResults>
+          <FilterPagination
+            limit={limit}
+            page={page}
+            loading={loading}
+            onLimitChange={value => { setLimit(value); setPage(1) }}
+            hasPrevious={page > 1}
+            hasNext={page * limit < matches.length}
+            previous={() => setPage(page - 1)}
+            next={() => setPage(page + 1)}
+          />
+        </FilterPanel>
+      </FilterLayout>
+    </section>
+  )
+}
+
+const catalogCategories = ["all", "subject", "course", "specialty"] as const
+
+function CatalogFilters({ category, search, onCategoryChange, onSearchChange }: {
+  category: string
+  search: string
+  onCategoryChange: (value: string) => void
+  onSearchChange: (value: string) => void
+}) {
+  const { t } = useTranslation("academic")
+  const searchLabel = t("common:workspaceSearch")
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+      <div role="group" aria-label={t("kind")} className="flex flex-wrap gap-2">
+        {catalogCategories.map(group => (
+          <Button key={group} type="button" size="sm"
+            variant={category === group ? "secondary" : "outline"} aria-pressed={category === group}
+            onClick={() => onCategoryChange(group)}>
+            {group === "all" ? t("common:workspaceAll") : t(`catalogKind_${group}`)}
+          </Button>
+        ))}
+      </div>
+      <Input type="search" className="min-h-10 w-full sm:max-w-xs" value={search}
+        onChange={event => onSearchChange(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} />
+    </div>
+  )
+}
+
+function CatalogResults({ unavailable, loading, hasItems, rows, ...itemProps }: {
+  unavailable: boolean
+  loading: boolean
+  hasItems: boolean
+  rows: z.infer<typeof catalogItem>[]
+} & Omit<ComponentProps<typeof CatalogItem>, "item">) {
+  const { t } = useTranslation("academic")
+  if (unavailable) return <p className="p-4" role="alert">{t("requestError")}</p>
+  if (loading) return <p className="p-4" role="status">{t("loading")}</p>
+  if (!rows.length) return (
+    <Empty className="border bg-card">
+      <EmptyHeader><EmptyTitle>{hasItems ? t("common:workspaceNoMatches") : t("catalogEmpty")}</EmptyTitle></EmptyHeader>
+    </Empty>
+  )
+  return (
+    <ul className="grid items-start gap-4 p-1 sm:grid-cols-2 xl:grid-cols-3">
+      {rows.map(item => (
+        <li key={item.id} className="min-w-0"><CatalogItem {...itemProps} item={item} /></li>
+      ))}
+    </ul>
+  )
+}
+
+function CreateCatalogItem({ ready, path, token, cycles: cyclesList, canPublish, catalogKey, onCreated }: {
+  ready: boolean
+  path: string
+  token: string
+  cycles: z.infer<typeof catalogCycles>
+  canPublish: boolean
+  catalogKey: string[]
+  onCreated: () => void
+}) {
+  const { t } = useTranslation("academic")
+  const cache = useQueryClient()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [scope, setScope] = useState({ cycle: "", grade: "", attach: false })
+  const cycleGrades = scopeGrades(cyclesList, scope.cycle)
+  const documentGrades = scope.grade ? [Number(scope.grade)] : cycleGrades
   const create = useMutation({
     mutationFn: (form: FormData) => {
       const item = {
@@ -98,155 +214,87 @@ function OrganizationCatalogScreen({ organizationId, token }: { organizationId: 
       toast.success(t("saved"))
       setCreateOpen(false)
       setScope({ cycle: "", grade: "", attach: false })
-      setCategory("all")
-      setSearch("")
-      setPage(1)
-      return cache.invalidateQueries({ queryKey: key })
+      onCreated()
+      return cache.invalidateQueries({ queryKey: catalogKey })
     },
     onError: error => toast.error(t(catalogCreateError(error))),
   })
-  const groups = ["all", "subject", "course", "specialty"]
-  const needle = search.trim().toLocaleLowerCase()
-  const matches = (items.data ?? []).filter(item =>
-    (category === "all" || item.kind === category) &&
-    (!needle || [item.code, item.name].some(value => value.toLocaleLowerCase().includes(needle)))
-  )
-  const page = Math.min(requestedPage, Math.max(1, Math.ceil(matches.length / limit)))
-  const rows = matches.slice((page - 1) * limit, page * limit)
-  const loading = enabled && (items.isPending || cycles.isPending)
-  const ready = items.isSuccess && cycles.isSuccess
+  if (!ready) return null
   return (
-    <section className="grid min-w-0 gap-5">
-      <Link className="w-fit text-sm underline underline-offset-4" to={`/organizations/${organizationId}`}>
-        {t("catalogBackOrganization")}
-      </Link>
-      <FilterLayout
-        presentation="cards"
-        title={t("organizationCatalog")}
-        description={t("catalogSourceHelp")}
-        filterKey={JSON.stringify([category, needle])}
-        loading={loading}
-        limit={limit}
-        onLimitChange={value => { setLimit(value); setPage(1) }}
-        page={page}
-        hasPrevious={page > 1}
-        hasNext={page * limit < matches.length}
-        previous={() => setPage(page - 1)}
-        next={() => setPage(page + 1)}
-        actions={ready && (
-          <FormDialog open={createOpen} onOpenChange={(next) => {
-            setCreateOpen(next)
-            if (!next) {
-              create.reset()
-              setScope({ cycle: "", grade: "", attach: false })
-            }
-          }} title={t("catalogCreate")} trigger={t("catalogCreate")} pending={create.isPending}>
-            <form onSubmit={event => {
-              event.preventDefault()
-              create.mutate(new FormData(event.currentTarget))
-            }}>
-              <FieldGroup className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm">
-              {t("code")}
-              <Input name="code" required maxLength={40} />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t("name")}
-              <Input name="name" required minLength={2} maxLength={200} />
-            </label>
+    <FormDialog open={createOpen} onOpenChange={(next) => {
+      setCreateOpen(next)
+      if (!next) {
+        create.reset()
+        setScope({ cycle: "", grade: "", attach: false })
+      }
+    }} title={t("catalogCreate")} trigger={t("catalogCreate")} pending={create.isPending}>
+      <form onSubmit={event => {
+        event.preventDefault()
+        create.mutate(new FormData(event.currentTarget))
+      }}>
+        <FieldGroup className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm">
+            {t("code")}
+            <Input name="code" required maxLength={40} />
+          </label>
+          <label className="grid gap-1 text-sm">
+            {t("name")}
+            <Input name="name" required minLength={2} maxLength={200} />
+          </label>
+          <Choice
+            name="kind"
+            label={t("kind")}
+            options={["subject", "course", "specialty"].map((id) => ({
+              id,
+              label: t(`catalogKind_${id}`),
+            }))}
+          />
+          {cyclesList.length > 0 && (
             <Choice
-              name="kind"
-              label={t("kind")}
-              options={["subject", "course", "specialty"].map((id) => ({
-                id,
-                label: t(`catalogKind_${id}`),
-              }))}
+              name="cycle"
+              label={t("catalogCycle")}
+              options={cyclesList.map(({ code }) => ({ id: code, label: t(`catalogCycle_${code}`) }))}
+              value={scope.cycle}
+              onChange={(cycle) => setScope({ ...scope, cycle, grade: "" })}
+              placeholder={t("catalogNoCycle")}
+              optional
             />
-            {cyclesList.length > 0 && (
-              <Choice
-                name="cycle"
-                label={t("catalogCycle")}
-                options={cyclesList.map(({ code }) => ({ id: code, label: t(`catalogCycle_${code}`) }))}
-                value={scope.cycle}
-                onChange={(cycle) => setScope({ ...scope, cycle, grade: "" })}
-                placeholder={t("catalogNoCycle")}
-                optional
+          )}
+          {cycleGrades.length > 0 && (
+            <Choice
+              name="grade"
+              label={t("catalogGrade")}
+              options={cycleGrades.map((grade) => ({ id: String(grade), label: t("catalogGradeName", { grade }) }))}
+              value={scope.grade}
+              onChange={(grade) => setScope({ ...scope, grade })}
+              placeholder={t("catalogWholeCycle")}
+              optional
+            />
+          )}
+          {canPublish && (
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={scope.attach}
+                onChange={(event) => setScope({ ...scope, attach: event.target.checked })}
               />
-            )}
-            {cycleGrades.length > 0 && (
-              <Choice
-                name="grade"
-                label={t("catalogGrade")}
-                options={cycleGrades.map((grade) => ({ id: String(grade), label: t("catalogGradeName", { grade }) }))}
-                value={scope.grade}
-                onChange={(grade) => setScope({ ...scope, grade })}
-                placeholder={t("catalogWholeCycle")}
-                optional
-              />
-            )}
-            {capability.data === true && (
-              <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={scope.attach}
-                  onChange={(event) => setScope({ ...scope, attach: event.target.checked })}
-                />
-                {t("catalogAttachRegulation")}
-              </label>
-            )}
-            {scope.attach && capability.data === true && (
-              <RegulationFields scopeKey={[scope.cycle, scope.grade].join(":")} grades={documentGrades} />
-            )}
-            <PendingButton pending={create.isPending} pendingAction="saving"
-              type="submit"
-              className="w-fit"
+              {t("catalogAttachRegulation")}
+            </label>
+          )}
+          {scope.attach && canPublish && (
+            <RegulationFields scopeKey={[scope.cycle, scope.grade].join(":")} grades={documentGrades} />
+          )}
+          <PendingButton pending={create.isPending} pendingAction="saving"
+            type="submit"
+            className="w-fit"
 
-            >
-              {t("catalogCreate")}
-            </PendingButton>
-              </FieldGroup>
-            </form>
-            {create.isError && <p role="alert" className="text-sm text-destructive">{t(catalogCreateError(create.error))}</p>}
-          </FormDialog>
-        )}
-        filters={ready && (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-            <div role="group" aria-label={t("kind")} className="flex flex-wrap gap-2">
-              {groups.map(group => <Button key={group} type="button" size="sm"
-                variant={category === group ? "secondary" : "outline"} aria-pressed={category === group}
-                onClick={() => { setCategory(group); setPage(1) }}>
-                {group === "all" ? t("common:workspaceAll") : t(`catalogKind_${group}`)}
-              </Button>)}
-            </div>
-            <Input type="search" className="min-h-10 w-full sm:max-w-xs" value={search} onChange={event => {
-              setSearch(event.target.value)
-              setPage(1)
-            }} aria-label={t("common:workspaceSearch")} placeholder={t("common:workspaceSearch")} />
-          </div>
-        )}
-        results={
-          !enabled || items.isError || cycles.isError ? <p className="p-4" role="alert">{t("requestError")}</p>
-            : loading ? <p className="p-4" role="status">{t("loading")}</p>
-              : rows.length === 0 ? <Empty className="border bg-card"><EmptyHeader><EmptyTitle>
-                {items.data?.length ? t("common:workspaceNoMatches") : t("catalogEmpty")}
-              </EmptyTitle></EmptyHeader></Empty>
-                : <ul className="grid items-start gap-4 p-1 sm:grid-cols-2 xl:grid-cols-3">
-                  {rows.map(item => (
-                    <li key={item.id} className="min-w-0">
-                      <CatalogItem
-                        path={path}
-                        item={item}
-                        token={token}
-                        canPublish={capability.data === true}
-                        cycles={cyclesList}
-                        catalogKey={key}
-                      />
-                    </li>
-                  ))}
-                </ul>
-        }
-      />
-    </section>
+          >
+            {t("catalogCreate")}
+          </PendingButton>
+        </FieldGroup>
+      </form>
+      {create.isError && <p role="alert" className="text-sm text-destructive">{t(catalogCreateError(create.error))}</p>}
+    </FormDialog>
   )
 }
 
@@ -356,7 +404,7 @@ function CatalogItem({ path, item, token, canPublish, cycles, catalogKey }: {
           </form>
         </TabsContent>
         <TabsContent value="regulation">
-          <Regulations endpoint={endpoint + "/regulations"} token={token} canPublish={canPublish} grades={grades} />
+          <Regulations endpoint={endpoint + "/regulations"} token={token} canPublish={canPublish} grades={grades} code={item.code} />
         </TabsContent>
       </Tabs>
       {confirmation.dialog}
@@ -364,11 +412,12 @@ function CatalogItem({ path, item, token, canPublish, cycles, catalogKey }: {
   </Dialog>
 }
 
-function Regulations({ endpoint, token, canPublish, grades }: {
+function Regulations({ endpoint, token, canPublish, grades, code }: {
   endpoint: string
   token: string
   canPublish: boolean
   grades: number[]
+  code: string
 }) {
   const { t } = useTranslation("academic")
   const cache = useQueryClient()
@@ -400,7 +449,7 @@ function Regulations({ endpoint, token, canPublish, grades }: {
   const publish = useMutation({
     mutationFn: (form: FormData) => {
       const query = new URLSearchParams({
-        title: String(form.get("title")),
+        title: code,
         evidence_ref: String(form.get("evidence")),
       })
       const pdf = form.get("pdf")
@@ -450,7 +499,7 @@ function Regulations({ endpoint, token, canPublish, grades }: {
               <p className="text-xs text-muted-foreground">PDF · v{active.number}{active.level_position > 0
                 ? ` · ${t("catalogGradeName", { grade: active.level_position })}`
                 : grades.length ? ` · ${t("catalogWholeCycle")}` : ""}</p>
-              <h3 className="mt-1 break-words text-base font-semibold">{active.title}</h3>
+              <h3 className="mt-1 break-words text-base font-semibold">{code}</h3>
             </div>
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{t("catalogEvidence")}</p>
@@ -483,13 +532,10 @@ function Regulations({ endpoint, token, canPublish, grades }: {
         }}>
           <header>
             <h3 className="font-semibold">{t(active ? "catalogEditPlanning" : "catalogUploadPlanning")}</h3>
+            <p className="mt-1 break-words text-sm font-medium">{t("code")}: {code}</p>
             <p className="mt-1 text-sm text-muted-foreground">{t("catalogPlanningHelp")}</p>
           </header>
           <FieldGroup className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <label className="grid min-w-0 gap-1 text-sm">
-              {t("name")}
-              <Input name="title" defaultValue={active?.title} required minLength={2} maxLength={200} />
-            </label>
             <RegulationFields grades={grades} existing={active} />
           </FieldGroup>
           {publish.isError && <p role="alert" className="text-sm text-destructive">{t(editError)}</p>}

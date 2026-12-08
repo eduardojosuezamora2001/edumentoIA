@@ -33,8 +33,12 @@ async function submit(path: string, body: object, changesSession = false) {
 
 export const browserAuth = {
   signInWithPassword: (body: { email: string; password: string }) => submit("password", body, true),
-  signInWithOtp: (body: { email: string }) => submit("email", body),
-  exchangeCode: (code: string) => submit("callback", { code }, true),
+  activateEnrollment: (body: { token: string; password: string; privacy_accepted: true }) => authRequest("activate-enrollment", body),
+  async enrollmentActivationName(token: string) {
+    const response = await authRequest("enrollment-activation-name", { token })
+    if (!response.ok) throw new Error(String(response.status))
+    return z.object({ name: z.string() }).parse(await response.json()).name
+  },
   signOut: () => submit("logout", {}, true),
   async getSession() {
     const response = await authRequest("session")

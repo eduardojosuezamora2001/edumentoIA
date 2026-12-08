@@ -6,11 +6,23 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
 
+from app.academic.oversight import contains as oversight_contains
 from app.core.database import get_session
 from app.identity_access.models import now_utc
 from app.main import app
+from app.students.models import StudentInstitutionRecord
 from app.students.repository import matches_student_name
 from app.students.schemas import ConductReportIn, StudentIn
+
+
+def test_academic_record_contract_exposes_family_classroom_metadata():
+    schemas = app.openapi()["components"]["schemas"]
+    record = schemas["AcademicRecordOut"]["properties"]
+    enrollment = schemas["AcademicEnrollmentOut"]["properties"]
+
+    assert record["current_sections"]["items"]["type"] == "string"
+    assert enrollment["teacher_names"]["items"]["type"] == "string"
+    assert {"type": "string"} in enrollment["subject_name"]["anyOf"]
 
 
 def test_student_name_search_normalizes_both_operands_and_escapes_wildcards():
@@ -19,6 +31,16 @@ def test_student_name_search_normalizes_both_operands_and_escapes_wildcards():
     assert sql.count(", NFD)") == 2
     assert "ILIKE" in sql
     assert r"%Sof\\\%\_%" in statement.params.values()
+
+
+def test_oversight_name_search_ignores_accents_and_case():
+    statement = oversight_contains(
+        StudentInstitutionRecord.display_name, "sofia mora"
+    ).compile(dialect=postgresql.dialect())
+    sql = str(statement)
+    assert sql.count(", NFD)") == 2
+    assert "ILIKE" in sql
+    assert "%sofia mora%" in statement.params.values()
 
 
 def test_student_inputs_are_minimal_and_strict():

@@ -37,6 +37,9 @@
     "absent": "Absent",
     "late": "Late"
   },
+  "oversightStaffCategory": "Category",
+  "oversightAllInstitutions": "All institutions",
+  "oversightStaffRoles": "Roles",
   "oversightRole": {
     "director": "Director",
     "administrator": "Administrator",
@@ -132,6 +135,7 @@
     "rowsPerPage":  "Rows per page",
     "retry":  "Retry",
     "institutionActive":  "Active",
+    "pageNumberWithTotal": "Page {{page}} / {{total}}",
     "pageNumber":  "Page {{page}}",
     "pagination":  "Pagination",
     "clearFilters":  "Clear filters",

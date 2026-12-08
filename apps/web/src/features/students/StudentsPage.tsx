@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { PendingButton } from "../../components/PendingButton"
 import { StatusBadge } from "../../components/StatusBadge"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
@@ -143,20 +143,9 @@ export function StudentsPage() {
         </TabsList>
       </div>
       <TabsContent value="list">
-    <FilterLayout
-      title={t("studentList")}
-      headingAs="h2"
-      filterKey={JSON.stringify([base, search, statusFilter, grade])}
-      limit={limit}
-      pageSizes={[10, 20, 50]}
-      onLimitChange={size => { setLimit(size); setPage(0) }}
-      page={page + 1}
-      hasPrevious={page > 0}
-      hasNext={(students.data?.length ?? 0) > limit}
-      previous={() => setPage(value => Math.max(0, value - 1))}
-      next={() => setPage(value => value + 1)}
-      loading={students.isFetching}
-      filters={<form onSubmit={event => { event.preventDefault(); setPage(0); setSearch(searchInput.trim()) }}>
+    <FilterLayout>
+      <FilterHeading title={t("studentList")} headingAs="h2" />
+      <form onSubmit={event => { event.preventDefault(); setPage(0); setSearch(searchInput.trim()) }}>
         <FieldGroup className="grid items-end gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
           <Field>
             <FieldLabel htmlFor={filterId + "-search"}>{t("searchByName")}</FieldLabel>
@@ -182,42 +171,57 @@ export function StudentsPage() {
           </Field>
           <Button type="submit" variant="outline">{t("searchButton")}</Button>
         </FieldGroup>
-      </form>}
-      results={students.isPending ? <p role="status" className="p-4">{t("loading")}</p> : students.isError ? <div className="p-4"><ErrorNotice error={students.error}/></div> : students.data?.length ? (
-        <table aria-label={t("studentList")} className="w-full text-left text-sm">
-            <thead className="sticky top-0 border-b bg-card text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2">{t("displayName")}</th>
-                <th scope="col" className="px-3 py-2">{t("studentStatus")}</th>
-                <th scope="col" className="px-3 py-2">{t("conduct.actions")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {students.data.slice(0, limit).map(row => (
-                <tr key={row.id} className="hover:bg-muted/40">
-                  <th scope="row" className="px-3 py-3 font-medium">{row.display_name}</th>
-                  <td className="px-3 py-3"><StatusBadge status={row.status}>{t(`status_${row.status}`, row.status)}</StatusBadge></td>
-                  <td className="px-3 py-3">
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger render={<Button size="icon" variant="ghost" />}
-                        aria-label={t("studentActions", { name: row.display_name })}>
-                        <HugeiconsIcon icon={MoreVerticalIcon} aria-hidden="true" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-max">
-                        <DropdownMenuGroup>
-                          <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("record") }}>{t("conduct.viewProfile")}</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("enrollments") }}>{t("viewEnrollments")}</DropdownMenuItem>
-                          {row.status === "active" && <DropdownMenuItem onClick={() => setTicket(row)}>{t("conduct.create")}</DropdownMenuItem>}
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-        </table>
-      ) : <p role="status" className="p-4">{t("empty")}</p>}
-    />
+      </form>
+      <FilterPanel>
+        <FilterResults filterKey={JSON.stringify([base, search, statusFilter, grade])} limit={limit} page={page + 1} loading={students.isFetching}>
+          {students.isPending ? <p role="status" className="p-4">{t("loading")}</p> : students.isError ? <div className="p-4"><ErrorNotice error={students.error}/></div> : students.data?.length ? (
+            <table aria-label={t("studentList")} className="w-full text-left text-sm">
+                <thead className="sticky top-0 border-b bg-card text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="px-3 py-2">{t("displayName")}</th>
+                    <th scope="col" className="px-3 py-2">{t("studentStatus")}</th>
+                    <th scope="col" className="px-3 py-2">{t("conduct.actions")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {students.data.slice(0, limit).map(row => (
+                    <tr key={row.id} className="hover:bg-muted/40">
+                      <th scope="row" className="px-3 py-3 font-medium">{row.display_name}</th>
+                      <td className="px-3 py-3"><StatusBadge status={row.status}>{t(`status_${row.status}`, row.status)}</StatusBadge></td>
+                      <td className="px-3 py-3">
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger render={<Button size="icon" variant="ghost" />}
+                            aria-label={t("studentActions", { name: row.display_name })}>
+                            <HugeiconsIcon icon={MoreVerticalIcon} aria-hidden="true" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-max">
+                            <DropdownMenuGroup>
+                              <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("record") }}>{t("conduct.viewProfile")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("enrollments") }}>{t("viewEnrollments")}</DropdownMenuItem>
+                              {row.status === "active" && <DropdownMenuItem onClick={() => setTicket(row)}>{t("conduct.create")}</DropdownMenuItem>}
+                            </DropdownMenuGroup>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+            </table>
+          ) : <p role="status" className="p-4">{t("empty")}</p>}
+        </FilterResults>
+        <FilterPagination
+          limit={limit}
+          pageSizes={[10, 20, 50]}
+          page={page + 1}
+          loading={students.isFetching}
+          onLimitChange={size => { setLimit(size); setPage(0) }}
+          hasPrevious={page > 0}
+          hasNext={(students.data?.length ?? 0) > limit}
+          previous={() => setPage(value => Math.max(0, value - 1))}
+          next={() => setPage(value => value + 1)}
+        />
+      </FilterPanel>
+    </FilterLayout>
       </TabsContent>
       <TabsContent value="enrollments">
     {selected && <section className="rounded-lg border border-border bg-card p-5" aria-labelledby="enrollment-title">

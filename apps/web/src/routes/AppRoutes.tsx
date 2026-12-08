@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react"
-import { Navigate, Route, Routes } from "react-router-dom"
+import { lazy } from "react"
+import { Navigate, Route, Routes, useLocation, useMatch } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { InstitutionDirectoryPage } from "../features/institutional/InstitutionDirectoryPage"
@@ -9,7 +9,9 @@ import { contextOptions, isFamilyOnly, platformCapabilitiesOptions } from "../fe
 import { ClassroomIndex } from "../features/classroom/ClassroomIndex"
 import { AllClassroomsPage } from "../features/classroom/ClassroomDirectory"
 import { Notice } from "../components/RequestFeedback"
+import { PageLoading } from "../components/PageLoading"
 import { SignInPage } from "../features/auth/SignInPage"
+import { EnrollmentActivationPage } from "../features/auth/EnrollmentActivationPage"
 import { OverviewPage } from "../features/institutional/OverviewPage"
 import { RequestsPage } from "../features/institutional/RequestsPage"
 import { OrganizationPage } from "../features/institutional/OrganizationPage"
@@ -23,6 +25,7 @@ const ClassroomPage = lazy(() => import("../features/classroom/ClassroomPage").t
 const AttemptPage = lazy(() => import("../features/classroom/AttemptPage").then((module) => ({ default: module.AttemptPage })))
 const CurriculumPage = lazy(() => import("../features/curriculum/CurriculumPage").then((module) => ({ default: module.CurriculumPage })))
 const StudentsPage = lazy(() => import("../features/students/StudentsPage").then((module) => ({ default: module.StudentsPage })))
+const InPersonEnrollmentPage = lazy(() => import("../features/students/InPersonEnrollmentPage").then(module => ({ default: module.InPersonEnrollmentPage })))
 const AdminPage = lazy(() => import("../features/institutional/AdminPage").then((module) => ({ default: module.AdminPage })))
 const InstitutionCatalog = lazy(() => import("../features/academic/InstitutionCatalog").then((module) => ({ default: module.InstitutionCatalog })))
 const AcademicOversight = lazy(() => import("../features/academic/AcademicOversight").then((module) => ({ default: module.AcademicOversight })))
@@ -35,21 +38,20 @@ const GradebookPage = lazy(() => import("../features/gradebook/GradebookPage").t
 const MyAcademicRecordPage = lazy(() => import("../features/students/MyAcademicRecordPage").then((module) => ({ default: module.MyAcademicRecordPage })))
 
 function AuthenticatedRoutes() {
+  const guardianPage = useMatch("/institutions/:institutionId/guardians")
   const { t } = useTranslation()
   const { session } = useAuth()
   const userId = session?.user.id ?? ""
   const context = useQuery({ ...contextOptions(userId), enabled: !!userId })
   const platform = useQuery({ ...platformCapabilitiesOptions(userId), enabled: !!userId })
   if (!session) return null
-  if (isFamilyOnly(context.data, false) && platform.isPending) {
-    return <Notice>{t("loading")}</Notice>
-  }
+  const resolvingFamilyAccess = isFamilyOnly(context.data, false) && platform.isPending
   const familyOnly = isFamilyOnly(context.data, platform.data?.can_verify_organizations === true)
   const familyInstitution = context.data?.institutions.find(item => item.has_guardian_role && item.status === "active")
 
   return (
     <WorkspaceLayout familyOnly={familyOnly}>
-      <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      {resolvingFamilyAccess && !guardianPage ? <PageLoading /> : (
         <Routes>
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/institutions/:institutionId/guardians" element={<GuardianStudentsPage />} />
@@ -73,6 +75,7 @@ function AuthenticatedRoutes() {
             <Route path="/institutions/:institutionId/students" element={<Navigate to="search" replace />} />
             <Route path="/institutions/:institutionId/students/search" element={<StudentsPage />} />
             <Route path="/institutions/:institutionId/students/transfers" element={<InstitutionTransfersPage />} />
+            <Route path="/institutions/:institutionId/students/enrollment" element={<InPersonEnrollmentPage />} />
             <Route path="/institutions/:institutionId/my-record" element={<MyAcademicRecordPage />} />
             <Route path="/institutions/:institutionId/curriculum" element={<CurriculumPage />} />
             <Route path="/classrooms" element={<AllClassroomsPage />} />
@@ -80,23 +83,31 @@ function AuthenticatedRoutes() {
             <Route path="/institutions/:institutionId/classrooms/new" element={<CreateClassroomPage />} />
             <Route path="/institutions/:institutionId/classrooms" element={<ClassroomIndex />} />
             <Route path="/institutions/:institutionId/classrooms/:groupId" element={<ClassroomPage />} />
-            <Route path="/institutions/:institutionId/classrooms/:groupId/insights" element={
-              <Suspense fallback={<p role="status">{t("loading")}</p>}><InsightsPage /></Suspense>
-            } />
+            <Route path="/institutions/:institutionId/classrooms/:groupId/insights" element={<InsightsPage />} />
             <Route path="/institutions/:institutionId/classrooms/:groupId/attendance" element={<AttendancePage />} />
             <Route path="/institutions/:institutionId/classrooms/:groupId/grades" element={<GradebookPage />} />
             <Route path="/institutions/:institutionId/classrooms/:groupId/attempts/:attemptId" element={<AttemptPage />} />
             <Route path="*" element={<Notice>{t("notFound")}</Notice>} />
           </>}
         </Routes>
-      </Suspense>
+      )}
     </WorkspaceLayout>
   )
 }
 
 export function AppRoutes() {
+  const guardianPage = useMatch("/institutions/:institutionId/guardians")
   const { session, loading } = useAuth()
   const { t } = useTranslation()
-  if (loading) return <Notice>{t("loading")}</Notice>
+  const { pathname } = useLocation()
+  if (pathname === "/activate") return <EnrollmentActivationPage />
+  if (loading) return guardianPage ? null : (
+    <main className="grid min-h-dvh place-items-center px-5">
+      <div role="status" className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
+        <span aria-hidden="true" className="size-8 rounded-full border-2 border-primary border-r-transparent motion-safe:animate-spin" />
+        {t("loading")}
+      </div>
+    </main>
+  )
   return session ? <AuthenticatedRoutes /> : <SignInPage />
 }

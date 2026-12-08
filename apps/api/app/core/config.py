@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     supabase_publishable_key: str | None = None
     supabase_storage_secret_key: SecretStr | None = None
     classroom_storage_bucket: str = "classroom-private"
+    enrollment_activation_origin: str | None = None
+    enrollment_activation_secret: SecretStr | None = None
+    enrollment_smtp_host: str | None = None
+    enrollment_smtp_port: int = 465
+    enrollment_smtp_username: str | None = None
+    enrollment_smtp_password: SecretStr | None = None
+    enrollment_email_from: str | None = None
     transfer_pilot_institutions: set[UUID] = Field(default_factory=set)
     curriculum_storage_bucket: str = "curriculum-private"
     ai_api_url: str | None = None

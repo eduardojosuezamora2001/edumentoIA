@@ -107,6 +107,8 @@
   "attendanceLink": "Asistencia",
   "gradebookLink": "Calificaciones",
   "preview": "Previsualizar evaluación",
+  "addAttachment": "Agregar archivo",
+  "viewRubric": "Ver rúbrica",
   "attachments": "Archivos adjuntos",
   "fileHint": "PDF, PNG o JPEG de hasta 10 MB",
   "attachToSubmission": "Incluir en la entrega",

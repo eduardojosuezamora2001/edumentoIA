@@ -9,13 +9,13 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@workspace
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { FolioBand } from "../../components/FolioBand"
 import { useAuth } from "../auth/provider"
 import { contextOptions, useManagedInstitutions } from "../institutional/directory"
 import { classroomOptions, pathFor, type ClassroomListItem } from "../../services/classroom"
 
-type Classroom = ClassroomListItem & { institutionId: string; institutionName?: string }
+type Classroom = ClassroomListItem & { institutionId: string; institutionName?: string; teacherNames?: string[] }
 type Institution = { id: string; name: string }
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase()
 const folioTones = ["jade", "blue", "clay"] as const
@@ -25,7 +25,7 @@ function classroomFolioTone(subject: string) {
   return folioTones[seed % folioTones.length]
 }
 
-export function ClassroomDirectory({ rooms, institutions, loading, error, emptyMessage, headingAs, action, manage }: {
+export function ClassroomDirectory({ rooms, institutions, loading, error, emptyMessage, headingAs, action, manage, readOnly }: {
   rooms: Classroom[]
   institutions?: Institution[]
   loading: boolean
@@ -34,6 +34,7 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
   headingAs?: "h1" | "h2"
   action?: ReactNode
   manage?: boolean
+  readOnly?: boolean
 }) {
   const { t } = useTranslation("classroom")
   const id = useId()
@@ -45,7 +46,8 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
   const selected = selection.filter(value => institutions?.some(item => item.id === value))
   const matches = rooms.filter(room =>
     (!selected.length || selected.includes(room.institutionId)) &&
-    (normalize(room.code).includes(term) || normalize(room.subject_name ?? "").includes(term))
+    (normalize(room.code).includes(term) || normalize(room.subject_name ?? "").includes(term) ||
+      room.teacherNames?.some(name => normalize(name).includes(term)))
   )
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(matches.length / limit)))
   const rows = matches.slice((page - 1) * limit, page * limit)
@@ -53,15 +55,13 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
     ? t("classroomInstitutionsSelected", { count: selected.length })
     : t("classroomAllInstitutions")
 
-  return <FilterLayout
-    title={t("academic:classroomsTab")} headingAs={headingAs} headingVisuallyHidden={headingAs === "h2"} presentation="cards" actions={action}
-    filterKey={JSON.stringify([term, selected])}
-    limit={limit} onLimitChange={size => { setLimit(size); setPage(1) }}
-    page={page} hasPrevious={page > 1} hasNext={page * limit < matches.length}
-    previous={() => setPage(page - 1)} next={() => setPage(page + 1)} loading={loading}
-    filters={<FieldGroup className="flex flex-wrap items-end gap-3 sm:flex-row">
+  return <FilterLayout presentation="cards">
+    <FilterHeading title={t("academic:classroomsTab")} headingAs={headingAs} headingVisuallyHidden={headingAs === "h2"}>
+      {action}
+    </FilterHeading>
+    <FieldGroup className="flex flex-wrap items-end gap-3 sm:flex-row">
       <Field className="min-w-0 sm:max-w-sm sm:flex-1 sm:basis-48">
-        <FieldLabel htmlFor={id + "-search"}>{t("common:directorySearch")}</FieldLabel>
+        <FieldLabel htmlFor={id + "-search"}>{t(readOnly ? "students:familyClassSearch" : "common:directorySearch")}</FieldLabel>
         <Input id={id + "-search"} type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} />
       </Field>
       {institutions && <Field className="min-w-0 sm:flex-1 sm:basis-48">
@@ -87,35 +87,56 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
         </DropdownMenu>
       </Field>}
       <p role="status" className="text-sm text-muted-foreground sm:ml-auto">{t("classroomResults", { visible: rows.length, total: matches.length })}</p>
-    </FieldGroup>}
-    results={<>
-      {error && <p role="alert" className="p-3 text-sm text-destructive">{t("requestError")}</p>}
-      {loading && !rooms.length ? <p role="status" className="p-3">{t("loading")}</p>
-        : rows.length ? <ul className="grid gap-4 p-1 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map(room => <li key={room.institutionId + "/" + room.id} className="min-w-0">
-            <Card className="h-full gap-3 pt-0">
-              <FolioBand tone={classroomFolioTone(room.subject_name || room.code)}>{room.code}</FolioBand>
-              <CardHeader>
-                <CardTitle className="wrap-break-word">{room.subject_name || room.code}</CardTitle>
-              </CardHeader>
-              {room.institutionName && <CardContent className="flex items-start gap-2 text-muted-foreground">
-                <HugeiconsIcon icon={Building03Icon} aria-hidden="true" className="size-4 shrink-0" />
-                <span className="min-w-0 break-words">{room.institutionName}</span>
-              </CardContent>}
-              <CardFooter className="mt-auto justify-end px-4 py-2">
-                <Link className={buttonVariants({ variant: "link", size: "sm" })} aria-label={t("classroomOpenNamed", { name: room.subject_name || room.code })}
-                  to={pathFor(room.institutionId) + "/classrooms/" + room.id + (manage ? "/insights?section=analytics" : "")}>
-                  {t("classroomOpen")}
-                  <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" aria-hidden="true" />
-                </Link>
-              </CardFooter>
-            </Card>
-          </li>)}
-        </ul> : (!error || rooms.length > 0) && <p role="status" className="p-3 text-muted-foreground">
-          {rooms.length ? t("noMatchingClassrooms") : emptyMessage ?? t("noAssignedClassrooms")}
-        </p>}
-    </>}
-  />
+    </FieldGroup>
+    <FilterPanel>
+      <FilterResults filterKey={JSON.stringify([term, selected])} limit={limit} page={page} loading={loading}>
+        {<>
+          {error && <p role="alert" className="p-3 text-sm text-destructive">{t("requestError")}</p>}
+          {loading && !rooms.length ? <p role="status" className="p-3">{t("loading")}</p>
+            : rows.length ? <ul className="grid gap-4 p-1 sm:grid-cols-2 xl:grid-cols-3">
+              {rows.map(room => <li key={room.institutionId + "/" + room.id} className="min-w-0">
+                <Card className="h-full gap-3 pt-0">
+                  <FolioBand tone={classroomFolioTone(room.subject_name || room.code)}>{room.code}</FolioBand>
+                  <CardHeader>
+                    <CardTitle className="wrap-break-word">{room.subject_name || room.code}</CardTitle>
+                  </CardHeader>
+                  {room.institutionName && <CardContent className="flex items-start gap-2 text-muted-foreground">
+                    <HugeiconsIcon icon={Building03Icon} aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="min-w-0 break-words">{room.institutionName}</span>
+                  </CardContent>}
+                  {room.teacherNames && <CardContent className="text-muted-foreground">
+                    <dl>
+                      <dt className="font-medium text-foreground">{t("students:familyClassTeachers")}</dt>
+                      <dd>{room.teacherNames.join(", ") || t("students:familyClassNoTeacher")}</dd>
+                    </dl>
+                  </CardContent>}
+                  {!readOnly && <CardFooter className="mt-auto justify-end px-4 py-2">
+                    <Link className={buttonVariants({ variant: "link", size: "sm" })} aria-label={t("classroomOpenNamed", { name: room.subject_name || room.code })}
+                      to={pathFor(room.institutionId) + "/classrooms/" + room.id + (manage ? "/insights?section=analytics" : "")}>
+                      {t("classroomOpen")}
+                      <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" aria-hidden="true" />
+                    </Link>
+                  </CardFooter>}
+                </Card>
+              </li>)}
+            </ul> : (!error || rooms.length > 0) && <p role="status" className="p-3 text-muted-foreground">
+              {rooms.length ? t("noMatchingClassrooms") : emptyMessage ?? t("noAssignedClassrooms")}
+            </p>}
+        </>}
+      </FilterResults>
+      <FilterPagination
+        limit={limit}
+        page={page}
+        totalPages={Math.max(1, Math.ceil(matches.length / limit))}
+        loading={loading}
+        onLimitChange={size => { setLimit(size); setPage(1) }}
+        hasPrevious={page > 1}
+        hasNext={page * limit < matches.length}
+        previous={() => setPage(page - 1)}
+        next={() => setPage(page + 1)}
+      />
+    </FilterPanel>
+  </FilterLayout>
 }
 
 export function AllClassroomsPage() {

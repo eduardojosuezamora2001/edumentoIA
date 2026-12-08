@@ -9,7 +9,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
@@ -229,35 +229,18 @@ function AttendanceRoster({ base, token, sessionId, students, entries, loading, 
   const lastPage = Math.max(1, Math.ceil(filtered.length / limit))
   const page = Math.min(requestedPage, lastPage)
 
-  return <><FilterLayout
-    headingAs="h2"
-    title={t("roster")}
-    description={sessionLabel}
-    actions={<div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" disabled={disabled || !unmarked.length}
-        onClick={() => setDrafts(previous => ({
-          ...previous, ...Object.fromEntries(unmarked.map(student => [
-            student.enrollment_id, { status: "present", observation: "", correctionReason: "" } satisfies Draft,
-          ])),
-        }))}>{t("markPresent")}</Button>
-    </div>}
-    paginationAction={<PendingButton pending={save.isPending} pendingAction="saving" type="button" size="sm" variant="success"
-      disabled={disabled || !changes.length || changes.some(item => !!item.entry && item.change.reason.length < 3)}
-      onClick={() => confirmation.ask(t(correcting ? "confirmCorrections" : "confirmAttendance", { count: changes.length }),
-        () => save.mutate(changes), "success")}>
-      {t(correcting ? "correct" : "record")}
-    </PendingButton>}
-    filterKey={JSON.stringify([search, statusFilter])}
-    limit={limit}
-    pageSizes={[10, 20, 50]}
-    onLimitChange={value => { setLimit(value); setPage(1) }}
-    page={page}
-    hasPrevious={page > 1}
-    hasNext={page < lastPage}
-    previous={() => setPage(page - 1)}
-    next={() => setPage(page + 1)}
-    loading={loading}
-    filters={<div className="flex flex-col gap-3">
+  return <><FilterLayout>
+    <FilterHeading title={t("roster")} description={sessionLabel} headingAs="h2">
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={disabled || !unmarked.length}
+          onClick={() => setDrafts(previous => ({
+            ...previous, ...Object.fromEntries(unmarked.map(student => [
+              student.enrollment_id, { status: "present", observation: "", correctionReason: "" } satisfies Draft,
+            ])),
+          }))}>{t("markPresent")}</Button>
+      </div>
+    </FilterHeading>
+    <div className="flex flex-col gap-3">
       {!sessionId && <p className="text-sm text-muted-foreground">{t("sessionRequired")}</p>}
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
         {metrics.map(item => <div key={item.label} className="bg-card p-3 sm:p-4">
@@ -281,28 +264,50 @@ function AttendanceRoster({ base, token, sessionId, students, entries, loading, 
           </NativeSelect>
         </Field>
       </FieldGroup>
-    </div>}
-    results={loading ? <p className="p-4" role="status">{t("loading")}</p> : filtered.length ? (
-      <table aria-label={t("roster")} className="w-full min-w-[48rem] text-left text-sm">
-        <thead className="sticky top-0 border-b bg-muted">
-          <tr>
-            <th scope="col" className="px-3 py-2">{t("studentColumn")}</th>
-            <th scope="col" className="px-3 py-2">{t("status")}</th>
-            <th scope="col" className="min-w-44 px-3 py-2">{t("observationColumn")}</th>
-            <th scope="col" className="px-3 py-2">{t("recordColumn")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {filtered.slice((page - 1) * limit, page * limit).map(student => <AttendanceRow
-            key={student.enrollment_id} base={base} token={token} student={student}
-            entry={entryByStudent.get(student.enrollment_id)} draft={drafts[student.enrollment_id]}
-            onDraft={value => setDrafts(previous => ({ ...previous, [student.enrollment_id]: value }))}
-            canDecide={canDecide} disabled={disabled}
-          />)}
-        </tbody>
-      </table>
-    ) : <p className="p-4" role="status">{t(students.length ? "noMatchingStudents" : "emptyRoster")}</p>}
-  />{confirmation.dialog}</>
+    </div>
+    <FilterPanel>
+      <FilterResults filterKey={JSON.stringify([search, statusFilter])} limit={limit} page={page} loading={loading}>
+        {loading ? <p className="p-4" role="status">{t("loading")}</p> : filtered.length ? (
+          <table aria-label={t("roster")} className="w-full min-w-[48rem] text-left text-sm">
+            <thead className="sticky top-0 border-b bg-muted">
+              <tr>
+                <th scope="col" className="px-3 py-2">{t("studentColumn")}</th>
+                <th scope="col" className="px-3 py-2">{t("status")}</th>
+                <th scope="col" className="min-w-44 px-3 py-2">{t("observationColumn")}</th>
+                <th scope="col" className="px-3 py-2">{t("recordColumn")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {filtered.slice((page - 1) * limit, page * limit).map(student => <AttendanceRow
+                key={student.enrollment_id} base={base} token={token} student={student}
+                entry={entryByStudent.get(student.enrollment_id)} draft={drafts[student.enrollment_id]}
+                onDraft={value => setDrafts(previous => ({ ...previous, [student.enrollment_id]: value }))}
+                canDecide={canDecide} disabled={disabled}
+              />)}
+            </tbody>
+          </table>
+        ) : <p className="p-4" role="status">{t(students.length ? "noMatchingStudents" : "emptyRoster")}</p>}
+      </FilterResults>
+      <FilterPagination
+        limit={limit}
+        pageSizes={[10, 20, 50]}
+        page={page}
+        loading={loading}
+        onLimitChange={value => { setLimit(value); setPage(1) }}
+        hasPrevious={page > 1}
+        hasNext={page < lastPage}
+        previous={() => setPage(page - 1)}
+        next={() => setPage(page + 1)}
+      >
+        <PendingButton pending={save.isPending} pendingAction="saving" type="button" size="sm" variant="success"
+          disabled={disabled || !changes.length || changes.some(item => !!item.entry && item.change.reason.length < 3)}
+          onClick={() => confirmation.ask(t(correcting ? "confirmCorrections" : "confirmAttendance", { count: changes.length }),
+            () => save.mutate(changes), "success")}>
+          {t(correcting ? "correct" : "record")}
+        </PendingButton>
+      </FilterPagination>
+    </FilterPanel>
+  </FilterLayout>{confirmation.dialog}</>
 }
 
 export function AttendancePage() {

@@ -107,6 +107,8 @@
   "attendanceLink": "Attendance",
   "gradebookLink": "Grades",
   "preview": "Preview assessment",
+  "addAttachment": "Add file",
+  "viewRubric": "View rubric",
   "attachments": "Attachments",
   "fileHint": "PDF, PNG or JPEG up to 10 MB",
   "attachToSubmission": "Include in submission",

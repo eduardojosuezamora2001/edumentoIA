@@ -8,7 +8,7 @@ const { signInWithPassword } = vi.hoisted(() => ({
   signInWithPassword: vi.fn().mockResolvedValue({ error: null }),
 }))
 vi.mock("./services/auth", () => ({
-  browserAuth: { signInWithPassword, signInWithOtp: vi.fn() },
+  browserAuth: { signInWithPassword },
 }))
 vi.mock("./features/auth/provider", () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -31,11 +31,10 @@ test("admin route signs in through Supabase password Auth without embedding cred
   await waitFor(() => expect(signInWithPassword).toHaveBeenCalledWith({ email: "admin@example.test", password: "temporary-test-password" }))
 })
 
-test("general sign-in offers password mode for demo accounts", async () => {
+test("general sign-in signs in directly with email and password", async () => {
   window.history.pushState({}, "", "/")
   render(<ThemeProvider><App/></ThemeProvider>)
   fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "authority-a@edumentor.example.test" } })
-  fireEvent.click(screen.getByLabelText("Ingresar con contraseña"))
   fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "temporary-test-password" } })
   fireEvent.click(screen.getByRole("button", { name: "Ingresar" }))
   await waitFor(() => expect(signInWithPassword).toHaveBeenCalledWith({ email: "authority-a@edumentor.example.test", password: "temporary-test-password" }))

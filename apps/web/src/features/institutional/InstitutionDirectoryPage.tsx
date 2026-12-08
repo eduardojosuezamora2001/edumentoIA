@@ -8,7 +8,7 @@ import { Empty, EmptyHeader, EmptyTitle } from "@workspace/ui/components/empty"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { useCursorPage } from "../../components/use-cursor-page"
 import { useAuth } from "../auth/provider"
 import { contextOptions, directoryKey, fetchInstitutions, type TerritoryManagement, type TerritoryUnit } from "./directory"
@@ -122,54 +122,58 @@ function DirectoryResults({ userId, filters, limit, setLimit, controls, regional
   })
   const { query } = pagination
   return (
-    <FilterLayout
-      title={t(regional ? "territoryCenters" : "institutions")}
-      headingAs={regional ? "h2" : "h1"}
-      filters={controls}
-      filterKey={filters}
-      limit={limit}
-      onLimitChange={setLimit}
-      loading={query.isFetching}
-      {...pagination}
-      results={query.isPending ? (
-        <p className="p-4" role="status">{t("loading")}</p>
-      ) : query.isError ? (
-        <div className="flex flex-wrap items-center gap-3 p-4">
-          <p role="alert">{t("requestError")}</p>
-          <Button variant="outline" onClick={() => void query.refetch()}>{t("retry")}</Button>
-        </div>
-      ) : query.data.items.length === 0 ? (
-        <Empty><EmptyHeader><EmptyTitle>{t("noInstitutionsFound")}</EmptyTitle></EmptyHeader></Empty>
-      ) : (
-        <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 border-b bg-background text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">{t("institution")}</th>
-              <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">{t(regional ? "territoryCircuit" : "organization")}</th>
-              <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">{t("institutionType")}</th>
-              <th scope="col" className="px-4 py-3 font-medium">{t("directoryStatus")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {query.data.items.map(item => (
-              <tr key={item.id} className="hover:bg-muted/50">
-                <td className="min-w-0 px-4 py-3">
-                  <Link className="break-words font-medium underline-offset-4 hover:underline focus-visible:underline" to={`/institutions/${item.id}`}>{item.name}</Link>
-                  <div className="break-words text-xs text-muted-foreground sm:hidden">{regional ? item.circuit_name : item.organization_name}</div>
-                  <div className="break-words text-xs text-muted-foreground lg:hidden">{item.institution_type}</div>
-                  {item.official_code && <div className="text-xs text-muted-foreground">{item.official_code}</div>}
-                  {regional?.management && <TerritorialCenterActions scope={{ userId, organizationId: regional.organizationId }}
-                    institution={item} management={regional.management} />}
-                </td>
-                <td className="hidden px-4 py-3 sm:table-cell">{regional ? (item.circuit_name ?? t("territoryUnassigned")) : item.organization_name}</td>
-                <td className="hidden px-4 py-3 lg:table-cell">{item.institution_type}</td>
-                <td className="px-4 py-3"><StatusBadge status={item.status}>{t(`status_${item.status}`, item.status)}</StatusBadge></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    />
+    <FilterLayout>
+      <FilterHeading title={t(regional ? "territoryCenters" : "institutions")} headingAs={regional ? "h2" : "h1"} />
+      {controls}
+      <FilterPanel>
+        <FilterResults filterKey={filters} limit={limit} loading={query.isFetching} page={pagination.page}>
+          {query.isPending ? (
+            <p className="p-4" role="status">{t("loading")}</p>
+          ) : query.isError ? (
+            <div className="flex flex-wrap items-center gap-3 p-4">
+              <p role="alert">{t("requestError")}</p>
+              <Button variant="outline" onClick={() => void query.refetch()}>{t("retry")}</Button>
+            </div>
+          ) : query.data.items.length === 0 ? (
+            <Empty><EmptyHeader><EmptyTitle>{t("noInstitutionsFound")}</EmptyTitle></EmptyHeader></Empty>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 border-b bg-background text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("institution")}</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">{t(regional ? "territoryCircuit" : "organization")}</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">{t("institutionType")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("directoryStatus")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {query.data.items.map(item => (
+                  <tr key={item.id} className="hover:bg-muted/50">
+                    <td className="min-w-0 px-4 py-3">
+                      <Link className="break-words font-medium underline-offset-4 hover:underline focus-visible:underline" to={`/institutions/${item.id}`}>{item.name}</Link>
+                      <div className="break-words text-xs text-muted-foreground sm:hidden">{regional ? item.circuit_name : item.organization_name}</div>
+                      <div className="break-words text-xs text-muted-foreground lg:hidden">{item.institution_type}</div>
+                      {item.official_code && <div className="text-xs text-muted-foreground">{item.official_code}</div>}
+                      {regional?.management && <TerritorialCenterActions scope={{ userId, organizationId: regional.organizationId }}
+                        institution={item} management={regional.management} />}
+                    </td>
+                    <td className="hidden px-4 py-3 sm:table-cell">{regional ? (item.circuit_name ?? t("territoryUnassigned")) : item.organization_name}</td>
+                    <td className="hidden px-4 py-3 lg:table-cell">{item.institution_type}</td>
+                    <td className="px-4 py-3"><StatusBadge status={item.status}>{t(`status_${item.status}`, item.status)}</StatusBadge></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </FilterResults>
+        <FilterPagination
+          limit={limit}
+          loading={query.isFetching}
+          onLimitChange={setLimit}
+          {...pagination}
+        />
+      </FilterPanel>
+    </FilterLayout>
   )
 }
 

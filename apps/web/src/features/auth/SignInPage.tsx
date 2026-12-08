@@ -16,25 +16,19 @@ export function SignInPage() {
   const adminLogin = useLocation().pathname === "/admin"
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [usePassword, setUsePassword] = useState(adminLogin)
-  const [sent, setSent] = useState(false)
   const [error, setError] = useState(false)
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (submitting.current) return
-    if (!z.email().safeParse(email).success || (usePassword && !password)) { setError(true); return }
+    if (!z.email().safeParse(email).success || !password) { setError(true); return }
     submitting.current = true
     setPending(true)
     setError(false)
-    setSent(false)
     try {
-      const result = usePassword
-        ? await browserAuth.signInWithPassword({ email, password })
-        : await browserAuth.signInWithOtp({ email })
+      const result = await browserAuth.signInWithPassword({ email, password })
       if (result.error) throw result.error
-      setSent(!usePassword)
     } catch {
       setError(true)
     } finally {
@@ -52,14 +46,13 @@ export function SignInPage() {
     <div className="grid gap-4">
     <section className={panelClass}>
       <h2 className="mb-2 text-xl font-medium">{adminLogin ? t("adminSignIn") : t("signIn")}</h2>
-      <p className="mb-5 text-sm text-muted-foreground">{adminLogin ? t("adminSignInHint") : usePassword ? t("passwordSignInHint") : t("signInHint")}</p>
+      <p className="mb-5 text-sm text-muted-foreground">{adminLogin ? t("adminSignInHint") : t("passwordSignInHint")}</p>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <label className="text-sm">{t("email")}<input className={inputClass} type="email" required readOnly={pending} value={email} onChange={event => setEmail(event.target.value)} /></label>
-        {!adminLogin && <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={pending} checked={usePassword} onChange={event => { setUsePassword(event.target.checked); setPassword(""); setError(false); setSent(false) }} />{t("signInWithPassword")}</label>}
-        {usePassword && <label className="text-sm">{t("password")}<input className={inputClass} type="password" autoComplete="current-password" required readOnly={pending} value={password} onChange={event => setPassword(event.target.value)} /></label>}
-        <PendingButton type="submit" pending={pending} pendingAction={usePassword ? "signingIn" : "sending"}>{usePassword ? t("signIn") : t("sendLink")}</PendingButton>
+        <label className="text-sm">{t("password")}<input className={inputClass} type="password" autoComplete="current-password" required readOnly={pending} value={password} onChange={event => setPassword(event.target.value)} /></label>
+        <PendingButton type="submit" pending={pending} pendingAction="signingIn">{t("signIn")}</PendingButton>
       </form>
-      {error && <Notice error>{t("requestError")}</Notice>}{sent && <Notice>{t("linkSent")}</Notice>}
+      {error && <Notice error>{t("requestError")}</Notice>}
     </section><Preferences/></div>
   </main>
 }

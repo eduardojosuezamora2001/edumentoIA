@@ -1,7 +1,8 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { PendingButton } from "../../components/PendingButton"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { BookOpen01Icon, Settings01Icon } from "@hugeicons/core-free-icons"
-import { FilterLayout } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { toast } from "sonner"
@@ -352,49 +353,53 @@ export function ClassroomPage() {
             />
           )}
           {teacher && activityEdit === undefined ? (
-            <FilterLayout
-              title={t("activities")}
-              headingAs="h2"
-              filterKey={groupId}
-              filters={null}
-              limit={activityLimit}
-              pageSizes={[10, 20, 50]}
-              onLimitChange={(limit) => {
+            <FilterLayout>
+              <FilterHeading title={t("activities")} headingAs="h2">
+                <Button onClick={() => setActivityEdit(null)}>{t("newActivity")}</Button>
+              </FilterHeading>
+              <FilterPanel>
+                <FilterResults filterKey={groupId} limit={activityLimit} page={activityPage + 1} loading={activities.isFetching}>
+                  {activities.isPending ? (
+                    <p role="status" className="p-4">{t("loading")}</p>
+                  ) : activities.isError ? (
+                    <p role="alert" className="p-4">{t("requestError")}</p>
+                  ) : activities.data.length ? (
+                    <ul className="divide-y divide-border">
+                      {activities.data.slice(0, activityLimit).map((activity) => (
+                        <li key={activity.id}>
+                          <Button
+                            variant="ghost"
+                            className="h-auto w-full flex-wrap justify-between whitespace-normal px-4 py-3 text-left"
+                            onClick={() => setActivityEdit(activity)}
+                          >
+                            <span>{activity.content.title}</span>
+                            <span className="text-muted-foreground">
+                              {t(activity.content.kind)} · {t(activity.status)}
+                            </span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="p-4">{t("emptyActivities")}</p>
+                  )}
+                </FilterResults>
+                <FilterPagination
+                  limit={activityLimit}
+                  pageSizes={[10, 20, 50]}
+                  page={activityPage + 1}
+                  loading={activities.isFetching}
+                  onLimitChange={(limit) => {
                 setActivityLimit(limit)
                 setActivityPage(0)
               }}
-              page={activityPage + 1}
-              hasPrevious={activityPage > 0}
-              hasNext={(activities.data?.length ?? 0) > activityLimit}
-              previous={() => setActivityPage((page) => page - 1)}
-              next={() => setActivityPage((page) => page + 1)}
-              loading={activities.isFetching}
-              actions={<Button onClick={() => setActivityEdit(null)}>{t("newActivity")}</Button>}
-              results={activities.isPending ? (
-                <p role="status" className="p-4">{t("loading")}</p>
-              ) : activities.isError ? (
-                <p role="alert" className="p-4">{t("requestError")}</p>
-              ) : activities.data.length ? (
-                <ul className="divide-y divide-border">
-                  {activities.data.slice(0, activityLimit).map((activity) => (
-                    <li key={activity.id}>
-                      <Button
-                        variant="ghost"
-                        className="h-auto w-full flex-wrap justify-between whitespace-normal px-4 py-3 text-left"
-                        onClick={() => setActivityEdit(activity)}
-                      >
-                        <span>{activity.content.title}</span>
-                        <span className="text-muted-foreground">
-                          {t(activity.content.kind)} · {t(activity.status)}
-                        </span>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="p-4">{t("emptyActivities")}</p>
-              )}
-            />
+                  hasPrevious={activityPage > 0}
+                  hasNext={(activities.data?.length ?? 0) > activityLimit}
+                  previous={() => setActivityPage((page) => page - 1)}
+                  next={() => setActivityPage((page) => page + 1)}
+                />
+              </FilterPanel>
+            </FilterLayout>
           ) : activityEdit === null || activityMode ? null : activities.isPending && !activityEdit ? (
             <p role="status">{t("loading")}</p>
           ) : activities.isError && !activityEdit ? (
@@ -416,26 +421,8 @@ export function ClassroomPage() {
                   <p className="whitespace-pre-wrap">
                     {activity.content.description}
                   </p>
-                  {teacher && (
-                    <Preview group={groupId}
-                      institution={institutionId}
-                      activity={activity.id}
-                      token={token}
-                    />
-                  )}
                   {teacher && activity.content.kind === "exam" && (
                     <div><ExamPdfDialog institution={institutionId} activity={activity} token={token} /></div>
-                  )}
-                  {teacher && (
-                    <Attachments
-                      institution={institutionId}
-                      activity={activity.id}
-                      token={token}
-                      upload={
-                        !!access.data?.storage_available &&
-                        activity.status === "draft"
-                      }
-                    />
                   )}
                   {!teacher && activity.content.kind === "material" && (
                     <Attachments
@@ -455,14 +442,6 @@ export function ClassroomPage() {
                     </time>{" "}
                     · {t("points")}: {activity.content.points}
                   </p>
-                  {!!activity.content.rubric && (
-                    <details>
-                      <summary>{t("rubric")}</summary>
-                      <p className="whitespace-pre-wrap">
-                        {activity.content.rubric}
-                      </p>
-                    </details>
-                  )}
                   {activity.content.resources
                     .filter((resource) => /^https:\/\//i.test(resource))
                     .map((resource) => (
@@ -476,8 +455,26 @@ export function ClassroomPage() {
                         {resource}
                       </a>
                     ))}
-                  {teacher && activity.status === "draft" && (
-                    <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {teacher && (
+                      <Preview group={groupId}
+                        institution={institutionId}
+                        activity={activity.id}
+                        token={token}
+                      />
+                    )}
+                    {!!activity.content.rubric && (
+                      <Dialog>
+                        <DialogTrigger render={<Button type="button" variant="outline" />}>
+                          {t("viewRubric")}
+                        </DialogTrigger>
+                        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+                          <DialogHeader><DialogTitle>{t("rubric")}</DialogTitle></DialogHeader>
+                          <p className="whitespace-pre-wrap wrap-break-word text-sm">{activity.content.rubric}</p>
+                        </DialogContent>
+                      </Dialog>
+                    )}
+                    {teacher && activity.status === "draft" && <>
                       <Button
                         variant="outline"
                         onClick={() => setActivityMode("settings")}
@@ -499,7 +496,18 @@ export function ClassroomPage() {
                       >
                         {t("publish")}
                       </PendingButton>
-                    </div>
+                    </>}
+                  </div>
+                  {teacher && (
+                    <Attachments
+                      institution={institutionId}
+                      activity={activity.id}
+                      token={token}
+                      upload={
+                        !!access.data?.storage_available &&
+                        activity.status === "draft"
+                      }
+                    />
                   )}
                   {activity.status === "published" &&
                     ["exam", "quiz", "practice"].includes(
@@ -625,21 +633,31 @@ function ClassroomStudents({ base, groupId, token }: { base: string; groupId: st
   const term = normalize(search.trim())
   const matches = (roster.data ?? []).filter(student => normalize(student.display_name).includes(term))
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(matches.length / limit)))
-  return <FilterLayout
-    title={t("students")} headingAs="h2" filterKey={term}
-    limit={limit} onLimitChange={size => { setLimit(size); setPage(1) }}
-    page={page} hasPrevious={page > 1} hasNext={page * limit < matches.length}
-    previous={() => setPage(page - 1)} next={() => setPage(page + 1)}
-    loading={roster.isFetching}
-    filters={<Field className="rounded-lg border p-4">
+  return <FilterLayout>
+    <FilterHeading title={t("students")} headingAs="h2" />
+    <Field className="rounded-lg border p-4">
       <FieldLabel htmlFor={searchId}>{t("students:search")}</FieldLabel>
       <Input type="search" id={searchId} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} />
-    </Field>}
-    results={roster.isPending ? <p role="status" className="p-4">{t("loading")}</p>
-      : roster.isError ? <p role="alert" className="p-4">{t("requestError")}</p>
-      : matches.length ? <ul className="divide-y divide-border">{matches.slice((page - 1) * limit, page * limit).map(student =>
-        <li key={student.enrollment_id} className="px-4 py-3 text-sm">{student.display_name}</li>
-      )}</ul>
-      : <p role="status" className="p-4">{t(roster.data.length ? "students:empty" : "emptyStudents")}</p>}
-  />
+    </Field>
+    <FilterPanel>
+      <FilterResults filterKey={term} limit={limit} page={page} loading={roster.isFetching}>
+        {roster.isPending ? <p role="status" className="p-4">{t("loading")}</p>
+          : roster.isError ? <p role="alert" className="p-4">{t("requestError")}</p>
+          : matches.length ? <ul className="divide-y divide-border">{matches.slice((page - 1) * limit, page * limit).map(student =>
+            <li key={student.enrollment_id} className="px-4 py-3 text-sm">{student.display_name}</li>
+          )}</ul>
+          : <p role="status" className="p-4">{t(roster.data.length ? "students:empty" : "emptyStudents")}</p>}
+      </FilterResults>
+      <FilterPagination
+        limit={limit}
+        page={page}
+        loading={roster.isFetching}
+        onLimitChange={size => { setLimit(size); setPage(1) }}
+        hasPrevious={page > 1}
+        hasNext={page * limit < matches.length}
+        previous={() => setPage(page - 1)}
+        next={() => setPage(page + 1)}
+      />
+    </FilterPanel>
+  </FilterLayout>
 }
