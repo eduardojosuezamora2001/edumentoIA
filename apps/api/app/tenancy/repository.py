@@ -148,6 +148,9 @@ async def visible_scopes(
                     Institution.name,
                     Institution.status,
                     can_manage_academic.label("can_manage_academic"),
+                    membership_roles.where(Role.name == "teacher")
+                    .exists()
+                    .label("has_teacher_role"),
                     has_guardian_role.label("has_guardian_role"),
                     and_(has_guardian_role, ~has_other_role).label("guardian_only"),
                 )

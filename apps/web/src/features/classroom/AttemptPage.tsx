@@ -3,11 +3,11 @@ import { NumberNav, AttemptMedia } from "./QuestionNavigation"
 import { navigationSections, questionSection } from "./QuestionSections"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { Fragment, useEffect, useRef, useState } from "react"
-import { useParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { PendingButton } from "../../components/PendingButton"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
 import { api, ApiError } from "../../services/http"
@@ -25,11 +25,13 @@ import {
 function AttemptForm({
   initial,
   institution,
+  group,
   token,
   teacher,
 }: {
   initial: Attempt
   institution: string
+  group: string
   token: string
   teacher: boolean
 }) {
@@ -39,6 +41,7 @@ function AttemptForm({
   const [position, setPosition] = useState(0)
   const [visited, setVisited] = useState([0])
   const cache = useQueryClient()
+  const navigate = useNavigate()
   const [answers, setAnswers] = useState(initial.answers)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -83,6 +86,12 @@ function AttemptForm({
       if (next.status !== "in_progress") {
         setAnswers(next.answers)
         setDirty(false)
+        if (!teacher && submit) {
+          cache.setQueryData(["attempt", next.id, token], next)
+          void cache.invalidateQueries({ queryKey: ["classroom", institution, group] })
+          void cache.invalidateQueries({ queryKey: ["activity-attempts", institution] })
+          navigate(`${pathFor(institution)}/classrooms/${group}`, { replace: true })
+        }
       }
     } catch (reason) {
       reportSignal(
@@ -136,6 +145,20 @@ function AttemptForm({
     setAnswers((old) => ({ ...old, [id]: answer }))
     setDirty(true)
   }
+  function selectQuestion(next: number) {
+    setPosition(next)
+    setVisited(previous => previous.includes(next) ? previous : [...previous, next])
+  }
+  function isAnswered(index: number) {
+    const question = current.questions[index]
+    if (!question) return false
+    const answer = answers[question.id]
+    if (question.kind === "matching") {
+      const pairs = matchingAnswer(answer)
+      return !!question.left?.length && question.left.every(left => !!pairs[left])
+    }
+    return Array.isArray(answer) ? answer.length > 0 : typeof answer === "string" && !!answer.trim()
+  }
   const editable = !teacher && current.status === "in_progress" && remaining > 0
   const mediaAvailable = teacher || editable
   useEffect(() => {
@@ -187,10 +210,8 @@ function AttemptForm({
           count={current.questions.length}
           sections={navigationSections(current.questions.map(questionSection))}
           current={position}
-          select={(next) => {
-            setPosition(next)
-            setVisited((previous) => previous.includes(next) ? previous : [...previous, next])
-          }}
+          select={selectQuestion}
+          answered={teacher ? undefined : isAnswered}
         />
       }
       {current.questions.slice(position, position + 1).map((question) => {
@@ -350,6 +371,17 @@ function AttemptForm({
           </Fragment>
         </section>
       })}
+      {!teacher && current.questions.length > 1 && (
+        <nav aria-label={t("questionNavigation")} className="flex flex-wrap items-center justify-between gap-3">
+          <Button type="button" variant="outline" disabled={position === 0}
+            onClick={() => selectQuestion(position - 1)}>{t("previousQuestion")}</Button>
+          <span className="text-sm text-muted-foreground">
+            {t("questionProgress", { current: position + 1, total: current.questions.length })}
+          </span>
+          <Button type="button" variant="outline" disabled={position === current.questions.length - 1}
+            onClick={() => selectQuestion(position + 1)}>{t("nextQuestion")}</Button>
+        </nav>
+      )}
       {editable && (
         <PendingButton pending={submittingAttempt} pendingAction="sending"
           disabled={saving}
@@ -378,6 +410,7 @@ export function AttemptPage() {
   const { institutionId = "", groupId = "", attemptId = "" } = useParams()
   const { session } = useAuth()
   const { t } = useTranslation("classroom")
+  const location = useLocation()
   const token = session?.user.id ?? ""
   const valid =
     [institutionId, groupId, attemptId].every(
@@ -409,13 +442,23 @@ export function AttemptPage() {
   if (access.isError || attempt.isError)
     return <p role="alert">{t("requestError")}</p>
   if (!access.data || !attempt.data) return <p role="status">{t("loading")}</p>
+  const resultsActivityId = z.guid().safeParse(location.state?.resultsActivityId)
   return (
+    <>
+    {access.data.teacher && resultsActivityId.success ? (
+      <Link className={buttonVariants({ variant: "outline", className: "w-fit" })}
+        to={`${pathFor(institutionId)}/classrooms/${groupId}/activities/${resultsActivityId.data}/results`}>
+        {t("backToResults")}
+      </Link>
+    ) : null}
     <AttemptForm
       key={attemptId}
       initial={attempt.data}
       institution={institutionId}
+      group={groupId}
       token={token}
       teacher={access.data.teacher}
     />
+    </>
   )
 }

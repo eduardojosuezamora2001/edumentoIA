@@ -46,6 +46,10 @@ export const activitySchema = z.object({
   group_id: z.guid(),
   status: z.string(),
   revision: z.number(),
+  student_attempt: z.object({ number: z.number(), status: z.string() }).nullish(),
+  student_result: z.object({
+    number: z.number(), earned_points: z.string(), total_points: z.string(),
+  }).nullish(),
   content: z.object({
     title: z.string(),
     kind: z.string(),
@@ -129,7 +133,7 @@ export const control =
 export const panel =
   "flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
 
-const classroom = z.object({ id: z.guid(), code: z.string(), subject_name: z.string().optional() })
+const classroom = z.object({ id: z.guid(), code: z.string(), subject_name: z.string().optional(), subject_id: z.guid().optional(), teacher: z.boolean().optional(), level_id: z.guid().nullish(), level_name: z.string().nullish() })
 export type ClassroomListItem = z.infer<typeof classroom>
 
 export function classroomManagementOptions(institutionId: string, userId: string) {

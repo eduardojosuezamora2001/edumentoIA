@@ -1,4 +1,13 @@
 {
+  "gradeActivityType": "Activity type",
+  "gradeAllTypes": "All types",
+  "gradeEarned": "Grade earned",
+  "gradeNoMatches": "There are no published grades for this activity type.",
+  "guardianViewAnswers": "View responses",
+  "guardianAnswersUnavailable": "The responses for this activity could not be loaded.",
+  "guardianUnanswered": "No answer",
+  "guardianNoWrittenSubmission": "There is no written submission available.",
+  "assessmentGrades": "Classroom assessment results",
   "familyClassSearch": "Search by classroom, subject, or teacher",
   "familyClassTeachers": "Teachers",
   "familyClassNoTeacher": "No teacher assigned",

@@ -11,6 +11,7 @@ const organizationScope = scope.extend({
   can_read_academic_directory: z.boolean().optional(),
 })
 const institutionScope = scope.extend({
+  has_teacher_role: z.boolean().optional(),
   can_manage_academic: z.boolean().optional(),
   has_guardian_role: z.boolean().optional(),
   guardian_only: z.boolean().optional(),

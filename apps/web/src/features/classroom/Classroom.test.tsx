@@ -140,6 +140,10 @@ test("student autosaves with server revision and submits without receiving solut
             path="/institutions/:institutionId/classrooms/:groupId/attempts/:attemptId"
             element={<AttemptPage />}
           />
+          <Route
+            path="/institutions/:institutionId/classrooms/:groupId"
+            element={<h1>Español</h1>}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -149,11 +153,12 @@ test("student autosaves with server revision and submits without receiving solut
     () => expect((answer as HTMLInputElement).disabled).toBe(false),
     { timeout: 2500 }
   )
-  fireEvent.click(screen.getByRole("button", { name: "Pregunta 2" }))
+  fireEvent.click(screen.getByRole("button", { name: "Siguiente pregunta" }))
   expect(screen.getByText(/Explica tu respuesta/)).toBeTruthy()
   expect(screen.queryByRole("radio", { name: "Primera" })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "Pregunta 1" }))
+  fireEvent.click(screen.getByRole("button", { name: "Pregunta anterior" }))
   fireEvent.click(screen.getByRole("radio", { name: "Primera" }))
+  expect(screen.getByRole("button", { name: "Pregunta 1, contestada" })).toBeTruthy()
   await waitFor(
     () =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -171,9 +176,7 @@ test("student autosaves with server revision and submits without receiving solut
   fireEvent.click(screen.getByRole("button", { name: "Enviar evaluación" }))
   expect(await screen.findByRole("alertdialog")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: /^Confirmar$/ }))
-  await waitFor(() =>
-    expect(screen.getByRole("status").textContent).toContain("Corregido")
-  )
+  expect(await screen.findByRole("heading", { name: "Español" })).toBeTruthy()
   expect(screen.queryByText("Respuestas correctas")).toBeNull()
   expect(fetchMock).toHaveBeenCalledWith(
     expect.stringContaining("/submit"),

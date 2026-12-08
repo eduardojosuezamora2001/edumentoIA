@@ -94,7 +94,7 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
           {error && <p role="alert" className="p-3 text-sm text-destructive">{t("requestError")}</p>}
           {loading && !rooms.length ? <p role="status" className="p-3">{t("loading")}</p>
             : rows.length ? <ul className="grid gap-4 p-1 sm:grid-cols-2 xl:grid-cols-3">
-              {rows.map(room => <li key={room.institutionId + "/" + room.id} className="min-w-0">
+              {rows.map(room => <li key={room.institutionId + "/" + room.id} className="relative min-w-0">
                 <Card className="h-full gap-3 pt-0">
                   <FolioBand tone={classroomFolioTone(room.subject_name || room.code)}>{room.code}</FolioBand>
                   <CardHeader>
@@ -111,7 +111,7 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
                     </dl>
                   </CardContent>}
                   {!readOnly && <CardFooter className="mt-auto justify-end px-4 py-2">
-                    <Link className={buttonVariants({ variant: "link", size: "sm" })} aria-label={t("classroomOpenNamed", { name: room.subject_name || room.code })}
+                    <Link className={buttonVariants({ variant: "link", size: "sm", className: "after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring" })} aria-label={t("classroomOpenNamed", { name: room.subject_name || room.code })}
                       to={pathFor(room.institutionId) + "/classrooms/" + room.id + (manage ? "/insights?section=analytics" : "")}>
                       {t("classroomOpen")}
                       <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" aria-hidden="true" />

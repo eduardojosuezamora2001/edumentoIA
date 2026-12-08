@@ -19,10 +19,13 @@ import { InstitutionPage } from "../features/institutional/InstitutionPage"
 import { SettingsPage } from "./SettingsPage"
 import { WorkspaceLayout } from "./WorkspaceLayout"
 
+const TeacherLibraryPage = lazy(() => import("../features/classroom/TeacherLibraryPage").then(module => ({ default: module.TeacherLibraryPage })))
+
 const InsightsPage = lazy(() => import("../features/insights/InsightsPage").then((module) => ({ default: module.InsightsPage })))
 const AcademicPage = lazy(() => import("../features/academic/AcademicPage").then((module) => ({ default: module.AcademicPage })))
 const ClassroomPage = lazy(() => import("../features/classroom/ClassroomPage").then((module) => ({ default: module.ClassroomPage })))
 const AttemptPage = lazy(() => import("../features/classroom/AttemptPage").then((module) => ({ default: module.AttemptPage })))
+const ActivityResultsPage = lazy(() => import("../features/classroom/ActivityResultsPage").then((module) => ({ default: module.ActivityResultsPage })))
 const CurriculumPage = lazy(() => import("../features/curriculum/CurriculumPage").then((module) => ({ default: module.CurriculumPage })))
 const StudentsPage = lazy(() => import("../features/students/StudentsPage").then((module) => ({ default: module.StudentsPage })))
 const InPersonEnrollmentPage = lazy(() => import("../features/students/InPersonEnrollmentPage").then(module => ({ default: module.InPersonEnrollmentPage })))
@@ -79,6 +82,7 @@ function AuthenticatedRoutes() {
             <Route path="/institutions/:institutionId/my-record" element={<MyAcademicRecordPage />} />
             <Route path="/institutions/:institutionId/curriculum" element={<CurriculumPage />} />
             <Route path="/classrooms" element={<AllClassroomsPage />} />
+            <Route path="/teacher-library" element={<TeacherLibraryPage />} />
             <Route path="/classrooms/new" element={<CreateClassroomPage />} />
             <Route path="/institutions/:institutionId/classrooms/new" element={<CreateClassroomPage />} />
             <Route path="/institutions/:institutionId/classrooms" element={<ClassroomIndex />} />
@@ -87,6 +91,7 @@ function AuthenticatedRoutes() {
             <Route path="/institutions/:institutionId/classrooms/:groupId/attendance" element={<AttendancePage />} />
             <Route path="/institutions/:institutionId/classrooms/:groupId/grades" element={<GradebookPage />} />
             <Route path="/institutions/:institutionId/classrooms/:groupId/attempts/:attemptId" element={<AttemptPage />} />
+            <Route path="/institutions/:institutionId/classrooms/:groupId/activities/:activityId/results" element={<ActivityResultsPage />} />
             <Route path="*" element={<Notice>{t("notFound")}</Notice>} />
           </>}
         </Routes>

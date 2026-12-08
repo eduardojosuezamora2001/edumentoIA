@@ -157,6 +157,7 @@ class PublishedGradeOut(BaseModel):
     group_id: uuid.UUID
     activity_id: uuid.UUID
     activity_title: str
+    kind: str = ""
     points: Decimal
     max_points: Decimal
     recorded_at: datetime
@@ -263,6 +264,33 @@ class LinkedActivityOut(BaseModel):
     due_at: str | None
 
 
+class AssessmentGradeOut(BaseModel):
+    activity_id: uuid.UUID
+    activity_title: str
+    kind: str
+    group_id: uuid.UUID
+    attempt_number: int
+    points: Decimal
+    max_points: Decimal
+
+
+class GuardianAnswerOut(BaseModel):
+    id: uuid.UUID
+    prompt: str
+    kind: str
+    options: list[dict[str, str]]
+    left: list[str] | None = None
+    right: list[str] | None = None
+    answer: str | list[str] | dict[str, str] | None
+    earned_points: Decimal
+    max_points: Decimal
+
+
+class GuardianActivityReviewOut(BaseModel):
+    answers: list[GuardianAnswerOut] = Field(default_factory=list)
+    submission_text: str | None = None
+
+
 class AcademicRecordOut(BaseModel):
     current_sections: list[str] = Field(default_factory=list)
     record_id: uuid.UUID
@@ -272,6 +300,7 @@ class AcademicRecordOut(BaseModel):
     enrollments: list[AcademicEnrollmentOut]
     attendance: list[LinkedAttendanceOut]
     grades: list[PublishedGradeOut]
+    assessment_grades: list[AssessmentGradeOut] = Field(default_factory=list)
     conduct: list[ConductReportOut]
     activities: list[LinkedActivityOut]
 

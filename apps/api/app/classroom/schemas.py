@@ -195,11 +195,24 @@ class QuestionOut(EntityOut):
     content: dict
 
 
+class StudentAttemptSummary(BaseModel):
+    number: int
+    status: str
+
+
+class StudentResultSummary(BaseModel):
+    number: int
+    earned_points: Decimal
+    total_points: Decimal
+
+
 class ActivityOut(EntityOut):
     group_id: uuid.UUID
     status: str
     revision: int
     content: dict
+    student_attempt: StudentAttemptSummary | None = None
+    student_result: StudentResultSummary | None = None
 
 
 class ActivitySummaryOut(EntityOut):

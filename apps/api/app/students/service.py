@@ -650,6 +650,7 @@ async def grades_for_record(
             group_id=grade.group_id,
             activity_id=item.activity_id,
             activity_title=str(content.get("title", "")),
+            kind=str(content.get("kind", "")),
             points=grade.points,
             max_points=item.max_points,
             recorded_at=grade.recorded_at,

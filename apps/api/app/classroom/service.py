@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.academic.models import Subject
+from app.academic.models import Group, Offering, ProgramSubject, Subject
 from app.academic.service import require_manager
 from app.classroom import models as m
 from app.classroom import repository as repo
@@ -77,6 +77,14 @@ async def question(
     async with session.begin():
         await group_access(session, actor, institution, group, write=True)
         await required(session, Subject, institution, data.subject_id)
+        level_id = await session.scalar(
+            select(ProgramSubject.level_id)
+            .select_from(Group)
+            .join(Offering, Offering.id == Group.offering_id)
+            .join(ProgramSubject, ProgramSubject.id == Offering.program_subject_id)
+            .where(Group.id == group, Group.institution_id == institution)
+        )
+        origin_level = str(level_id) if level_id is not None else None
         version = 1
         family_id = uuid.uuid4()
         provenance = {}
@@ -111,6 +119,7 @@ async def question(
                 for entry in old.content.get("media", [])
             }
             family_id, version = old.family_id, old.version + 1
+            origin_level = old.content.get("origin_level_id")
             if not provenance:
                 provenance = {
                     key: old.content[key]
@@ -126,6 +135,7 @@ async def question(
             content={
                 **data.model_dump(mode="json"),
                 **provenance,
+                "origin_level_id": origin_level,
                 "media": [
                     {
                         **entry.model_dump(mode="json"),
@@ -265,6 +275,24 @@ def activity_view(item, teacher: bool) -> dict:
         "revision": item.revision,
         "content": content,
     }
+
+
+def visible_result_points(
+    status: str, content: dict, grades: dict | None
+) -> Decimal | None:
+    if not grades:
+        return None
+    auto_visible = (
+        status == "graded"
+        and content.get("show_solutions_on_submit")
+        and all(not grade["manual"] for grade in grades.values())
+    )
+    if status != "released" and not auto_visible:
+        return None
+    points = [grade["points"] for grade in grades.values()]
+    if any(point is None for point in points):
+        return None
+    return sum((Decimal(point) for point in points), Decimal(0))
 
 
 def finish(attempt, activity, timestamp):

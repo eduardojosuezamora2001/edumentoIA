@@ -1120,6 +1120,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classroom Sessions */
+        get: operations["classroom_sessions_api_v1_institutions__institution_id__classrooms__group_id__sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/coverage/groups/{group_id}": {
         parameters: {
             query?: never;
@@ -2081,6 +2098,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/guardians/me/students/{record_id}/activities/{activity_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guardian Activity Review */
+        get: operations["guardian_activity_review_api_v1_institutions__institution_id__guardians_me_students__record_id__activities__activity_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/guardians/me/students/{record_id}/attendance": {
         parameters: {
             query?: never;
@@ -2942,6 +2976,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/teacher-library/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher Library Questions */
+        get: operations["teacher_library_questions_api_v1_institutions__institution_id__teacher_library_questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/context": {
         parameters: {
             query?: never;
@@ -3663,6 +3714,8 @@ export interface components {
         };
         /** AcademicRecordOut */
         AcademicRecordOut: {
+            /** Assessment Grades */
+            assessment_grades?: components["schemas"]["AssessmentGradeOut"][];
             /** Activities */
             activities: components["schemas"]["LinkedActivityOut"][];
             /** Attendance */
@@ -3794,6 +3847,8 @@ export interface components {
             revision: number;
             /** Status */
             status: string;
+            student_attempt?: components["schemas"]["StudentAttemptSummary"] | null;
+            student_result?: components["schemas"]["StudentResultSummary"] | null;
         };
         /** ActivitySummaryOut */
         ActivitySummaryOut: {
@@ -3911,6 +3966,23 @@ export interface components {
             relationship?: string | null;
             /** Section Id */
             section_id?: string | null;
+        };
+        /** AssessmentGradeOut */
+        AssessmentGradeOut: {
+            /** Activity Id */
+            activity_id: string;
+            /** Activity Title */
+            activity_title: string;
+            /** Attempt Number */
+            attempt_number: number;
+            /** Group Id */
+            group_id: string;
+            /** Kind */
+            kind: string;
+            /** Max Points */
+            max_points: string;
+            /** Points */
+            points: string;
         };
         /** AssessmentItem */
         AssessmentItem: {
@@ -5361,6 +5433,37 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** GuardianActivityReviewOut */
+        GuardianActivityReviewOut: {
+            /** Answers */
+            answers?: components["schemas"]["GuardianAnswerOut"][];
+            /** Submission Text */
+            submission_text?: string | null;
+        };
+        /** GuardianAnswerOut */
+        GuardianAnswerOut: {
+            /** Answer */
+            answer: string | string[] | { [key: string]: string } | null;
+            /** Earned Points */
+            earned_points: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Left */
+            left?: string[] | null;
+            /** Max Points */
+            max_points: string;
+            /** Options */
+            options: { [key: string]: string }[];
+            /** Prompt */
+            prompt: string;
+            /** Right */
+            right?: string[] | null;
+        };
         /** GuardianLinkIn */
         GuardianLinkIn: {
             /**
@@ -5540,6 +5643,11 @@ export interface components {
             guardian_only: boolean;
             /** Has Guardian Role */
             has_guardian_role: boolean;
+            /**
+             * Has Teacher Role
+             * @default false
+             */
+            has_teacher_role: boolean;
             /**
              * Id
              * Format: uuid
@@ -6179,6 +6287,9 @@ export interface components {
              * Format: uuid
              */
             group_id: string;
+            /** Kind */
+            /** @default  */
+            kind: string;
             /** Max Points */
             max_points: string;
             /** Points */
@@ -6831,6 +6942,13 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** StudentAttemptSummary */
+        StudentAttemptSummary: {
+            /** Number */
+            number: number;
+            /** Status */
+            status: string;
+        };
         /** StudentAttendance */
         StudentAttendance: {
             /**
@@ -6938,6 +7056,15 @@ export interface components {
             linked_user_id: string | null;
             /** Status */
             status: string;
+        };
+        /** StudentResultSummary */
+        StudentResultSummary: {
+            /** Earned Points */
+            earned_points: string;
+            /** Number */
+            number: number;
+            /** Total Points */
+            total_points: string;
         };
         /** StudentRevisionOut */
         StudentRevisionOut: {
@@ -8101,6 +8228,43 @@ export interface operations {
             };
         };
     };
+    teacher_library_questions_api_v1_institutions__institution_id__teacher_library_questions_get: {
+        parameters: {
+            query?: {
+                subject_id?: string | null;
+                level_id?: string | null;
+                created_on?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_schedule_template_api_v1_institutions__institution_id__academic_catalog_schedule_template_put: {
         parameters: {
             query?: never;
@@ -8676,7 +8840,10 @@ export interface operations {
     };
     attempts_api_v1_institutions__institution_id__activities__activity_id__attempts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 institution_id: string;
@@ -9966,6 +10133,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    classroom_sessions_api_v1_institutions__institution_id__classrooms__group_id__sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSessionOut"][];
                 };
             };
             /** @description Validation Error */
@@ -12129,6 +12328,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkedStudentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardian_activity_review_api_v1_institutions__institution_id__guardians_me_students__record_id__activities__activity_id__review_get: {
+        parameters: {
+            query?: {
+                attempt_number?: number | null;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+                record_id: string;
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianActivityReviewOut"];
                 };
             };
             /** @description Validation Error */

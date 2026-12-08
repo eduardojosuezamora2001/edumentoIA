@@ -5,6 +5,8 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.attendance.models import ClassSession
+from app.attendance.schemas import ClassSessionOut
 from app.classroom import models as m
 from app.classroom import repository as repo
 from app.classroom import schemas as s
@@ -13,6 +15,25 @@ from app.classroom.policies import group_access
 from app.classroom.routes.dependencies import Limit, Offset, Session, User
 
 router = APIRouter()
+
+
+@router.get("/classrooms/{group_id}/sessions", response_model=list[ClassSessionOut])
+async def classroom_sessions(
+    institution_id: uuid.UUID, group_id: uuid.UUID, session: Session, user: User
+):
+    await group_access(session, user.id, institution_id, group_id)
+    return (
+        await session.scalars(
+            select(ClassSession)
+            .where(
+                ClassSession.institution_id == institution_id,
+                ClassSession.group_id == group_id,
+            )
+            .order_by(
+                ClassSession.occurs_on.desc(), ClassSession.label, ClassSession.id
+            )
+        )
+    ).all()
 
 
 @router.get("/classrooms/{group_id}/activities", response_model=list[s.ActivityOut])
@@ -28,7 +49,47 @@ async def activities(
     rows = await repo.activity_list(
         session, institution_id, group_id, teacher, limit, offset
     )
-    return [service.activity_view(item, teacher) for item in rows]
+    attempts: dict[uuid.UUID, s.StudentAttemptSummary] = {}
+    grades: dict[uuid.UUID, s.StudentResultSummary] = {}
+    if rows and not teacher:
+        by_id = {activity.id: activity for activity in rows}
+        result = await session.execute(
+            select(
+                m.Attempt.activity_id,
+                m.Attempt.number,
+                m.Attempt.status,
+                m.Attempt.grades,
+            )
+            .where(
+                m.Attempt.institution_id == institution_id,
+                m.Attempt.student_id == user.id,
+                m.Attempt.activity_id.in_(by_id),
+            )
+            .order_by(m.Attempt.activity_id, m.Attempt.number.desc())
+        )
+        for activity_id, number, status, question_grades in result:
+            if activity_id not in attempts:
+                attempts[activity_id] = s.StudentAttemptSummary(
+                    number=number, status=status
+                )
+            if activity_id in grades:
+                continue
+            content = by_id[activity_id].content
+            score = service.visible_result_points(status, content, question_grades)
+            if score is not None:
+                grades[activity_id] = s.StudentResultSummary(
+                    number=number,
+                    earned_points=score,
+                    total_points=Decimal(content["points"]),
+                )
+    return [
+        {
+            **service.activity_view(item, teacher),
+            "student_attempt": attempts.get(item.id),
+            "student_result": grades.get(item.id),
+        }
+        for item in rows
+    ]
 
 
 @router.get(

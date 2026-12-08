@@ -136,6 +136,13 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
                   <span>{t("academic:classroomsTab")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>}
+              {activeInstitutions.some(item => item.has_teacher_role) && <SidebarMenuItem>
+                <SidebarMenuButton render={<NavLink to="/teacher-library" onClick={closeMobile} />}
+                  isActive={pathname === "/teacher-library"} tooltip={t("classroom:teacherLibrary")}>
+                  <HugeiconsIcon icon={BookOpen01Icon} aria-hidden="true" />
+                  <span>{t("classroom:teacherLibrary")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>}
               {managedInstitutions.length > 0 && <>
                 <SidebarSection label={t("students:studentsNavigation")} icon={StudentIcon}
                   active={managedInstitutions.some(item => pathname === `/institutions/${item.id}/students/search`)}>

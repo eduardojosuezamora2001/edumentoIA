@@ -169,6 +169,23 @@ async def guardian_record(
     )
 
 
+@router.get(
+    "/guardians/me/students/{record_id}/activities/{activity_id}/review",
+    response_model=schemas.GuardianActivityReviewOut,
+)
+async def guardian_activity_review(
+    institution_id: uuid.UUID,
+    record_id: uuid.UUID,
+    activity_id: uuid.UUID,
+    session: Session,
+    user: User,
+    attempt_number: int | None = None,
+):
+    return await academic_record.guardian_activity_review(
+        session, user.id, institution_id, record_id, activity_id, attempt_number
+    )
+
+
 @router.get("/my/academic-history", response_model=list[schemas.AcademicRecordOut])
 async def academic_history(institution_id: uuid.UUID, session: Session, user: User):
     return await academic_record.own_history(session, user.id, institution_id)

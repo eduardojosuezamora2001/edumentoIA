@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import HTTPException
 from sqlalchemy import and_, select
 
@@ -10,10 +12,142 @@ from app.academic.models import (
     Subject,
     TeachingAssignment,
 )
-from app.classroom.models import Activity
+from app.classroom.grading import attempt_questions
+from app.classroom.models import Activity, Attempt, Submission
+from app.classroom.service import visible_result_points
 from app.identity_access.models import InstitutionMembership, Profile
 from app.students import models, repository, schemas, service
 from app.tenancy.models import Institution
+
+
+async def assessment_grades(
+    session, record, group_ids
+) -> list[schemas.AssessmentGradeOut]:
+    if not record.linked_user_id or not group_ids:
+        return []
+    rows = await session.execute(
+        select(
+            Activity.id,
+            Activity.group_id,
+            Activity.content,
+            Attempt.number,
+            Attempt.status,
+            Attempt.grades,
+        )
+        .join(
+            Activity,
+            and_(
+                Activity.id == Attempt.activity_id,
+                Activity.institution_id == Attempt.institution_id,
+            ),
+        )
+        .where(
+            Attempt.institution_id == record.institution_id,
+            Attempt.student_id == record.linked_user_id,
+            Attempt.status.in_(("graded", "released")),
+            Activity.status.in_(("published", "closed")),
+            Activity.group_id.in_(group_ids),
+        )
+        .order_by(Attempt.submitted_at.desc().nulls_last(), Attempt.id)
+    )
+    results: dict = {}
+    for activity_id, group_id, content, number, status, grades in rows:
+        previous = results.get(activity_id)
+        if previous is not None and previous.attempt_number >= number:
+            continue
+        score = visible_result_points(status, content, grades)
+        if score is not None:
+            results[activity_id] = schemas.AssessmentGradeOut(
+                activity_id=activity_id,
+                activity_title=content["title"],
+                kind=content.get("kind", ""),
+                group_id=group_id,
+                attempt_number=number,
+                points=score,
+                max_points=Decimal(content["points"]),
+            )
+    return list(results.values())
+
+
+async def guardian_activity_review(
+    session, actor, institution, record_id, activity_id, attempt_number
+) -> schemas.GuardianActivityReviewOut:
+    await service.require_guardian_link(
+        session, actor, institution, record_id, grades=True
+    )
+    record = await repository.record(session, institution, record_id)
+    if not record or not record.linked_user_id:
+        raise HTTPException(404, "Student response unavailable")
+    enrolled = (
+        select(models.Enrollment.id)
+        .where(
+            models.Enrollment.institution_id == institution,
+            models.Enrollment.record_id == record_id,
+            models.Enrollment.group_id == Activity.group_id,
+        )
+        .exists()
+    )
+    activity = await session.scalar(
+        select(Activity).where(
+            Activity.id == activity_id,
+            Activity.institution_id == institution,
+            Activity.status.in_(("published", "closed")),
+            enrolled,
+        )
+    )
+    if not activity:
+        raise HTTPException(404, "Student response unavailable")
+    if attempt_number is not None:
+        attempt = await session.scalar(
+            select(Attempt).where(
+                Attempt.institution_id == institution,
+                Attempt.activity_id == activity_id,
+                Attempt.student_id == record.linked_user_id,
+                Attempt.number == attempt_number,
+            )
+        )
+        if (
+            not attempt
+            or visible_result_points(attempt.status, activity.content, attempt.grades)
+            is None
+        ):
+            raise HTTPException(404, "Student response unavailable")
+        questions = attempt_questions(
+            activity.content["snapshots"],
+            attempt.id,
+            shuffle_within_sections=activity.content["kind"] == "quiz",
+        )
+        answers = [
+            schemas.GuardianAnswerOut(
+                id=question["id"],
+                prompt=question["prompt"],
+                kind=question["kind"],
+                options=question["options"],
+                left=question.get("left"),
+                right=question.get("right"),
+                answer=attempt.answers.get(question["id"]),
+                earned_points=attempt.grades[question["id"]]["points"],
+                max_points=question["points"],
+            )
+            for question in questions
+        ]
+        return schemas.GuardianActivityReviewOut(answers=answers)
+
+    if activity.content.get("kind") not in ("assignment", "project"):
+        raise HTTPException(404, "Student response unavailable")
+    grades = await service.grades_for_record(session, institution, record_id)
+    if not any(grade.activity_id == activity_id for grade in grades):
+        raise HTTPException(404, "Student response unavailable")
+    submission = await session.scalar(
+        select(Submission).where(
+            Submission.institution_id == institution,
+            Submission.activity_id == activity_id,
+            Submission.owner_id == record.linked_user_id,
+        )
+    )
+    return schemas.GuardianActivityReviewOut(
+        submission_text=submission.content.get("text") if submission else None
+    )
 
 
 async def details(session, record, *, guardian=None, include_activities=False):
@@ -143,6 +277,11 @@ async def details(session, record, *, guardian=None, include_activities=False):
         else [],
         grades=await service.grades_for_record(session, institution, record.id)
         if guardian is None or guardian.can_view_grades
+        else [],
+        assessment_grades=await assessment_grades(
+            session, record, {item.group_id for item, *_ in rows}
+        )
+        if guardian is not None and guardian.can_view_grades
         else [],
         conduct=[
             schemas.ConductReportOut.model_validate(item)

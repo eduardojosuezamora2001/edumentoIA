@@ -93,6 +93,7 @@ class OrganizationScopeOut(ScopeOut):
 
 
 class InstitutionScopeOut(ScopeOut):
+    has_teacher_role: bool = False
     can_manage_academic: bool
     has_guardian_role: bool
     guardian_only: bool

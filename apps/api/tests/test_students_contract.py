@@ -21,8 +21,30 @@ def test_academic_record_contract_exposes_family_classroom_metadata():
     enrollment = schemas["AcademicEnrollmentOut"]["properties"]
 
     assert record["current_sections"]["items"]["type"] == "string"
+    assert record["assessment_grades"]["items"]["$ref"].endswith("/AssessmentGradeOut")
+    assert "kind" in schemas["AssessmentGradeOut"]["properties"]
+    assert "kind" in schemas["PublishedGradeOut"]["properties"]
     assert enrollment["teacher_names"]["items"]["type"] == "string"
     assert {"type": "string"} in enrollment["subject_name"]["anyOf"]
+
+
+def test_guardian_review_contract_exposes_only_submitted_response_fields():
+    schemas = app.openapi()["components"]["schemas"]
+    assert set(schemas["GuardianActivityReviewOut"]["properties"]) == {
+        "answers",
+        "submission_text",
+    }
+    assert set(schemas["GuardianAnswerOut"]["properties"]) == {
+        "id",
+        "prompt",
+        "kind",
+        "options",
+        "left",
+        "right",
+        "answer",
+        "earned_points",
+        "max_points",
+    }
 
 
 def test_student_name_search_normalizes_both_operands_and_escapes_wildcards():

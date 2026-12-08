@@ -1,7 +1,8 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
+import { Badge } from "@workspace/ui/components/badge"
 import { PendingButton } from "../../components/PendingButton"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { BookOpen01Icon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { BookOpen01Icon, CheckmarkCircle02Icon, Settings01Icon } from "@hugeicons/core-free-icons"
 import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
@@ -12,12 +13,12 @@ import { useId, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
 import { GroupReferences } from "../curriculum/GroupReferences"
 import { QuestionGenerator } from "./QuestionGenerator"
-import { api } from "../../services/http"
+import { api, ApiError } from "../../services/http"
 import {
   accessSchema,
   activitySchema,
@@ -36,6 +37,8 @@ import { Submissions } from "./Submissions"
 import { Attachments } from "./Attachments"
 import { Preview } from "./Preview"
 import { ExamPdfDialog } from "./ExamPdfDialog"
+import { StudentCourse, StudentCourseHeading } from "./StudentCourse"
+import { PublishedActivitySettings } from "./PublishedActivitySettings"
 
 function WorkForm({
   institution,
@@ -119,11 +122,13 @@ function ResultsList({
   token,
   activity,
   group,
+  teacher,
 }: {
   institution: string
   token: string
   activity: Activity
   group: string
+  teacher: boolean
 }) {
   const { t } = useTranslation("classroom")
   const [expanded, setExpanded] = useState(false)
@@ -145,32 +150,76 @@ function ResultsList({
       ),
   })
   return (
-    <details onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-sm underline">
+    <Dialog open={expanded} onOpenChange={setExpanded}>
+      <DialogTrigger render={<Button type="button" variant="outline" className="w-fit" />}>
         {t("results")}
-      </summary>
-      {rows.isPending ? (
-        <p role="status">{t("loading")}</p>
-      ) : rows.isError ? (
-        <p role="alert">{t("requestError")}</p>
-      ) : rows.data.length === 0 ? (
-        <p>{t("emptyAttempts")}</p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {rows.data.map((row) => (
-            <li key={row.id} className="py-3">
-              <Link
-                className="underline"
-                to={`/institutions/${institution}/classrooms/${group}/attempts/${row.id}`}
-              >
-                {t("attempt")} {row.number} · {row.student_id} · {t(row.status)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </details>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t("results")}</DialogTitle>
+          <DialogDescription>{activity.content.title}</DialogDescription>
+        </DialogHeader>
+        {rows.isPending ? (
+          <p role="status">{t("loading")}</p>
+        ) : rows.isError ? (
+          <p role="alert">{t("requestError")}</p>
+        ) : rows.data.length === 0 ? (
+          <p>{t("emptyAttempts")}</p>
+        ) : (
+          <ul className="grid gap-2">
+            {rows.data.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
+                <div className="grid min-w-0 gap-1">
+                  <p className="font-medium">{t("attempt")} {row.number}</p>
+                  {teacher ? <p className="wrap-anywhere text-xs text-muted-foreground">{row.student_id}</p> : null}
+                  <p className="text-sm text-muted-foreground">{t(row.status)}</p>
+                </div>
+                <Link
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  to={`/institutions/${institution}/classrooms/${group}/attempts/${row.id}`}
+                >
+                  {t(row.status === "in_progress" && !teacher ? "startResume" : "viewAttempt")}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
   )
+}
+
+function StudentGradeDialog({ activity, grade }: {
+  activity: Activity
+  grade: NonNullable<Activity["student_result"]>
+}) {
+  const { t, i18n } = useTranslation("classroom")
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 })
+  const percent = new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 2 })
+  const earned = Number(grade.earned_points)
+  const total = Number(grade.total_points)
+  return <Dialog>
+    <DialogTrigger render={<Button type="button" variant="success" className="w-fit" />}>
+      <HugeiconsIcon icon={CheckmarkCircle02Icon} data-icon="inline-start" aria-hidden="true" />
+      {t("viewGrade")}
+    </DialogTrigger>
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>{t("assessmentGrade")}</DialogTitle>
+        <DialogDescription>{activity.content.title} · {t("attempt")} {grade.number}</DialogDescription>
+      </DialogHeader>
+      <dl className="grid gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-2">
+        <div>
+          <dt className="text-sm text-muted-foreground">{t("pointsEarned")}</dt>
+          <dd className="text-2xl font-semibold tabular-nums">{number.format(earned)} / {number.format(total)}</dd>
+        </div>
+        {total > 0 ? <div>
+          <dt className="text-sm text-muted-foreground">{t("gradePercentage")}</dt>
+          <dd className="text-2xl font-semibold tabular-nums">{percent.format(earned / total)}</dd>
+        </div> : null}
+      </dl>
+    </DialogContent>
+  </Dialog>
 }
 
 export function ClassroomPage() {
@@ -197,7 +246,7 @@ export function ClassroomPage() {
   const [questionPage, setQuestionPage] = useState(0)
   const [tab, setTab] = useState("activities")
   const activities = useQuery({
-    queryKey: ["classroom", institutionId, groupId, activityPage, activityLimit],
+    queryKey: ["classroom", institutionId, groupId, activityPage, activityLimit, token],
     enabled: access.isSuccess && tab === "activities",
     queryFn: ({ signal }) =>
       api(
@@ -246,9 +295,178 @@ export function ClassroomPage() {
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
   if (access.isPending) return <p role="status">{t("loading")}</p>
   if (access.isError) return <p role="alert">{t("forbidden")}</p>
+  const renderActivity = (activity: Activity) => {
+    const attempt = activity.student_attempt
+    const submitted = !!attempt && ["submitted", "graded", "released"].includes(attempt.status)
+    const canStart = !submitted || attempt.number < activity.content.max_attempts
+    return (
+      <article key={activity.id} className={teacher ? panel : "grid gap-4 rounded-xl border bg-card p-4 sm:p-5"}>
+        <div className="flex flex-wrap justify-between gap-2">
+          <h2 className="text-lg font-medium">
+            {activity.content.title}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">{t(activity.content.kind)} · {t(activity.status)}</span>
+            {submitted ? <Badge variant="outline" className="border-success/35 bg-success/10 text-success">
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} aria-hidden="true" data-icon="inline-start" />
+              {t("assessmentSent")}
+            </Badge> : null}
+          </div>
+        </div>
+        {activity.content.description ? <p className="whitespace-pre-wrap">{activity.content.description}</p> : null}
+        {teacher && activity.content.kind === "exam" && (
+          <div><ExamPdfDialog institution={institutionId} activity={activity} token={token} /></div>
+        )}
+        {!teacher && activity.content.kind === "material" && (
+          <Attachments
+            institution={institutionId}
+            activity={activity.id}
+            token={token}
+            upload={false}
+          />
+        )}
+        <p className="whitespace-pre-wrap">
+          {activity.content.instructions}
+        </p>
+        <p className="text-sm">
+          {t("closes")}:{" "}
+          <time dateTime={activity.content.closes_at}>
+            {new Date(activity.content.closes_at).toLocaleString()}
+          </time>{" "}
+          · {t("points")}: {activity.content.points}
+        </p>
+        {activity.content.resources
+          .filter((resource) => /^https:\/\//i.test(resource))
+          .map((resource) => (
+            <a
+              key={resource}
+              href={resource}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all underline"
+            >
+              {resource}
+            </a>
+          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          {teacher && (
+            <Preview group={groupId}
+              institution={institutionId}
+              activity={activity.id}
+              token={token}
+            />
+          )}
+          {!!activity.content.rubric && (
+            <Dialog>
+              <DialogTrigger render={<Button type="button" variant="outline" />}>
+                {t("viewRubric")}
+              </DialogTrigger>
+              <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+                <DialogHeader><DialogTitle>{t("rubric")}</DialogTitle></DialogHeader>
+                <p className="whitespace-pre-wrap wrap-break-word text-sm">{activity.content.rubric}</p>
+              </DialogContent>
+            </Dialog>
+          )}
+          {teacher && activity.status !== "draft" ? <PublishedActivitySettings activity={activity} /> : null}
+          {teacher && activity.status === "draft" && <>
+            <Button
+              variant="outline"
+              onClick={() => setActivityMode("settings")}
+            >
+              <HugeiconsIcon icon={Settings01Icon} data-icon="inline-start" aria-hidden="true" />
+              {t("activityConfiguration")}
+            </Button>
+            {["practice", "quiz", "exam"].includes(activity.content.kind) && (
+              <Button variant="outline" onClick={() => setActivityMode("questions")}>
+                <HugeiconsIcon icon={BookOpen01Icon} data-icon="inline-start" aria-hidden="true" />
+                {t("viewActivityQuestions")}
+              </Button>
+            )}
+            <PendingButton pending={publish.isPending} pendingAction="publishing"
+
+              onClick={() => {
+                confirmation.ask(t("confirmPublish"), () => publish.mutate(activity.id))
+              }}
+            >
+              {t("publish")}
+            </PendingButton>
+          </>}
+        </div>
+        {teacher && (
+          <Attachments
+            institution={institutionId}
+            activity={activity.id}
+            token={token}
+            upload={
+              !!access.data?.storage_available &&
+              activity.status === "draft"
+            }
+          />
+        )}
+        {activity.status === "published" &&
+          ["exam", "quiz", "practice"].includes(
+            activity.content.kind
+          ) &&
+          !teacher && canStart && (
+            <PendingButton className="w-fit" pending={start.isPending && start.variables === activity.id}
+              disabled={start.isPending}
+
+              onClick={() => start.mutate(activity.id)}
+            >
+              {t(submitted ? "startAnotherAttempt" : "startResume")}
+            </PendingButton>
+          )}
+        {!teacher && start.isError && start.variables === activity.id && (
+          <p role="alert" className="text-sm text-destructive">
+            {start.error instanceof ApiError && start.error.status === 409
+              ? t(start.error.detail === "Outside assessment window" ? "assessmentOutsideWindow" : "assessmentUnavailable")
+              : t("requestError")}
+          </p>
+        )}
+        {activity.status === "published" &&
+          ["assignment", "project"].includes(
+            activity.content.kind
+          ) && (
+            <>
+              <WorkForm
+                institution={institutionId}
+                token={token}
+                activity={activity}
+                teacher={teacher}
+                storageAvailable={!!access.data?.storage_available}
+              />
+              <Submissions
+                institution={institutionId}
+                activity={activity.id}
+                token={token}
+                teacher={teacher}
+              />
+            </>
+          )}
+          {!teacher && activity.student_result ? <StudentGradeDialog activity={activity} grade={activity.student_result} /> : null}
+          {activity.status !== "draft" &&
+          ["exam", "quiz", "practice"].includes(
+            activity.content.kind
+          ) && (teacher ? (
+            <Link className={buttonVariants({ variant: "outline", className: "w-fit" })}
+              to={`${base}/classrooms/${groupId}/activities/${activity.id}/results`}>
+              {t("results")}
+            </Link>
+          ) : (
+            <ResultsList
+              institution={institutionId}
+              token={token}
+              activity={activity}
+              group={groupId}
+              teacher={teacher}
+            />
+          ))}
+      </article>
+    )
+  }
   return (
     <>
-      <PageHeading title={[access.data.subject_name, access.data.code].filter(Boolean).join(" · ") || t("classroom")} />
+      {teacher ? <PageHeading title={[access.data.subject_name, access.data.code].filter(Boolean).join(" · ") || t("classroom")} /> : <StudentCourseHeading name={access.data.subject_name || t("classroom")} code={access.data.code} />}
       {teacher && <nav className="flex flex-wrap gap-2" aria-label={t("sections")}>
           <Link className="inline-flex min-h-10 items-center rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted" to={`/institutions/${institutionId}/classrooms/${groupId}/attendance`}>{t("attendanceLink")}</Link>
           <Link className="inline-flex min-h-10 items-center rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted" to={`/institutions/${institutionId}/classrooms/${groupId}/grades`}>{t("gradebookLink")}</Link>
@@ -352,7 +570,27 @@ export function ClassroomPage() {
               }}
             />
           )}
-          {teacher && activityEdit === undefined ? (
+          {!teacher ? (
+            <StudentCourse
+              key={groupId}
+              endpoint={`${base}/classrooms/${groupId}/sessions`}
+              token={token}
+              activities={(activities.data ?? []).slice(0, activityLimit)}
+              pending={activities.isPending}
+              error={activities.isError}
+              renderActivity={renderActivity}
+              pagination={activityPage > 0 || (activities.data?.length ?? 0) > activityLimit ? (
+                <FilterPagination limit={activityLimit} page={activityPage + 1}
+                  pageSizes={[10, 20, 50]} loading={activities.isFetching}
+                  onLimitChange={limit => { setActivityLimit(limit); setActivityPage(0) }}
+                  hasPrevious={activityPage > 0}
+                  hasNext={(activities.data?.length ?? 0) > activityLimit}
+                  previous={() => setActivityPage(page => page - 1)}
+                  next={() => setActivityPage(page => page + 1)}
+                />
+              ) : null}
+            />
+          ) : activityEdit === undefined ? (
             <FilterLayout>
               <FilterHeading title={t("activities")} headingAs="h2">
                 <Button onClick={() => setActivityEdit(null)}>{t("newActivity")}</Button>
@@ -408,160 +646,15 @@ export function ClassroomPage() {
             <p>{t("emptyActivities")}</p>
           ) : (
             <div className="flex flex-col gap-5">
-              {(activityEdit ? [activityEdit] : activities.data ?? []).slice(0, activityLimit).map((activity) => (
-                <article key={activity.id} className={panel}>
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <h2 className="text-lg font-medium">
-                      {activity.content.title}
-                    </h2>
-                    <span className="text-sm text-muted-foreground">
-                      {t(activity.content.kind)} · {t(activity.status)}
-                    </span>
-                  </div>
-                  <p className="whitespace-pre-wrap">
-                    {activity.content.description}
-                  </p>
-                  {teacher && activity.content.kind === "exam" && (
-                    <div><ExamPdfDialog institution={institutionId} activity={activity} token={token} /></div>
-                  )}
-                  {!teacher && activity.content.kind === "material" && (
-                    <Attachments
-                      institution={institutionId}
-                      activity={activity.id}
-                      token={token}
-                      upload={false}
-                    />
-                  )}
-                  <p className="whitespace-pre-wrap">
-                    {activity.content.instructions}
-                  </p>
-                  <p className="text-sm">
-                    {t("closes")}:{" "}
-                    <time dateTime={activity.content.closes_at}>
-                      {new Date(activity.content.closes_at).toLocaleString()}
-                    </time>{" "}
-                    · {t("points")}: {activity.content.points}
-                  </p>
-                  {activity.content.resources
-                    .filter((resource) => /^https:\/\//i.test(resource))
-                    .map((resource) => (
-                      <a
-                        key={resource}
-                        href={resource}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="break-all underline"
-                      >
-                        {resource}
-                      </a>
-                    ))}
-                  <div className="flex flex-wrap items-center gap-3">
-                    {teacher && (
-                      <Preview group={groupId}
-                        institution={institutionId}
-                        activity={activity.id}
-                        token={token}
-                      />
-                    )}
-                    {!!activity.content.rubric && (
-                      <Dialog>
-                        <DialogTrigger render={<Button type="button" variant="outline" />}>
-                          {t("viewRubric")}
-                        </DialogTrigger>
-                        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
-                          <DialogHeader><DialogTitle>{t("rubric")}</DialogTitle></DialogHeader>
-                          <p className="whitespace-pre-wrap wrap-break-word text-sm">{activity.content.rubric}</p>
-                        </DialogContent>
-                      </Dialog>
-                    )}
-                    {teacher && activity.status === "draft" && <>
-                      <Button
-                        variant="outline"
-                        onClick={() => setActivityMode("settings")}
-                      >
-                        <HugeiconsIcon icon={Settings01Icon} data-icon="inline-start" aria-hidden="true" />
-                        {t("activityConfiguration")}
-                      </Button>
-                      {["practice", "quiz", "exam"].includes(activity.content.kind) && (
-                        <Button variant="outline" onClick={() => setActivityMode("questions")}>
-                          <HugeiconsIcon icon={BookOpen01Icon} data-icon="inline-start" aria-hidden="true" />
-                          {t("viewActivityQuestions")}
-                        </Button>
-                      )}
-                      <PendingButton pending={publish.isPending} pendingAction="publishing"
-
-                        onClick={() => {
-                          confirmation.ask(t("confirmPublish"), () => publish.mutate(activity.id))
-                        }}
-                      >
-                        {t("publish")}
-                      </PendingButton>
-                    </>}
-                  </div>
-                  {teacher && (
-                    <Attachments
-                      institution={institutionId}
-                      activity={activity.id}
-                      token={token}
-                      upload={
-                        !!access.data?.storage_available &&
-                        activity.status === "draft"
-                      }
-                    />
-                  )}
-                  {activity.status === "published" &&
-                    ["exam", "quiz", "practice"].includes(
-                      activity.content.kind
-                    ) &&
-                    !teacher && (
-                      <PendingButton pending={start.isPending}
-
-                        onClick={() => start.mutate(activity.id)}
-                      >
-                        {t("startResume")}
-                      </PendingButton>
-                    )}
-                  {activity.status === "published" &&
-                    ["assignment", "project"].includes(
-                      activity.content.kind
-                    ) && (
-                      <>
-                        <WorkForm
-                          institution={institutionId}
-                          token={token}
-                          activity={activity}
-                          teacher={teacher}
-                          storageAvailable={!!access.data?.storage_available}
-                        />
-                        <Submissions
-                          institution={institutionId}
-                          activity={activity.id}
-                          token={token}
-                          teacher={teacher}
-                        />
-                      </>
-                    )}
-                  {activity.status !== "draft" &&
-                    ["exam", "quiz", "practice"].includes(
-                      activity.content.kind
-                    ) && (
-                      <ResultsList
-                        institution={institutionId}
-                        token={token}
-                        activity={activity}
-                        group={groupId}
-                      />
-                    )}
-                </article>
-              ))}
+              {(activityEdit ? [activityEdit] : activities.data ?? []).slice(0, activityLimit).map(renderActivity)}
             </div>
           )}
-          {(publish.isError || start.isError) && (
+          {publish.isError && (
             <p role="alert">{t("requestError")}</p>
           )}
         </>
       )}
-      {tab !== "ai" && tab !== "students" && tab !== "references" && (tab !== "activities" || !teacher) && (
+      {teacher && tab === "questions" && (
         <nav
           aria-label={t("pagination")}
           className="flex flex-wrap items-center gap-3"

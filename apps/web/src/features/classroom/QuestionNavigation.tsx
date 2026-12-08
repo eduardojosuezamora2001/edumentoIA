@@ -7,32 +7,42 @@ import { Button } from "@workspace/ui/components/button"
 import { api, ApiError } from "../../services/http"
 import type { QuestionMedia } from "../../services/classroom"
 
+export type QuestionResult = "correct" | "incorrect" | "partial"
+const resultVariant = { correct: "success", incorrect: "destructive", partial: "warning" } as const
+
 export function NumberNav({
   count,
   current,
   select,
   status,
+  answered,
+  result,
   sections,
 }: {
   count: number
   current: number
   select: (position: number) => void
   status?: (position: number) => "pending" | "ready"
+  answered?: (position: number) => boolean
+  result?: (position: number) => QuestionResult
   sections?: readonly { label: string; count: number }[]
 }) {
   const { t } = useTranslation("classroom")
   function buttons(start: number, length: number) {
     return Array.from({ length }, (_, offset) => {
       const i = start + offset
+      const complete = answered?.(i) ?? false
+      const outcome = result?.(i)
+      const draft = status?.(i)
       return (
         <Button
           type="button"
           key={i}
           size="sm"
           aria-current={current === i ? "step" : undefined}
-          aria-label={t(status ? (status(i) === "pending" ? "pendingQuestionNumber" : "readyQuestionNumber") : "questionNumber", { number: i + 1 })}
-          variant={status ? (status(i) === "pending" ? "warning" : "success") : current === i ? "default" : "outline"}
-          className={status && current === i ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined}
+          aria-label={t(outcome ? "reviewQuestionNumber" : complete ? "answeredQuestionNumber" : draft ? (draft === "pending" ? "pendingQuestionNumber" : "readyQuestionNumber") : "questionNumber", { number: i + 1, result: outcome ? t(`reviewResult_${outcome}`) : undefined })}
+          variant={outcome ? resultVariant[outcome] : complete ? "success" : draft ? (draft === "pending" ? "warning" : "success") : current === i && !answered ? "default" : "outline"}
+          className={(status || answered || result) && current === i ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined}
           onClick={() => select(i)}
         >
           {i + 1}

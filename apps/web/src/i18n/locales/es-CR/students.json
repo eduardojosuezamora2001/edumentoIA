@@ -1,4 +1,13 @@
 {
+  "gradeActivityType": "Tipo de actividad",
+  "gradeAllTypes": "Todos los tipos",
+  "gradeEarned": "Nota obtenida",
+  "gradeNoMatches": "No hay notas publicadas para este tipo de actividad.",
+  "guardianViewAnswers": "Ver respuestas",
+  "guardianAnswersUnavailable": "No se pudieron consultar las respuestas de esta actividad.",
+  "guardianUnanswered": "Sin respuesta",
+  "guardianNoWrittenSubmission": "No hay una entrega escrita disponible.",
+  "assessmentGrades": "Resultados de evaluaciones del aula",
   "familyClassSearch": "Buscar por aula, materia o docente",
   "familyClassTeachers": "Docentes",
   "familyClassNoTeacher": "Sin docente asignado",

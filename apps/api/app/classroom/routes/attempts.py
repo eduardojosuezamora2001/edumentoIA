@@ -7,7 +7,9 @@ from app.classroom import models as m
 from app.classroom import schemas as s
 from app.classroom import service
 from app.classroom.policies import group_access
-from app.classroom.routes.dependencies import Session, User
+from app.classroom.routes.dependencies import Limit, Offset, Session, User
+from app.identity_access.models import Profile
+from app.students.models import StudentInstitutionRecord
 
 router = APIRouter()
 
@@ -21,7 +23,12 @@ async def start_attempt(
 
 @router.get("/activities/{activity_id}/attempts")
 async def attempts(
-    institution_id: uuid.UUID, activity_id: uuid.UUID, session: Session, user: User
+    institution_id: uuid.UUID,
+    activity_id: uuid.UUID,
+    session: Session,
+    user: User,
+    limit: Limit = 100,
+    offset: Offset = 0,
 ):
     activity = await service.required(session, m.Activity, institution_id, activity_id)
     teacher = await group_access(session, user.id, institution_id, activity.group_id)
@@ -31,17 +38,36 @@ async def attempts(
             m.Attempt.activity_id == activity_id,
             m.Attempt.institution_id == institution_id,
         )
-        .order_by(m.Attempt.started_at)
-        .limit(100)
+        .order_by(m.Attempt.started_at, m.Attempt.id)
+        .limit(limit)
+        .offset(offset)
     )
     if not teacher:
         query = query.where(m.Attempt.student_id == user.id)
+    else:
+        query = (
+            query.outerjoin(
+                StudentInstitutionRecord,
+                (StudentInstitutionRecord.institution_id == m.Attempt.institution_id)
+                & (StudentInstitutionRecord.linked_user_id == m.Attempt.student_id),
+            )
+            .outerjoin(Profile, Profile.id == m.Attempt.student_id)
+            .add_columns(
+                StudentInstitutionRecord.display_name.label("record_name"),
+                Profile.display_name.label("profile_name"),
+            )
+        )
     return [
         {
             "id": item.id,
             "student_id": item.student_id,
             "number": item.number,
             "status": item.status,
+            **(
+                {"student_name": item.record_name or item.profile_name}
+                if teacher
+                else {}
+            ),
         }
         for item in (await session.execute(query)).all()
     ]

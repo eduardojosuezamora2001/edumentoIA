@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.academic.models import (
     Group,
+    Level,
     Offering,
     ProgramSubject,
     Subject,
@@ -94,11 +95,19 @@ async def classrooms(institution_id: uuid.UUID, session: Session, user: User):
 
     rows = (
         await session.execute(
-            select(Group, Subject.name)
+            select(
+                Group,
+                Subject.name,
+                Subject.id,
+                Group.id.in_(teacher_groups),
+                Level.id,
+                Level.name,
+            )
             .join(Institution, Institution.id == Group.institution_id)
             .join(Offering, Offering.id == Group.offering_id)
             .join(ProgramSubject, ProgramSubject.id == Offering.program_subject_id)
             .join(Subject, Subject.id == ProgramSubject.subject_id)
+            .outerjoin(Level, Level.id == ProgramSubject.level_id)
             .where(
                 Institution.status == "active",
                 Group.institution_id == institution_id,
@@ -110,8 +119,16 @@ async def classrooms(institution_id: uuid.UUID, session: Session, user: User):
         )
     ).all()
     return [
-        {"id": row.id, "code": row.code, "subject_name": subject}
-        for row, subject in rows
+        {
+            "id": row.id,
+            "code": row.code,
+            "subject_name": subject,
+            "subject_id": subject_id,
+            "teacher": teacher,
+            "level_id": level_id,
+            "level_name": level_name,
+        }
+        for row, subject, subject_id, teacher, level_id, level_name in rows
     ]
 
 

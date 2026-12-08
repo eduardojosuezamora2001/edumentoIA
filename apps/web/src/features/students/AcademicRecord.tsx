@@ -5,6 +5,7 @@ import { z } from "zod"
 import { StatusBadge } from "../../components/StatusBadge"
 import { ApiError } from "../../services/http"
 import { ClassroomDirectory } from "../classroom/ClassroomDirectory"
+import { GuardianGrades } from "./GuardianGrades"
 
 const enrollment = z.object({
   group_id: z.guid(), group: z.string(), period: z.string(), year: z.number(), status: z.string(),
@@ -22,8 +23,14 @@ export const academicRecordSchema = z.object({
   attendance: z.array(z.object({ occurs_on: z.string(), status: z.enum(["present", "absent", "late"]), justified: z.boolean() })),
   grades: z.array(z.object({
     group_id: z.guid(), activity_id: z.guid(), activity_title: z.string(),
+    kind: z.string().default(""),
     points: z.coerce.string(), max_points: z.coerce.string(), recorded_at: z.string(),
   })),
+  assessment_grades: z.array(z.object({
+    activity_id: z.guid(), activity_title: z.string(), group_id: z.guid(),
+    kind: z.string().default(""),
+    attempt_number: z.number(), points: z.coerce.string(), max_points: z.coerce.string(),
+  })).default([]),
   conduct: z.array(z.object({
     id: z.guid(), occurred_at: z.string(), category: z.string(), description: z.string(),
     proposed_action: z.string().nullable(), reference_points: z.number(),
@@ -108,7 +115,7 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
       {!record.activities.length && <p className="text-sm text-muted-foreground">{t("recordEmpty")}</p>}
     </RecordSection>}
     <RecordSection tabbed={family} value="grades" label={t("grades")}>
-      {!canViewGrades ? <p>{t("gradesNotGranted")}</p> : <>
+      {!canViewGrades ? <p>{t("gradesNotGranted")}</p> : family ? <GuardianGrades key={record.record_id} record={record} /> : <>
         <ul className="divide-y">{record.grades.map(row => <li key={`${row.activity_id}/${row.recorded_at}`} className="py-2 text-sm">
           {row.activity_title} · {groups.get(row.group_id)} · {date(row.recorded_at)} · {row.points} / {row.max_points}
         </li>)}</ul>
