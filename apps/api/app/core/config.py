@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     ai_output_cost_per_million_usd: Decimal | None = Field(default=None, ge=0)
     monitoring_event_retention_days: int | None = Field(default=None, ge=1, le=3650)
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    # Base URL of the n8n webhooks, e.g. http://localhost:5678/webhook. Optional.
+    n8n_webhook_base_url: str | None = None
 
     @model_validator(mode="after")
     def validate_cors_origins(self) -> Self:

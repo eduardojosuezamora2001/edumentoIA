@@ -22,6 +22,7 @@ from app.health.router import router as health_router
 from app.identity_access.browser import browser_origin, cookie_name
 from app.identity_access.browser import router as browser_router
 from app.insights.router import router as insights_router
+from app.n8n.router import router as n8n_router
 from app.reports.router import router as reports_router
 from app.students import models as student_models  # noqa: F401
 from app.students.enrollment_admission import router as enrollment_admission_router
@@ -115,6 +116,7 @@ def create_app() -> FastAPI:
     api.include_router(gradebook_router)
     api.include_router(reports_router)
     api.include_router(insights_router)
+    api.include_router(n8n_router)
     return api
 
 
