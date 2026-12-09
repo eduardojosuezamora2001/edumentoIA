@@ -19,7 +19,8 @@ import { Input } from "@workspace/ui/components/input"
 import { useAuth } from "../auth/provider"
 import { api, ApiError } from "../../services/http"
 import { CatalogDocumentScope, Choice } from "./CatalogScopeFields"
-import { catalogCycles, catalogItem, catalogRegulation, post, scopeGrades } from "./catalog-contract"
+import { catalogCycles, catalogItem, catalogRegulation, planningIndexPending, post, scopeGrades } from "./catalog-contract"
+import { PlanningAnalysis } from "./PlanningAnalysis"
 
 function catalogCreateError(error: unknown) {
   return error instanceof ApiError && error.status === 409 && error.detail === "Catalog code already exists"
@@ -201,6 +202,7 @@ function CreateCatalogItem({ ready, path, token, cycles: cyclesList, canPublish,
         ...item,
         evidence_ref: String(form.get("evidence")),
         level_position: String(form.get("position")),
+        analyze_pdf: String(form.has("analyze_pdf")),
       })
       if (cycle) query.set("cycle_code", cycle)
       if (grade) query.set("grade_position", grade)
@@ -282,7 +284,13 @@ function CreateCatalogItem({ ready, path, token, cycles: cyclesList, canPublish,
             </label>
           )}
           {scope.attach && canPublish && (
-            <RegulationFields scopeKey={[scope.cycle, scope.grade].join(":")} grades={documentGrades} />
+            <>
+              <RegulationFields scopeKey={[scope.cycle, scope.grade].join(":")} grades={documentGrades} />
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="analyze_pdf" defaultChecked />
+                {t("planningAnalysis.autoStart")}
+              </label>
+            </>
           )}
           <PendingButton pending={create.isPending} pendingAction="saving"
             type="submit"
@@ -372,6 +380,7 @@ function CatalogItem({ path, item, token, canPublish, cycles, catalogKey }: {
           <TabsList variant="line" aria-label={t("organizationCatalog")}>
             <TabsTrigger value="details">{t("catalogItemDetails")}</TabsTrigger>
             <TabsTrigger value="regulation">{t("catalogPlanning")}</TabsTrigger>
+            <TabsTrigger value="analysis">{t("planningAnalysis.tab")}</TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="details" keepMounted>
@@ -406,6 +415,9 @@ function CatalogItem({ path, item, token, canPublish, cycles, catalogKey }: {
         <TabsContent value="regulation">
           <Regulations endpoint={endpoint + "/regulations"} token={token} canPublish={canPublish} grades={grades} code={item.code} />
         </TabsContent>
+        <TabsContent value="analysis">
+          <PlanningAnalysis endpoint={endpoint + "/regulations"} token={token} canPublish={canPublish} />
+        </TabsContent>
       </Tabs>
       {confirmation.dialog}
     </DialogContent>
@@ -424,7 +436,8 @@ function Regulations({ endpoint, token, canPublish, grades, code }: {
   const key = ["catalog-regulations", endpoint, token]
   const history = useQuery({
     queryKey: key,
-    queryFn: () => api(endpoint, token, z.array(catalogRegulation)),
+    queryFn: ({ signal }) => api(endpoint, token, z.array(catalogRegulation), { signal }),
+    refetchInterval: query => planningIndexPending(query.state.data?.[0]?.index_status) ? 5000 : false,
   })
   const open = useMutation({
     mutationFn: (id: string) => api(`${endpoint}/${id}/source`, token, z.object({ url: z.url() })),
@@ -437,6 +450,7 @@ function Regulations({ endpoint, token, canPublish, grades, code }: {
     setEditing(false)
     return Promise.all([
       cache.invalidateQueries({ queryKey: key }),
+      cache.invalidateQueries({ queryKey: ["catalog-planning-analysis", endpoint, token] }),
       cache.invalidateQueries({ queryKey: ["catalog-classroom-reference"] }),
       cache.invalidateQueries({ queryKey: ["adopted-regulation"] }),
     ])
@@ -500,6 +514,7 @@ function Regulations({ endpoint, token, canPublish, grades, code }: {
                 ? ` · ${t("catalogGradeName", { grade: active.level_position })}`
                 : grades.length ? ` · ${t("catalogWholeCycle")}` : ""}</p>
               <h3 className="mt-1 break-words text-base font-semibold">{code}</h3>
+              <p role="status" className="mt-2 text-sm text-muted-foreground">{t(`planningIndex.${active.index_status}`)}</p>
             </div>
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{t("catalogEvidence")}</p>

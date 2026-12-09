@@ -983,6 +983,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/exam-guideline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Institution Guideline */
+        get: operations["institution_guideline_api_v1_institutions__institution_id__classrooms__group_id__exam_guideline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/exam-guideline/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Institution Guideline Source */
+        get: operations["institution_guideline_source_api_v1_institutions__institution_id__classrooms__group_id__exam_guideline_source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/classrooms/{group_id}/participants": {
         parameters: {
             query?: never;
@@ -1011,6 +1045,23 @@ export interface paths {
         put?: never;
         /** Generate Questions */
         post: operations["generate_questions_api_v1_institutions__institution_id__classrooms__group_id__question_generations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/question-generations/from-planning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate From Planning */
+        post: operations["generate_from_planning_api_v1_institutions__institution_id__classrooms__group_id__question_generations_from_planning_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3269,6 +3320,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/academic-catalog/{item_id}/regulations/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Planning Analysis */
+        get: operations["planning_analysis_api_v1_organizations__organization_id__academic_catalog__item_id__regulations_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/academic-catalog/{item_id}/regulations/{level_position}": {
         parameters: {
             query?: never;
@@ -3303,6 +3371,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/academic-catalog/{item_id}/regulations/{publication_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue Planning Analysis */
+        post: operations["queue_planning_analysis_api_v1_organizations__organization_id__academic_catalog__item_id__regulations__publication_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/academic-catalog/{item_id}/regulations/{publication_id}/source": {
         parameters: {
             query?: never;
@@ -3312,6 +3397,41 @@ export interface paths {
         };
         /** Regulation Source */
         get: operations["regulation_source_api_v1_organizations__organization_id__academic_catalog__item_id__regulations__publication_id__source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/academic-guidelines/exam": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Organization Guideline */
+        get: operations["read_organization_guideline_api_v1_organizations__organization_id__academic_guidelines_exam_get"];
+        put?: never;
+        /** Publish Organization Guideline */
+        post: operations["publish_organization_guideline_api_v1_organizations__organization_id__academic_guidelines_exam_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/academic-guidelines/exam/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Organization Guideline Source */
+        get: operations["organization_guideline_source_api_v1_organizations__organization_id__academic_guidelines_exam_source_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3714,10 +3834,10 @@ export interface components {
         };
         /** AcademicRecordOut */
         AcademicRecordOut: {
-            /** Assessment Grades */
-            assessment_grades?: components["schemas"]["AssessmentGradeOut"][];
             /** Activities */
             activities: components["schemas"]["LinkedActivityOut"][];
+            /** Assessment Grades */
+            assessment_grades?: components["schemas"]["AssessmentGradeOut"][];
             /** Attendance */
             attendance: components["schemas"]["LinkedAttendanceOut"][];
             /** Conduct */
@@ -3969,13 +4089,19 @@ export interface components {
         };
         /** AssessmentGradeOut */
         AssessmentGradeOut: {
-            /** Activity Id */
+            /**
+             * Activity Id
+             * Format: uuid
+             */
             activity_id: string;
             /** Activity Title */
             activity_title: string;
             /** Attempt Number */
             attempt_number: number;
-            /** Group Id */
+            /**
+             * Group Id
+             * Format: uuid
+             */
             group_id: string;
             /** Kind */
             kind: string;
@@ -4444,6 +4570,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Index Status
+             * @enum {string}
+             */
+            index_status: "deferred" | "queued" | "running" | "ready" | "needs_review" | "failed";
             /** Level Position */
             level_position: number;
             /** Number */
@@ -5443,7 +5574,9 @@ export interface components {
         /** GuardianAnswerOut */
         GuardianAnswerOut: {
             /** Answer */
-            answer: string | string[] | { [key: string]: string } | null;
+            answer: string | string[] | {
+                [key: string]: string;
+            } | null;
             /** Earned Points */
             earned_points: string;
             /**
@@ -5458,7 +5591,9 @@ export interface components {
             /** Max Points */
             max_points: string;
             /** Options */
-            options: { [key: string]: string }[];
+            options: {
+                [key: string]: string;
+            }[];
             /** Prompt */
             prompt: string;
             /** Right */
@@ -5533,6 +5668,27 @@ export interface components {
             /** Relationship Type */
             relationship_type: string;
         };
+        /** GuidelineOut */
+        GuidelineOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Size */
+            size: number;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -5604,6 +5760,12 @@ export interface components {
             items: components["schemas"]["InstitutionDirectoryItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** InstitutionGuidelineOut */
+        InstitutionGuidelineOut: {
+            guideline: components["schemas"]["GuidelineOut"] | null;
+            /** Required */
+            required: boolean;
         };
         /** InstitutionIn */
         InstitutionIn: {
@@ -6134,6 +6296,16 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** PlanningAnalysisOut */
+        PlanningAnalysisOut: {
+            regulation: components["schemas"]["CatalogRegulationOut"] | null;
+            /** Summaries */
+            summaries: {
+                [key: string]: string[];
+            };
+            /** Summary Status */
+            summary_status?: ("pending" | "ready" | "failed") | null;
+        };
         /** PlatformCapabilitiesOut */
         PlatformCapabilitiesOut: {
             /** Can Verify Organizations */
@@ -6287,8 +6459,10 @@ export interface components {
              * Format: uuid
              */
             group_id: string;
-            /** Kind */
-            /** @default  */
+            /**
+             * Kind
+             * @default
+             */
             kind: string;
             /** Max Points */
             max_points: string;
@@ -8228,43 +8402,6 @@ export interface operations {
             };
         };
     };
-    teacher_library_questions_api_v1_institutions__institution_id__teacher_library_questions_get: {
-        parameters: {
-            query?: {
-                subject_id?: string | null;
-                level_id?: string | null;
-                created_on?: string | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                institution_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     update_schedule_template_api_v1_institutions__institution_id__academic_catalog_schedule_template_put: {
         parameters: {
             query?: never;
@@ -9827,6 +9964,70 @@ export interface operations {
             };
         };
     };
+    institution_guideline_api_v1_institutions__institution_id__classrooms__group_id__exam_guideline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionGuidelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    institution_guideline_source_api_v1_institutions__institution_id__classrooms__group_id__exam_guideline_source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     participant_api_v1_institutions__institution_id__classrooms__group_id__participants_put: {
         parameters: {
             query?: never;
@@ -9876,6 +10077,89 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GenerationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_from_planning_api_v1_institutions__institution_id__classrooms__group_id__question_generations_from_planning_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Activity Kind */
+                    activity_kind?: ("exam" | "quiz" | "assignment" | "project") | null;
+                    /**
+                     * Count
+                     * @default 3
+                     */
+                    count?: number;
+                    /**
+                     * Difficulty
+                     * @default medium
+                     * @enum {string}
+                     */
+                    difficulty?: "easy" | "medium" | "hard";
+                    /** Files */
+                    files?: {
+                        /** Name */
+                        name: string;
+                        /** Pdf Base64 */
+                        pdf_base64: string;
+                    }[];
+                    /** Kind */
+                    kind?: ("single" | "multiple" | "matching" | "short" | "essay") | null;
+                    /**
+                     * Language
+                     * @default es-CR
+                     * @enum {string}
+                     */
+                    language?: "es-CR" | "en";
+                    /**
+                     * Output Format
+                     * @default questionnaire
+                     * @enum {string}
+                     */
+                    output_format?: "questionnaire" | "document";
+                    /**
+                     * Planning Id
+                     * Format: uuid
+                     */
+                    planning_id: string;
+                    /**
+                     * Request Id
+                     * Format: uuid
+                     */
+                    request_id: string;
+                    /** Topic */
+                    topic: string;
+                };
             };
         };
         responses: {
@@ -10482,7 +10766,9 @@ export interface operations {
     };
     chat_api_v1_institutions__institution_id__curriculum_chat_post: {
         parameters: {
-            query?: never;
+            query?: {
+                structured_classification?: boolean;
+            };
             header?: never;
             path: {
                 institution_id: string;
@@ -10908,7 +11194,9 @@ export interface operations {
     };
     generate_plan_api_v1_institutions__institution_id__curriculum_plans_post: {
         parameters: {
-            query?: never;
+            query?: {
+                structured_classification?: boolean;
+            };
             header?: never;
             path: {
                 institution_id: string;
@@ -14434,6 +14722,43 @@ export interface operations {
             };
         };
     };
+    teacher_library_questions_api_v1_institutions__institution_id__teacher_library_questions_get: {
+        parameters: {
+            query?: {
+                subject_id?: string | null;
+                level_id?: string | null;
+                created_on?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_context_api_v1_me_context_get: {
         parameters: {
             query?: never;
@@ -14853,6 +15178,7 @@ export interface operations {
                 grade_position?: number | null;
                 evidence_ref: string;
                 level_position: number;
+                analyze_pdf?: boolean;
             };
             header?: never;
             path: {
@@ -15050,6 +15376,38 @@ export interface operations {
             };
         };
     };
+    planning_analysis_api_v1_organizations__organization_id__academic_catalog__item_id__regulations_analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningAnalysisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     publish_regulation_api_v1_organizations__organization_id__academic_catalog__item_id__regulations__level_position__post: {
         parameters: {
             query: {
@@ -15123,6 +15481,39 @@ export interface operations {
             };
         };
     };
+    queue_planning_analysis_api_v1_organizations__organization_id__academic_catalog__item_id__regulations__publication_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                item_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRegulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     regulation_source_api_v1_organizations__organization_id__academic_catalog__item_id__regulations__publication_id__source_get: {
         parameters: {
             query?: never;
@@ -15143,6 +15534,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_organization_guideline_api_v1_organizations__organization_id__academic_guidelines_exam_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuidelineOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_organization_guideline_api_v1_organizations__organization_id__academic_guidelines_exam_post: {
+        parameters: {
+            query: {
+                title: string;
+                source_url: string;
+            };
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuidelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    organization_guideline_source_api_v1_organizations__organization_id__academic_guidelines_exam_source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

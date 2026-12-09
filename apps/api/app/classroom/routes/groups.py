@@ -154,10 +154,7 @@ async def access(
         "subject_name": subject_name,
         "subject_id": subject_id,
         "ai_available": bool(
-            get_settings().ai_api_url
-            and get_settings().ai_chat_model
-            and get_settings().ai_embedding_model
-            and (get_settings().ai_embedding_api_url or get_settings().ai_api_url)
+            get_settings().ai_api_url and get_settings().ai_chat_model
         ),
         "storage_available": bool(get_settings().supabase_storage_secret_key),
     }

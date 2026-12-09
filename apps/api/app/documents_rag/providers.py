@@ -1,6 +1,7 @@
 import json
 import math
 from typing import Protocol
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import HTTPException
@@ -17,6 +18,9 @@ class AIProvider(Protocol):
 class CompatibleProvider:
     """Real HTTP adapter for the configured OpenAI-compatible API; no fallback fake."""
 
+    def __init__(self, *, structured_classification: bool = False):
+        self.structured_classification = structured_classification
+
     async def request(self, path: str, body: dict) -> dict:
         settings = get_settings()
         embedding = path == "embeddings"
@@ -30,10 +34,8 @@ class CompatibleProvider:
             if embedding
             else settings.ai_api_key
         )
-        if (
-            not base_url
-            or not settings.ai_chat_model
-            or not settings.ai_embedding_model
+        if not base_url or not (
+            settings.ai_embedding_model if embedding else settings.ai_chat_model
         ):
             raise HTTPException(503, "AI provider is not configured")
         headers = (
@@ -77,10 +79,20 @@ class CompatibleProvider:
             raise HTTPException(502, "Invalid embeddings from provider") from exc
 
     async def generate(self, system: str, user: str) -> tuple[dict, dict]:
+        settings = get_settings()
+        deepseek_classification = (
+            self.structured_classification
+            and urlsplit(settings.ai_api_url or "").hostname == "api.deepseek.com"
+        )
         response = await self.request(
             "chat/completions",
             {
-                "model": get_settings().ai_chat_model,
+                "model": settings.ai_chat_model,
+                **(
+                    {"thinking": {"type": "disabled"}}
+                    if deepseek_classification
+                    else {}
+                ),
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
@@ -98,5 +110,5 @@ class CompatibleProvider:
             raise HTTPException(502, "Invalid JSON from AI provider") from exc
 
 
-def get_provider() -> AIProvider:
-    return CompatibleProvider()
+def get_provider(*, structured_classification: bool = False) -> AIProvider:
+    return CompatibleProvider(structured_classification=structured_classification)

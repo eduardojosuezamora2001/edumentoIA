@@ -100,7 +100,7 @@ function SearchDirectory<T extends { id: string; name: string }>({ path, token, 
         loading={valid && query.isFetching}
         onLimitChange={value => { setLimit(value); setPage(1) }}
         hasPrevious={page > 1}
-        hasNext={!!query.data && query.data.length > limit && offset + limit <= 10000}
+        hasNext={(query.data?.items.length ?? 0) > limit && offset + limit <= 10000}
         previous={() => setPage(page - 1)}
         next={() => setPage(page + 1)}
       />

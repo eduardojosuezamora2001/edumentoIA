@@ -24,7 +24,19 @@ test("searches the authorized student directory and opens a center schedule in r
       attendance: [], grades: [{ group_id: id, title: "Final exam", points: "8", max_points: "10" }],
     })
     expect(searchParams.get("search")).toBe("Mar")
-    return Response.json([{ id, name: "María Demo", center: "Demo center" }], { headers: { "X-Total-Count": "61" } })
+    const offset = Number(searchParams.get("offset"))
+    const limit = Number(searchParams.get("limit"))
+    return Response.json(
+      Array.from({ length: Math.min(limit, 61 - offset) }, (_, index) => {
+        const position = offset + index
+        return {
+          id: id.slice(0, -12) + position.toString(16).padStart(12, "0"),
+          name: position === 0 ? "María Demo" : `María Demo ${position + 1}`,
+          center: "Demo center",
+        }
+      }),
+      { headers: { "X-Total-Count": "61" } },
+    )
   })
   vi.stubGlobal("fetch", fetchMock)
   render(<QueryClientProvider client={new QueryClient()}>
@@ -44,7 +56,11 @@ test("searches the authorized student directory and opens a center schedule in r
   expect(fetchMock).toHaveBeenCalledTimes(calls)
   fireEvent.change(search, { target: { value: "Mar" } })
   expect(await screen.findByText("Page 1 / 3")).toBeTruthy()
-  fireEvent.click(await screen.findByRole("button", { name: /María Demo/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Next" }))
+  expect(await screen.findByText("Page 2 / 3")).toBeTruthy()
+  expect(await screen.findByRole("button", { name: /María Demo 31/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }))
+  fireEvent.click(await screen.findByText("María Demo", { exact: true }))
   const profile = within(await screen.findByRole("dialog", { name: "María Demo" }))
   expect(await profile.findByRole("tab", { name: i18n.t("common:overview"), selected: true })).toBeTruthy()
   fireEvent.click(profile.getByRole("tab", { name: i18n.t("common:oversightGrades") }))

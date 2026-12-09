@@ -33,6 +33,7 @@ const AdminPage = lazy(() => import("../features/institutional/AdminPage").then(
 const InstitutionCatalog = lazy(() => import("../features/academic/InstitutionCatalog").then((module) => ({ default: module.InstitutionCatalog })))
 const AcademicOversight = lazy(() => import("../features/academic/AcademicOversight").then((module) => ({ default: module.AcademicOversight })))
 const OrganizationCatalog = lazy(() => import("../features/academic/OrganizationCatalog").then((module) => ({ default: module.OrganizationCatalog })))
+const OrganizationExamGuidelinePage = lazy(() => import("../features/academic/OrganizationExamGuidelinePage").then((module) => ({ default: module.OrganizationExamGuidelinePage })))
 const CreateClassroomPage = lazy(() => import("../features/classroom/CreateClassroomPage").then((module) => ({ default: module.CreateClassroomPage })))
 const AttendancePage = lazy(() => import("../features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })))
 const GuardianStudentsPage = lazy(() => import("../features/students/GuardianStudentsPage").then((module) => ({ default: module.GuardianStudentsPage })))
@@ -69,6 +70,7 @@ function AuthenticatedRoutes() {
             <Route path="/organizations/:organizationId/regional-directorates/:regionId" element={<RegionalDirectoratePage />} />
             <Route path="/organizations/:organizationId/unassigned-institutions" element={<OrganizationPage unassigned />} />
             <Route path="/organizations/:organizationId/academic-catalog" element={<OrganizationCatalog />} />
+            <Route path="/organizations/:organizationId/academic-guidelines/exam" element={<OrganizationExamGuidelinePage />} />
             <Route path="/organizations/:organizationId/academic-oversight" element={<AcademicOversight />} />
             <Route path="/institutions" element={<InstitutionDirectoryPage />} />
             <Route path="/institutions/:institutionId" element={<InstitutionPage />} />

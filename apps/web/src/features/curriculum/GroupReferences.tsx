@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { PendingButton } from "../../components/PendingButton"
 import { useTranslation } from "react-i18next"
@@ -6,7 +6,7 @@ import { Button } from "@workspace/ui/components/button"
 import { z } from "zod"
 import { catalogItem, catalogRegulation, catalogSource } from "../academic/catalog-contract"
 import { api } from "../../services/http"
-import { groupReferences, openSource } from "../../services/curriculum"
+import { downloadClassroomPlanning, groupReferences, officialReferenceUrl, openSource } from "../../services/curriculum"
 
 export function GroupReferences({ institution, group, token, officialOnly = false }: {
   institution: string
@@ -33,22 +33,9 @@ export function GroupReferences({ institution, group, token, officialOnly = fals
   })
   const regulation = organization.data?.regulation
   const item = organization.data?.catalog_item
+  const sourceUrl = officialReferenceUrl(regulation?.evidence_ref)
   const download = useMutation({
-    mutationFn: async () => {
-      const result = await api(path + "/source", token, z.object({ url: z.url() }))
-      const url = new URL(result.url)
-      const filename = (item?.code || regulation?.title || "planeamiento").replace(/[^\p{L}\p{N}._-]/gu, "-")
-      url.searchParams.set("download", filename + ".pdf")
-      return url.href
-    },
-    onSuccess: url => {
-      const link = document.createElement("a")
-      link.href = url
-      link.rel = "noreferrer"
-      document.body.append(link)
-      link.click()
-      link.remove()
-    },
+    mutationFn: () => downloadClassroomPlanning(path, token, item?.code || regulation?.title || "planeamiento"),
   })
   const published = regulation ?? (officialOnly ? null : organization.data?.reference)
   const heading = t(officialOnly ? "mepPlanning" : "groupReferences")
@@ -76,7 +63,9 @@ export function GroupReferences({ institution, group, token, officialOnly = fals
           </>}
           {regulation && <div className="flex min-w-0 flex-wrap items-end justify-between gap-3 border-t pt-4">
             <div className="grid min-w-0 gap-1 text-sm">
-              <dl><PlanningDatum label={t("academic:catalogEvidence")} value={regulation.evidence_ref} /></dl>
+              <dl><PlanningDatum label={t("academic:catalogEvidence")} value={sourceUrl
+                ? <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">{sourceUrl}</a>
+                : regulation.evidence_ref} /></dl>
               <p className="text-muted-foreground">PDF · v{regulation.number}</p>
             </div>
             <PendingButton pending={download.isPending} variant="outline" type="button" onClick={() => download.mutate()}>
@@ -123,7 +112,7 @@ export function GroupReferences({ institution, group, token, officialOnly = fals
   )
 }
 
-function PlanningDatum({ label, value }: { label: string; value: string }) {
+function PlanningDatum({ label, value }: { label: string; value: ReactNode }) {
   return <div className="min-w-0">
     <dt className="text-muted-foreground">{label}</dt>
     <dd className="font-medium [overflow-wrap:anywhere]">{value}</dd>

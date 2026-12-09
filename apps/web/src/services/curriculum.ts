@@ -115,3 +115,21 @@ export async function openSource(
   )
   window.open(`${result.url}#page=${page}`, "_blank", "noopener,noreferrer")
 }
+
+export function officialReferenceUrl(reference?: string) {
+  const result = z.url({ protocol: /^https?$/ }).safeParse(reference?.trim())
+  return result.success ? result.data : undefined
+}
+
+export async function downloadClassroomPlanning(path: string, token: string, name: string) {
+  const result = await api(`${path}/source`, token, z.object({ url: z.url() }))
+  const url = new URL(result.url)
+  const filename = name.replace(/[^\p{L}\p{N}._-]/gu, "-")
+  url.searchParams.set("download", `${filename}.pdf`)
+  const link = document.createElement("a")
+  link.href = url.href
+  link.rel = "noreferrer"
+  document.body.append(link)
+  link.click()
+  link.remove()
+}

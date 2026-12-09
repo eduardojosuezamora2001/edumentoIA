@@ -27,6 +27,7 @@ from app.academic.service import (
 from app.documents_rag import models as d
 from app.documents_rag import service as curriculum
 from app.documents_rag import storage
+from app.identity_access.models import now_utc
 from app.identity_access.policies import require_organization
 from app.students.sections import sync_section_link
 from app.tenancy.models import GoverningOrganization, Institution
@@ -71,7 +72,7 @@ async def publish_regulation(
 
 async def create_item_with_regulation(session, actor, organization, data, payload):
     details = s.CatalogItemIn.model_validate(
-        data.model_dump(exclude={"evidence_ref", "level_position"})
+        data.model_dump(exclude={"evidence_ref", "level_position", "analyze_pdf"})
     )
     try:
         item, _ = await _publish_regulation(
@@ -83,6 +84,7 @@ async def create_item_with_regulation(session, actor, organization, data, payloa
             s.CatalogRegulationIn(title=data.code, evidence_ref=data.evidence_ref),
             payload,
             new_item=details,
+            analyze_pdf=data.analyze_pdf,
         )
     except IntegrityError as exc:
         raise HTTPException(409, "Catalog code already exists") from exc
@@ -100,6 +102,7 @@ async def _publish_regulation(
     *,
     new_item=None,
     replaces=None,
+    analyze_pdf=True,
 ):
     publication_id = uuid.uuid4()
     key = regulation_key(organization, publication_id)
@@ -151,6 +154,10 @@ async def _publish_regulation(
                     data.evidence_ref,
                 )
             ):
+                if active.index_status == "failed":
+                    active.index_status = "queued"
+                    active.index_attempts = 0
+                    active.index_available_at = now_utc()
                 return item, active
             await retire_regulations(session, item.id)
             result = a.CatalogRegulation(
@@ -163,6 +170,7 @@ async def _publish_regulation(
                 checksum=checksum,
                 size=len(payload),
                 published_by=actor,
+                index_status="queued" if analyze_pdf else "deferred",
             )
             session.add(result)
             audit(
@@ -234,6 +242,73 @@ async def current_regulation(session, item_id, positions=None):
         query = query.where(regulation.level_position.in_(positions))
     return await session.scalar(
         query.order_by(regulation.published_at.desc(), regulation.id).limit(1)
+    )
+
+
+async def queue_planning_analysis(session, actor, organization, item_id, version_id):
+    async with session.begin():
+        await require_organization(
+            session, actor, organization, REGULATION_PERMISSION, jurisdiction=None
+        )
+        item = await session.scalar(
+            repo.organization_items(organization)
+            .where(a.OrganizationAcademicItem.id == item_id)
+            .with_for_update()
+        )
+        if item is None:
+            raise HTTPException(404, "Catalog item unavailable")
+        version = await session.get(
+            a.CatalogRegulation, version_id, with_for_update=True
+        )
+        if (
+            version is None
+            or version.item_id != item.id
+            or version.retired_at is not None
+        ):
+            raise HTTPException(409, "Classroom planning publication changed")
+        if version.index_status in ("deferred", "failed", "needs_review"):
+            await session.execute(
+                delete(a.CatalogPlanningFragment).where(
+                    a.CatalogPlanningFragment.regulation_id == version.id
+                )
+            )
+            version.index_status = "queued"
+            version.index_attempts = 0
+            version.index_token = None
+            version.index_available_at = now_utc()
+        elif version.index_status == "ready" and version.grade_summaries == {}:
+            version.grade_summaries = None
+            version.index_attempts = 0
+            version.index_available_at = now_utc()
+        return version
+
+
+async def planning_analysis(session, actor, organization, item_id):
+    await require_catalog_manager(session, actor, organization)
+    item = await session.scalar(
+        repo.organization_items(organization).where(
+            a.OrganizationAcademicItem.id == item_id
+        )
+    )
+    if item is None:
+        raise HTTPException(404, "Catalog item unavailable")
+    regulation = await current_regulation(session, item.id)
+    if regulation is None:
+        return s.PlanningAnalysisOut(regulation=None, summaries={})
+
+    summaries = regulation.grade_summaries
+    return s.PlanningAnalysisOut(
+        regulation=s.CatalogRegulationOut.model_validate(regulation),
+        summaries={int(grade): topics for grade, topics in (summaries or {}).items()},
+        summary_status=(
+            None
+            if regulation.index_status != "ready"
+            else "pending"
+            if summaries is None
+            else "ready"
+            if summaries
+            else "failed"
+        ),
     )
 
 

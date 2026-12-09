@@ -27,7 +27,12 @@ export const catalogRegulation = z.object({
   level_position: z.number(),
   evidence_ref: z.string(),
   published_at: z.string(),
+  index_status: z.enum(["deferred", "queued", "running", "ready", "needs_review", "failed"]),
 })
+
+export function planningIndexPending(status?: string) {
+  return status === "queued" || status === "running"
+}
 
 export type CatalogItem = z.infer<typeof catalogItem>
 export type CatalogCycles = z.infer<typeof catalogCycles>

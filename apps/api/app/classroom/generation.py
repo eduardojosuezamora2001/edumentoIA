@@ -77,18 +77,26 @@ async def read(session, actor, institution, group, job_id):
     job = await repo.generation_job(session, institution, group, actor, job_id)
     if job is None:
         raise HTTPException(404, "Generation unavailable")
-    await rag.verify_versions(
-        session,
-        actor,
-        institution,
-        s.GenerationIn.model_validate(job.request).version_ids,
-    )
+    if "planning_id" in job.request:
+        from app.classroom.planning_generation import published_planning
+
+        data = s.PlanningGenerationRequest.model_validate(job.request)
+        await published_planning(session, actor, institution, group, data.planning_id)
+    else:
+        await rag.verify_versions(
+            session,
+            actor,
+            institution,
+            s.GenerationIn.model_validate(job.request).version_ids,
+        )
     return job
 
 
 async def provenance(session, actor, institution, group, job_id, index):
     job = await read(session, actor, institution, group, job_id)
     if job.status != "ready" or index is None or index >= len(job.results):
+        raise HTTPException(422, "Generated question unavailable")
+    if "content" not in job.results[index]:
         raise HTTPException(422, "Generated question unavailable")
     return {
         "sources": job.results[index]["sources"],

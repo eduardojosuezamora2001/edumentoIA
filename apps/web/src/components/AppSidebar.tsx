@@ -55,6 +55,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
   const familyInstitutions = activeInstitutions.filter(item => item.has_guardian_role)
   const organizations = context.data?.organizations ?? []
   const catalogOrganizations = organizations.filter(item => item.can_manage_catalog)
+  const assessmentOrganizations = organizations.filter(item => item.organization_type === "MEP" && item.can_manage_catalog)
   const oversightOrganizations = organizations.filter(item => item.can_read_academic_directory)
   const isOversightPath = !!matchPath("/organizations/:organizationId/academic-oversight", pathname)
   const organizationId = matchPath("/organizations/:organizationId/*", pathname)?.params.organizationId
@@ -63,6 +64,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
   const namedInstitution = activeInstitutions.find(item => item.id === institutionId)
     ?? (!institutionId && !organizationId && activeInstitutions.length === 1 ? activeInstitutions[0] : undefined)
   const isCatalogPath = !!matchPath("/organizations/:organizationId/academic-catalog", pathname)
+  const isAssessmentGuidelinePath = !!matchPath("/organizations/:organizationId/academic-guidelines/exam", pathname)
   const closeMobile = () => setOpenMobile(false)
 
   return (
@@ -192,7 +194,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
             {selectedOrganization && <SidebarGroupLabel className="truncate">{selectedOrganization.name}</SidebarGroupLabel>}
             <SidebarGroupContent>
               <SidebarMenu>
-                <SidebarSection label={t("organizations")} icon={BankIcon} active={!!selectedOrganization && !isCatalogPath}>
+                <SidebarSection label={t("organizations")} icon={BankIcon} active={!!selectedOrganization && !isCatalogPath && !isAssessmentGuidelinePath}>
                   {organizations.map(org => (
                     <SidebarMenuSubItem key={org.id}>
                       <SidebarMenuSubButton render={<NavLink to={`/organizations/${org.id}`} end onClick={closeMobile} />}
@@ -210,6 +212,18 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
                         <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />}
                           isActive={pathname === path} aria-label={t("academic:catalogSidebarFor", { organization: org.name })}>
                           <span>{org.name}</span>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    })}
+                  </SidebarSection>
+                )}
+                {assessmentOrganizations.length > 0 && (
+                  <SidebarSection label={t("academic:assessmentNavigation")} icon={Shield01Icon} active={isAssessmentGuidelinePath}>
+                    {assessmentOrganizations.map(org => {
+                      const path = `/organizations/${org.id}/academic-guidelines/exam`
+                      return <SidebarMenuSubItem key={org.id}>
+                        <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />} isActive={pathname === path}>
+                          <span>{t("academic:examGuidelineNavigation")}{assessmentOrganizations.length > 1 ? ` · ${org.name}` : ""}</span>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
                     })}

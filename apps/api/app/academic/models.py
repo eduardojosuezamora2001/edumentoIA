@@ -12,9 +12,11 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import Uuid
 
@@ -444,6 +446,17 @@ class CatalogRegulation(Base):
     __table_args__ = (
         UniqueConstraint("item_id", "level_position", "number"),
         CheckConstraint("level_position >= 0 AND number > 0 AND size > 0"),
+        CheckConstraint(
+            "index_status IN ('deferred','queued','running','ready','needs_review','failed')",
+            name="ck_catalog_regulation_index_status",
+        ),
+        Index(
+            "ix_catalog_regulations_pending_index",
+            "index_available_at",
+            postgresql_where=text(
+                "retired_at IS NULL AND index_status IN ('queued','running')"
+            ),
+        ),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     item_id: Mapped[uuid.UUID] = mapped_column(
@@ -460,6 +473,65 @@ class CatalogRegulation(Base):
     published_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc
     )
+    index_status: Mapped[str] = mapped_column(String(16), server_default="queued")
+    index_attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    index_token: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    index_available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    grade_summaries: Mapped[dict[str, list[str]] | None] = mapped_column(
+        JSON(none_as_null=True)
+    )
+
+
+class CatalogPlanningFragment(Base):
+    __tablename__ = "catalog_planning_fragments"
+    __table_args__ = (
+        Index("ix_catalog_planning_fragments_regulation_id", "regulation_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    regulation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("catalog_regulations.id", ondelete="CASCADE")
+    )
+    page: Mapped[int] = mapped_column(Integer)
+    section: Mapped[str] = mapped_column(String(300))
+    text: Mapped[str] = mapped_column(Text)
+    grades: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+    keywords: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    scope_page: Mapped[int | None] = mapped_column(Integer)
+    scope_quote: Mapped[str | None] = mapped_column(Text)
+
+
+class OrganizationExamGuideline(Base):
+    """Versioned official guidance for constructing written assessments."""
+
+    __tablename__ = "organization_exam_guidelines"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "number"),
+        CheckConstraint("number > 0 AND size > 0"),
+        Index(
+            "uq_organization_exam_guidelines_active",
+            "organization_id",
+            unique=True,
+            postgresql_where=text("retired_at IS NULL"),
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("governing_organizations.id"), index=True
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200))
+    source_url: Mapped[str] = mapped_column(String(1000))
+    checksum: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer)
+    object_key: Mapped[str] = mapped_column(String(300), unique=True)
+    published_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("profiles.id"))
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc
+    )
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CatalogClassroom(Base):

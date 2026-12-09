@@ -11,10 +11,10 @@ from app.academic import (
 from app.academic import (
     catalog_service as service,
 )
+from app.academic import exam_guidelines, oversight, schedule
 from app.academic import (
     models as a,
 )
-from app.academic import oversight, schedule
 from app.academic import (
     schemas as s,
 )
@@ -29,6 +29,7 @@ from app.tenancy.models import GoverningOrganization
 
 router = APIRouter(prefix="/api/v1", tags=["academic-catalog"])
 router.include_router(oversight.router)
+router.include_router(exam_guidelines.router)
 Session = Annotated[AsyncSession, Depends(get_session)]
 User = Annotated[CurrentUser, Depends(current_user)]
 OrganizationPath = "/organizations/{organization_id}/academic-catalog"
@@ -260,6 +261,32 @@ async def regulations(
             )
         )
     ).all()
+
+
+@router.get(
+    OrganizationPath + "/{item_id}/regulations/analysis",
+    response_model=s.PlanningAnalysisOut,
+)
+async def planning_analysis(
+    organization_id: uuid.UUID, item_id: uuid.UUID, session: Session, user: User
+):
+    return await service.planning_analysis(session, user.id, organization_id, item_id)
+
+
+@router.post(
+    OrganizationPath + "/{item_id}/regulations/{publication_id}/analysis",
+    response_model=s.CatalogRegulationOut,
+)
+async def queue_planning_analysis(
+    organization_id: uuid.UUID,
+    item_id: uuid.UUID,
+    publication_id: uuid.UUID,
+    session: Session,
+    user: User,
+):
+    return await service.queue_planning_analysis(
+        session, user.id, organization_id, item_id, publication_id
+    )
 
 
 @router.post(

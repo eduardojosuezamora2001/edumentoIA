@@ -49,6 +49,7 @@ export function ActivityEditor({
   onDone: () => void
 }) {
   const { t } = useTranslation("classroom")
+  const { t: academicT } = useTranslation("academic")
   const cache = useQueryClient()
   const [selection, setSelection] = useState(edit?.content.questions ?? [])
   const confirmation = useActionConfirmation()
@@ -117,6 +118,18 @@ export function ActivityEditor({
   const [kind, setKind] = useState(edit?.content.kind ?? "quiz")
   const assessment = ["practice", "quiz", "exam"].includes(kind)
   const editingQuestions = edit !== null && mode !== "settings"
+  const examGuideline = useQuery({
+    queryKey: ["classroom-exam-guideline", institution, group, token],
+    queryFn: ({ signal }) => api(`${pathFor(institution)}/classrooms/${group}/exam-guideline`, token, z.object({
+      required: z.boolean(),
+      guideline: z.object({ id: z.guid(), number: z.number(), title: z.string(), source_url: z.url(), published_at: z.string(), size: z.number() }).nullable(),
+    }), { signal }),
+    enabled: kind === "exam" && !editingQuestions,
+  })
+  const examGuidelineUnavailable = !editingQuestions && kind === "exam" && (
+    examGuideline.isPending || examGuideline.isError ||
+    (examGuideline.data?.required === true && !examGuideline.data.guideline)
+  )
   const total =
     selection.reduce(
       (sum, item) => sum + Math.round(Number(item.points) * 100),
@@ -223,6 +236,7 @@ export function ActivityEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (examGuidelineUnavailable) return
     if (editingQuestions) {
       saveQuestions()
       return
@@ -573,6 +587,16 @@ export function ActivityEditor({
             />
           </label>
         </fieldset>
+        {kind === "exam" && examGuideline.data?.required && examGuideline.data.guideline && <aside className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <h3 className="font-medium">{academicT("examGuidelineTitle")} · v{examGuideline.data.guideline.number}</h3>
+          <p className="text-sm text-muted-foreground">{academicT("examGuidelineTeacherNotice")}</p>
+          <a className="w-fit text-sm text-primary underline underline-offset-4" href={examGuideline.data.guideline.source_url} target="_blank" rel="noreferrer">{academicT("examGuidelineOpenOfficial")}</a>
+        </aside>}
+        {kind === "exam" && examGuideline.isError && <p role="alert" className="text-sm text-destructive">{t("requestError")}</p>}
+        {kind === "exam" && examGuideline.data?.required && !examGuideline.data.guideline && <aside role="note" className="grid gap-2 rounded-lg border border-warning/40 bg-warning/10 p-4">
+          <p className="text-sm">{academicT("examGuidelineManualMissing")}</p>
+          <a className="w-fit text-sm text-primary underline underline-offset-4" href="https://cajadeherramientas.mep.go.cr/faro_referencias/4_ref_apoyos_eval/componentes/pruebas/lineamientos_prueba_escrita.pdf" target="_blank" rel="noreferrer">{academicT("examGuidelineOpenOfficial")}</a>
+        </aside>}
         </>)}
         {edit && !editingQuestions && <label className="flex items-center gap-2">
           <input
@@ -583,7 +607,7 @@ export function ActivityEditor({
           {t("visibleOnSave")}
         </label>}
         {!editingQuestions && <div className="flex gap-3">
-          <PendingButton pending={save.isPending || savingQuestions} pendingAction="publishing" type="submit">
+          <PendingButton pending={save.isPending || savingQuestions} pendingAction="publishing" type="submit" disabled={examGuidelineUnavailable}>
             {t(!edit ? "newActivity" : visible ? "publish" : "saveDraft")}
           </PendingButton>
           <Button type="button" variant="outline" onClick={onDone}>

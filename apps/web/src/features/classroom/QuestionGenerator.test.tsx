@@ -16,6 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const id = "c2df1ad8-8e6b-48c3-a38c-6178e60daf75"
+const planningUrl = "https://www.mep.go.cr/planeamiento.pdf"
 const question = {
   kind: "single",
   prompt: "¿Qué enseña la unidad?",
@@ -40,20 +41,19 @@ test("queues a sourced job and requires explicit review before saving an approve
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       let data: unknown = []
-      if (url.endsWith("/references"))
-        data = [
-          {
-            edition_id: id,
-            edition_number: 1,
-            kind: "curriculum",
-            version_id: id,
-            version_number: 1,
-            document_title: "Fuente autorizada",
-            provenance: "Synthetic",
-            license: "Synthetic",
+      if (url.endsWith("/academic-catalog/classrooms/" + id + "/reference"))
+        data = {
+          provisioned: true,
+          catalog_item: null,
+          reference: null,
+          regulation: {
+            id, title: "Planeamiento Español", number: 1, level_position: 7,
+            evidence_ref: planningUrl, published_at: "2026-01-01T00:00:00Z", index_status: "ready",
           },
-        ]
-      else if (url.includes("/question-generations")) {
+        }
+      else if (url.endsWith("/exam-guideline")) {
+        data = { required: false, guideline: null }
+      } else if (url.includes("/question-generations")) {
         if (init.method === "POST")
           requests.push({ url, body: JSON.parse(String(init.body)) })
         data = {
@@ -102,18 +102,30 @@ test("queues a sourced job and requires explicit review before saving an approve
       </QueryClientProvider>
     </MemoryRouter>
   )
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Fuente autorizada · v1" }))
-  fireEvent.change(screen.getByLabelText("Tema y objetivos de las preguntas"), {
+  expect(await screen.findByText("Planeamiento Español · v1")).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Abrir fuente oficial" }).getAttribute("href")).toBe(planningUrl)
+  expect(screen.getByRole("button", { name: "Descargar PDF" })).toBeTruthy()
+  fireEvent.drop(screen.getByText("Arrastrá tus archivos PDF aquí").parentElement!, {
+    dataTransfer: { files: [new File(["%PDF-1.4\n%%EOF"], "Lectura.pdf", { type: "application/pdf" })] },
+  })
+  expect(screen.getByText("Lectura.pdf")).toBeTruthy()
+  fireEvent.change(screen.getByLabelText("Tema y objetivos de la actividad"), {
     target: { value: "Redes seguras" },
   })
   fireEvent.change(screen.getByLabelText("Cantidad de preguntas (1–5)"), {
     target: { value: "1" },
   })
-  fireEvent.click(screen.getByRole("button", { name: "Generar borradores" }))
+  fireEvent.click(screen.getByRole("button", { name: "Generar cuestionario" }))
   expect(
     await screen.findByText("La unidad enseña redes seguras.")
   ).toBeTruthy()
-  expect(requests[0].body.version_ids).toEqual([id])
+  expect(requests[0].url).toContain("/question-generations/from-planning")
+  expect(requests[0].body.planning_id).toBe(id)
+  expect(requests[0].body.activity_kind).toBe("exam")
+  expect(requests[0].body.output_format).toBe("questionnaire")
+  expect(requests[0].body.kind).toBeUndefined()
+  expect(requests[0].body.version_ids).toBeUndefined()
+  expect(requests[0].body.files).toEqual([{ name: "Lectura.pdf", pdf_base64: btoa("%PDF-1.4\n%%EOF") }])
   expect(
     requests.filter((item) => item.url.endsWith("/questions"))
   ).toHaveLength(0)
@@ -150,7 +162,7 @@ test("does not expose the generation form when AI is unavailable", async () => {
       </QueryClientProvider>
     </MemoryRouter>
   )
-  expect(screen.queryByRole("button", { name: "Generate drafts" })).toBeNull()
+  expect(screen.queryByLabelText("Activity type")).toBeNull()
   expect(
     screen.getByText(
       "Configure the AI service to generate questions from your sources."

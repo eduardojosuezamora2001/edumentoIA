@@ -227,6 +227,7 @@ class CatalogItemIn(CatalogItemDetails):
 class CatalogItemWithRegulationIn(CatalogItemDetails):
     evidence_ref: str = Field(min_length=3, max_length=1000)
     level_position: int = Field(ge=0, le=2147483647)
+    analyze_pdf: bool = True
 
 
 class CatalogItemOut(BaseModel):
@@ -272,6 +273,15 @@ class CatalogRegulationOut(BaseModel):
     number: int
     evidence_ref: str
     published_at: datetime
+    index_status: Literal[
+        "deferred", "queued", "running", "ready", "needs_review", "failed"
+    ]
+
+
+class PlanningAnalysisOut(BaseModel):
+    regulation: CatalogRegulationOut | None
+    summaries: dict[int, list[str]]
+    summary_status: Literal["pending", "ready", "failed"] | None = None
 
 
 class ClassroomReferenceOut(BaseModel):

@@ -28,7 +28,7 @@ SCOPE_HEADING = re.compile(
 )
 
 
-def extract_file(payload: bytes):
+def extract_file(payload: bytes, *, timeout: int = 180, allow_ocr: bool = True):
     """Runs PDF parsing and optional OCR in child processes, never in the API."""
     settings = get_settings()
     with tempfile.TemporaryDirectory(prefix="edumentor_pdf_") as directory:
@@ -45,7 +45,7 @@ def extract_file(payload: bytes):
                     str(settings.document_max_pages),
                 ],
                 capture_output=True,
-                timeout=180,
+                timeout=timeout,
                 check=False,
             )
             if result.returncode:
@@ -53,7 +53,7 @@ def extract_file(payload: bytes):
             return json.loads(result.stdout)
 
         pages = extract(source)
-        if any(len(page["text"].strip()) < 20 for page in pages):
+        if allow_ocr and any(len(page["text"].strip()) < 20 for page in pages):
             if not settings.ocr_command:
                 raise ValueError("ocr_required")
             target = Path(directory) / "ocr.pdf"
@@ -333,10 +333,28 @@ async def run_job(factory, claimed, provider=None):
 
 
 async def main(once=False):
+    from app.academic import planning_index, planning_summary
+
+    factory = create_session_factory()
+    if once:
+        indexed = await planning_index.claim(factory)
+        if indexed:
+            await planning_index.run_job(factory, indexed)
+        summary = await planning_summary.claim(factory)
+        if summary:
+            await planning_summary.run_job(factory, summary)
+        await processing_loop(factory, once=True)
+    else:
+        async with asyncio.TaskGroup() as workers:
+            workers.create_task(planning_index.serve(factory))
+            workers.create_task(planning_summary.serve(factory))
+            workers.create_task(processing_loop(factory, once=False))
+
+
+async def processing_loop(factory, once):
     from app.classroom import generation_worker
     from app.insights import recommendation_worker, retention
 
-    factory = create_session_factory()
     last_prune = 0.0
     while True:
         if get_settings().monitoring_event_retention_days is not None and (

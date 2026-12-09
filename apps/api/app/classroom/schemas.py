@@ -82,14 +82,71 @@ class AssessmentItem(Input):
     points: Decimal = Field(gt=0, le=1000, max_digits=8, decimal_places=2)
 
 
-class GenerationIn(Input):
+class GenerationOptions(Input):
     request_id: uuid.UUID
-    version_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
     topic: str = Field(min_length=3, max_length=2000)
-    kind: Literal["single", "multiple", "matching", "short", "essay"]
     count: int = Field(default=3, ge=1, le=5)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     language: Literal["es-CR", "en"] = "es-CR"
+
+
+QuestionGenerationKind = Literal["single", "multiple", "matching", "short", "essay"]
+
+
+class GenerationIn(GenerationOptions):
+    kind: QuestionGenerationKind
+    version_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+
+
+GENERATION_MAX_FILES = 3
+GENERATION_FILE_BYTES = 5 * 1024 * 1024
+
+
+class GenerationFileIn(Input):
+    name: str = Field(min_length=1, max_length=200)
+    pdf_base64: str = Field(
+        min_length=1, max_length=4 * ((GENERATION_FILE_BYTES + 2) // 3)
+    )
+
+
+class PlanningGenerationOptions(GenerationOptions):
+    planning_id: uuid.UUID
+    kind: QuestionGenerationKind | None = None
+    activity_kind: Literal["exam", "quiz", "assignment", "project"] | None = None
+    output_format: Literal["questionnaire", "document"] = "questionnaire"
+
+    @model_validator(mode="after")
+    def valid_generation_target(self):
+        if self.activity_kind is None and (
+            self.kind is None or self.output_format != "questionnaire"
+        ):
+            raise ValueError("An activity type or a legacy question type is required")
+        return self
+
+    @property
+    def uses_exam_guideline(self) -> bool:
+        return self.activity_kind in (None, "exam")
+
+
+class PlanningGenerationIn(PlanningGenerationOptions):
+    files: list[GenerationFileIn] = Field(
+        default_factory=list, max_length=GENERATION_MAX_FILES
+    )
+
+
+class GenerationFileReference(Input):
+    name: str
+    checksum: str
+
+
+class PlanningGenerationRequest(PlanningGenerationOptions):
+    guideline_id: uuid.UUID | None = None
+    files: list[GenerationFileReference]
+
+
+class GeneratedActivityDocument(Input):
+    title: str = Field(min_length=2, max_length=200)
+    body: str = Field(min_length=10, max_length=12000)
 
 
 class GenerationOut(BaseModel):

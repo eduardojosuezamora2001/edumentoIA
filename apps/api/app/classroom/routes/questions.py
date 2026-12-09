@@ -2,7 +2,8 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import ValidationError
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -95,6 +96,53 @@ async def generate_questions(
     from app.classroom import generation
 
     job = await generation.create(session, user.id, institution_id, group_id, data)
+    return s.GenerationOut.model_validate(job, from_attributes=True)
+
+
+def planning_request_schema() -> dict:
+    schema = s.PlanningGenerationIn.model_json_schema()
+    files = schema.pop("$defs")["GenerationFileIn"]
+    schema["properties"]["files"]["items"] = files
+    return schema
+
+
+@router.post(
+    "/classrooms/{group_id}/question-generations/from-planning",
+    status_code=202,
+    response_model=s.GenerationOut,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": planning_request_schema()},
+            },
+        }
+    },
+)
+async def generate_from_planning(
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    request: Request,
+    session: Session,
+    user: User,
+):
+    from app.classroom import planning_generation
+
+    if request.headers.get("content-type", "").split(";", 1)[0] != "application/json":
+        raise HTTPException(415, "JSON generation request required")
+    limit = s.GENERATION_MAX_FILES * (4 * ((s.GENERATION_FILE_BYTES + 2) // 3)) + 32_768
+    payload = bytearray()
+    async for part in request.stream():
+        if len(payload) + len(part) > limit:
+            raise HTTPException(413, "Generation request exceeds the upload limit")
+        payload.extend(part)
+    try:
+        data = s.PlanningGenerationIn.model_validate_json(payload)
+    except ValidationError as exc:
+        raise HTTPException(422, "Invalid generation request") from exc
+    job = await planning_generation.create(
+        session, user.id, institution_id, group_id, data
+    )
     return s.GenerationOut.model_validate(job, from_attributes=True)
 
 
