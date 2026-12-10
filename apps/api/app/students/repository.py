@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -179,16 +180,50 @@ async def conduct_reports(
     record_id: uuid.UUID,
     limit: int | None,
     offset: int,
+    *,
+    occurred_between: tuple[datetime, datetime] | None = None,
 ):
+    query = select(ConductReport).where(
+        ConductReport.institution_id == institution_id,
+        ConductReport.record_id == record_id,
+    )
+    if occurred_between is not None:
+        start, end = occurred_between
+        query = query.where(
+            ConductReport.occurred_at >= start, ConductReport.occurred_at < end
+        )
     return (
         await session.scalars(
-            select(ConductReport)
-            .where(
-                ConductReport.institution_id == institution_id,
-                ConductReport.record_id == record_id,
-            )
-            .order_by(ConductReport.created_at.desc(), ConductReport.id.desc())
+            query.order_by(ConductReport.created_at.desc(), ConductReport.id.desc())
             .limit(limit)
             .offset(offset)
         )
     ).all()
+
+
+async def student_conduct_scope(
+    session: AsyncSession, institution: uuid.UUID, group: uuid.UUID, actor: uuid.UUID
+):
+    return (
+        await session.execute(
+            select(Enrollment.record_id, Period.starts_on)
+            .join(
+                StudentInstitutionRecord,
+                StudentInstitutionRecord.id == Enrollment.record_id,
+            )
+            .join(Group, Group.id == Enrollment.group_id)
+            .join(Offering, Offering.id == Group.offering_id)
+            .join(Period, Period.id == Offering.period_id)
+            .where(
+                Enrollment.institution_id == institution,
+                Enrollment.group_id == group,
+                Enrollment.status == "active",
+                StudentInstitutionRecord.institution_id == institution,
+                StudentInstitutionRecord.linked_user_id == actor,
+                StudentInstitutionRecord.status == "active",
+                Group.institution_id == institution,
+                Offering.institution_id == institution,
+                Period.institution_id == institution,
+            )
+        )
+    ).first()

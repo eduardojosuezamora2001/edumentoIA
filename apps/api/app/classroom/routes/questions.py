@@ -18,6 +18,20 @@ from app.identity_access.policies import require_institution
 router = APIRouter()
 
 
+def generation_output(job: m.GenerationJob) -> s.GenerationOut:
+    return s.GenerationOut.model_validate(
+        {
+            "id": job.id,
+            "status": job.status,
+            "attempts": job.attempts,
+            "error_code": job.error_code,
+            "results": job.results,
+            "activity_kind": job.request.get("activity_kind"),
+            "topic": job.request.get("topic", ""),
+        }
+    )
+
+
 @router.get("/teacher-library/questions")
 async def teacher_library_questions(
     institution_id: uuid.UUID,
@@ -96,7 +110,7 @@ async def generate_questions(
     from app.classroom import generation
 
     job = await generation.create(session, user.id, institution_id, group_id, data)
-    return s.GenerationOut.model_validate(job, from_attributes=True)
+    return generation_output(job)
 
 
 def planning_request_schema() -> dict:
@@ -143,7 +157,29 @@ async def generate_from_planning(
     job = await planning_generation.create(
         session, user.id, institution_id, group_id, data
     )
-    return s.GenerationOut.model_validate(job, from_attributes=True)
+    return generation_output(job)
+
+
+@router.get("/classrooms/{group_id}/question-generations")
+async def generation_history(
+    institution_id: uuid.UUID, group_id: uuid.UUID, session: Session, user: User
+):
+    await group_access(session, user.id, institution_id, group_id, write=True)
+    job = m.GenerationJob
+    rows = await session.execute(
+        select(job.id, job.status, job.request["topic"].as_string(), job.created_at)
+        .where(
+            job.institution_id == institution_id,
+            job.group_id == group_id,
+            job.owner_id == user.id,
+        )
+        .order_by(job.created_at.desc(), job.id.desc())
+        .limit(50)
+    )
+    return [
+        {"id": ident, "status": status, "topic": topic or "", "created_at": created}
+        for ident, status, topic, created in rows
+    ]
 
 
 @router.get(
@@ -160,7 +196,7 @@ async def generation_status(
     from app.classroom import generation
 
     job = await generation.read(session, user.id, institution_id, group_id, job_id)
-    return s.GenerationOut.model_validate(job, from_attributes=True)
+    return generation_output(job)
 
 
 @router.get("/classrooms/{group_id}/questions", response_model=list[s.QuestionOut])

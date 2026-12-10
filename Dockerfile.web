@@ -1,0 +1,18 @@
+# Web (React + Vite) served by Caddy, which also proxies /api/* to the API over
+# Railway's private network so the browser sees a single origin (the auth
+# cookies are __Host- and SameSite=Strict, so they require same-site requests).
+# Build from the repository root: the pnpm workspace packages are needed.
+FROM node:22-alpine AS build
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+# VITE_* values are inlined at build time.
+ARG VITE_API_URL
+ARG VITE_SUPABASE_URL
+ENV VITE_API_URL=$VITE_API_URL \
+    VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+RUN pnpm install --frozen-lockfile && pnpm --filter web build
+
+FROM caddy:2-alpine
+COPY --from=build /repo/apps/web/dist /srv
+COPY Caddyfile.web /etc/caddy/Caddyfile

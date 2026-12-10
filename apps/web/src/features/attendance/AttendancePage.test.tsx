@@ -60,10 +60,11 @@ test("teacher creates a session and records attendance for an enrolled student",
   expect(await screen.findByText("Ana Demo")).toBeTruthy()
   expect(within(screen.getByRole("row", { name: /Ana Demo/ })).getByRole("button", { name: "Tardía" }).hasAttribute("disabled")).toBe(true)
 
-  fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-11-16" } })
-  fireEvent.change(screen.getByLabelText("Nombre de la sesión"), { target: { value: "Lección 1" } })
+  expect(screen.queryByLabelText("Fecha")).toBeNull()
+  expect(screen.getByLabelText("Nombre de la sesión (opcional)").hasAttribute("required")).toBe(false)
   fireEvent.click(screen.getByRole("button", { name: "Crear sesión" }))
   await waitFor(() => expect(sessionCreated).toBe(true))
+  expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/groups/${groupId}/sessions`), expect.objectContaining({ method: "POST", body: JSON.stringify({ label: "" }) }))
   expect(await screen.findByText("Ana Demo")).toBeTruthy()
   const student = screen.getByRole("row", { name: /Ana Demo/ })
   fireEvent.click(within(student).getByRole("button", { name: "Tardía" }))

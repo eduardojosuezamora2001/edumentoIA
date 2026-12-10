@@ -4,12 +4,37 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, expect, test, vi } from "vitest"
 import i18n from "../../i18n/config"
 import { ClassroomPage } from "./ClassroomPage"
+import { StudentCourse } from "./StudentCourse"
 
 vi.mock("../auth/provider", () => ({
   useAuth: () => ({ session: { user: { id: "teacher" } } }),
 }))
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+test("student can expand named and unnamed course sessions", async () => {
+  await i18n.changeLanguage("es-CR")
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([
+    { id: "fc873e9b-1694-f3f5-a074-6176d1556782", occurs_on: "2026-12-10", label: "Primera clase" },
+    { id: "a9b8f9b8-93d8-4ab2-9d26-b902e6dfec2d", occurs_on: "2026-12-09", label: "" },
+  ])))
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StudentCourse endpoint="/classrooms/course/sessions" token="student" activities={[]}
+        pending={false} error={false} renderActivity={() => null} pagination={null} />
+    </QueryClientProvider>
+  )
+  const named = await screen.findByRole("button", { name: /Primera clase/ })
+  const unnamed = screen.getByRole("button", { name: /Clase del/ })
+  expect(named.getAttribute("aria-expanded")).toBe("false")
+  fireEvent.click(named)
+  expect(named.getAttribute("aria-expanded")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "Expandir todo" }))
+  expect(unnamed.getAttribute("aria-expanded")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "Colapsar todo" }))
+  expect(named.getAttribute("aria-expanded")).toBe("false")
+  expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-expanded")).toBe("false")
+})
 
 test("teacher can see students enrolled in the current virtual classroom", async () => {
   await i18n.changeLanguage("es-CR")

@@ -1,6 +1,6 @@
 import asyncio
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -919,16 +919,26 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                                 ),
                             )
                     assert outside_period.value.status_code == 422
-                    async with factory() as session:
-                        class_session = await attendance_service.create_class_session(
-                            session,
-                            teacher,
-                            institution_id,
-                            group_id,
-                            attendance_schemas.ClassSessionIn(
-                                occurs_on=now_utc().date(), label="Lesson 1"
-                            ),
+                    local_date = now_utc().date()
+                    next_utc_day = local_date + timedelta(days=1)
+                    with monkeypatch.context() as clock:
+                        clock.setattr(
+                            attendance_service,
+                            "now_utc",
+                            lambda: datetime.combine(next_utc_day, time(2), tzinfo=UTC),
                         )
+                        async with factory() as session:
+                            class_session = (
+                                await attendance_service.create_class_session(
+                                    session,
+                                    teacher,
+                                    institution_id,
+                                    group_id,
+                                    attendance_schemas.ClassSessionIn(),
+                                )
+                            )
+                    assert class_session.occurs_on == local_date
+                    assert class_session.label == ""
                     with pytest.raises(HTTPException) as denied_attendance:
                         async with factory() as session:
                             await attendance_service.record_attendance(

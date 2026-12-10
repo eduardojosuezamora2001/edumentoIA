@@ -37,6 +37,7 @@ export function ActivityEditor({
   subjectId,
   mode = "settings",
   onSaved,
+  generated,
 }: {
   institution: string
   group: string
@@ -46,12 +47,15 @@ export function ActivityEditor({
   subjectId?: string
   mode?: "settings" | "questions"
   onSaved?: (activity: Activity) => void
+  generated?: { kind: string; title: string; instructions?: string; questions: Question[] }
   onDone: () => void
 }) {
   const { t } = useTranslation("classroom")
   const { t: academicT } = useTranslation("academic")
   const cache = useQueryClient()
-  const [selection, setSelection] = useState(edit?.content.questions ?? [])
+  const [selection, setSelection] = useState(() => edit?.content.questions ?? generated?.questions.map(question => ({
+    question_id: question.id, points: question.content.points,
+  })) ?? [])
   const confirmation = useActionConfirmation()
   const editors = useRef(new Map<string, QuestionDraftEditor>())
   const registerEditor = useCallback((id: string, editor: QuestionDraftEditor | null) => {
@@ -102,7 +106,7 @@ export function ActivityEditor({
       return api(`${bankPath}?${params}`, token, z.array(questionSchema), { signal })
     },
   })
-  const bank = [...questions, ...(bankQuery.data ?? []), ...(selectedQuery.data ?? []), ...created]
+  const bank = [...questions, ...(generated?.questions ?? []), ...(bankQuery.data ?? []), ...(selectedQuery.data ?? []), ...created]
   const matches = bankQuery.data ?? []
   const bankById = new Map(bank.map((question) => [question.id, question]))
   const sectionOf = (id: string) => questionSection(bankById.get(id)?.content)
@@ -115,7 +119,7 @@ export function ActivityEditor({
   ])
   const index = Math.min(position, Math.max(0, orderedSelection.length - (adding ? 0 : 1)))
   const activeEditor = orderedSelection[index]?.question_id ?? (adding ? "new" : undefined)
-  const [kind, setKind] = useState(edit?.content.kind ?? "quiz")
+  const [kind, setKind] = useState(edit?.content.kind ?? generated?.kind ?? "quiz")
   const assessment = ["practice", "quiz", "exam"].includes(kind)
   const editingQuestions = edit !== null && mode !== "settings"
   const examGuideline = useQuery({
@@ -264,7 +268,7 @@ export function ActivityEditor({
       submission_mode: get("mode"),
       rubric: get("rubric"),
       resources: get("resources").split("\n").filter(Boolean),
-      questions: ["practice", "quiz", "exam"].includes(kind) ? selection : [],
+      questions: assessment ? orderedSelection : [],
     })
   }
   const localDate = (value?: string) =>
@@ -446,7 +450,7 @@ export function ActivityEditor({
             minLength={2}
             maxLength={200}
             required
-            defaultValue={edit?.content.title}
+            defaultValue={edit?.content.title ?? generated?.title}
           />
         </label>
         <label>
@@ -464,7 +468,7 @@ export function ActivityEditor({
               "quiz",
               "exam",
             ].map((value) => (
-              <option key={value} value={value}>
+              <option key={value} value={value} disabled={!!generated?.questions.length && !["practice", "quiz", "exam"].includes(value)}>
                 {t(value)}
               </option>
             ))}
@@ -491,7 +495,7 @@ export function ActivityEditor({
             <textarea
               className={control}
               name="instructions"
-              defaultValue={edit?.content.instructions}
+              defaultValue={edit?.content.instructions ?? generated?.instructions}
             />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">

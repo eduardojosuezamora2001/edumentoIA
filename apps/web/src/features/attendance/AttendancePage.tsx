@@ -319,7 +319,7 @@ function AttendanceGroup({ institutionId, groupId }: { institutionId: string; gr
   const { session } = useAuth()
   const { t } = useTranslation("attendance")
   const cache = useQueryClient()
-  const [date, setDate] = useState("")
+  const labelId = useId()
   const [label, setLabel] = useState("")
   const [selection, setSelected] = useState<string | null>(null)
   const token = session?.user.id ?? ""
@@ -333,20 +333,31 @@ function AttendanceGroup({ institutionId, groupId }: { institutionId: string; gr
   const summary = useQuery({ queryKey: ["attendance-summary", base, groupId, session?.user.id], enabled: valid, queryFn: () => api(`${base}/groups/${groupId}/attendance/summary`, token, summarySchema) })
   const capability = useQuery({ queryKey: ["academic-access", institutionId, session?.user.id], enabled: valid, queryFn: () => api(`${base}/academic/capabilities`, token, z.object({ manage: z.boolean(), my_groups: z.boolean() })) })
   const create = useMutation({
-    mutationFn: () => api(`${base}/groups/${groupId}/sessions`, token, classSessionSchema, { method: "POST", body: JSON.stringify({ occurs_on: date, label: label.trim() }) }),
-    onSuccess: row => { setDate(""); setLabel(""); setSelected(row.id); void cache.invalidateQueries({ queryKey: ["attendance-sessions", base, groupId] }); void cache.invalidateQueries({ queryKey: ["attendance-summary", base] }) },
+    mutationFn: () => api(`${base}/groups/${groupId}/sessions`, token, classSessionSchema, { method: "POST", body: JSON.stringify({ label: label.trim() }) }),
+    onSuccess: row => {
+      setLabel("")
+      setSelected(row.id)
+      void cache.invalidateQueries({ queryKey: ["attendance-sessions", base, groupId] })
+      void cache.invalidateQueries({ queryKey: ["attendance-summary", base] })
+      void cache.invalidateQueries({ queryKey: ["student-course-sessions", `${base}/classrooms/${groupId}/sessions`] })
+    },
   })
   if (!valid) return <p role="alert">{t("invalidScope")}</p>
   return <div className="flex flex-col gap-6">
     <PageHeading title={t("title")} description={t("scopeHint")}
       action={<Link className="text-sm font-medium text-primary underline underline-offset-4" to={`${base}/classrooms/${groupId}`}>{t("back")}</Link>} />
     <section className="rounded-lg border border-border bg-card p-5" aria-labelledby="session-heading"><h2 id="session-heading" className="mb-3 text-lg font-medium">{t("sessions")}</h2>
-      <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end" onSubmit={(event: FormEvent) => { event.preventDefault(); if (date && label.trim()) create.mutate() }}>
-        <label className="text-sm">{t("date")}<input className={control} type="date" value={date} onChange={event => setDate(event.target.value)} required /></label>
-        <label className="text-sm">{t("sessionLabel")}<input className={control} value={label} onChange={event => setLabel(event.target.value)} minLength={1} maxLength={100} required /></label>
-        <PendingButton pending={create.isPending} pendingAction="saving" type="submit">{t("createSession")}</PendingButton>
+      <p className="mb-3 text-sm text-muted-foreground">{t("sessionAutomaticDate")}</p>
+      <form className="mb-4" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!create.isPending) create.mutate() }}>
+        <FieldGroup className="gap-3 sm:grid sm:grid-cols-[1fr_auto] sm:items-end">
+          <Field>
+            <FieldLabel htmlFor={labelId}>{t("sessionLabelOptional")}</FieldLabel>
+            <Input id={labelId} value={label} onChange={event => setLabel(event.target.value)} maxLength={100} disabled={create.isPending} />
+          </Field>
+          <PendingButton pending={create.isPending} pendingAction="saving" type="submit">{t("createSession")}</PendingButton>
+        </FieldGroup>
       </form><ErrorNotice error={create.error}/>
-      {sessions.isPending ? <p role="status">{t("loading")}</p> : sessions.isError ? <ErrorNotice error={sessions.error}/> : sessions.data?.length ? <label className="block max-w-md text-sm">{t("selectSession")}<select className={control} value={selected} onChange={event => setSelected(event.target.value)}><option value="">{t("selectSession")}</option>{sessions.data.map(item => <option key={item.id} value={item.id}>{item.occurs_on} · {item.label}</option>)}</select></label> : <p role="status" className="text-sm">{t("emptySessions")}</p>}
+      {sessions.isPending ? <p role="status">{t("loading")}</p> : sessions.isError ? <ErrorNotice error={sessions.error}/> : sessions.data?.length ? <label className="block max-w-md text-sm">{t("selectSession")}<select className={control} value={selected} onChange={event => setSelected(event.target.value)}><option value="">{t("selectSession")}</option>{sessions.data.map(item => <option key={item.id} value={item.id}>{[item.occurs_on, item.label].filter(Boolean).join(" · ")}</option>)}</select></label> : <p role="status" className="text-sm">{t("emptySessions")}</p>}
     </section>
     <ErrorNotice error={roster.error ?? entries.error}/>
     {!roster.isError && !entries.isError && !sessions.isError && <AttendanceRoster
@@ -354,7 +365,7 @@ function AttendanceGroup({ institutionId, groupId }: { institutionId: string; gr
       base={base}
       token={token}
       sessionId={selected}
-      sessionLabel={currentSession ? currentSession.label + " · " + currentSession.occurs_on : undefined}
+      sessionLabel={currentSession ? [currentSession.label, currentSession.occurs_on].filter(Boolean).join(" · ") : undefined}
       students={roster.data ?? []}
       entries={entries.data ?? []}
       loading={roster.isPending || (!!selected && entries.isPending)}

@@ -1017,6 +1017,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/my-conduct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Year Conduct */
+        get: operations["my_year_conduct_api_v1_institutions__institution_id__classrooms__group_id__my_conduct_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/classrooms/{group_id}/participants": {
         parameters: {
             query?: never;
@@ -3968,6 +3985,7 @@ export interface components {
             /** Status */
             status: string;
             student_attempt?: components["schemas"]["StudentAttemptSummary"] | null;
+            student_grade?: components["schemas"]["StudentActivityScore"] | null;
             student_result?: components["schemas"]["StudentResultSummary"] | null;
         };
         /** ActivitySummaryOut */
@@ -4083,7 +4101,7 @@ export interface components {
             /** Name */
             name: string;
             /** Relationship */
-            relationship?: string | null;
+            relationship?: ("Padre" | "Madre" | "Hermano" | "Tutor legal") | null;
             /** Section Id */
             section_id?: string | null;
         };
@@ -4689,13 +4707,13 @@ export interface components {
         };
         /** ClassSessionIn */
         ClassSessionIn: {
-            /** Label */
-            label: string;
             /**
-             * Occurs On
-             * Format: date
+             * Label
+             * @default
              */
-            occurs_on: string;
+            label: string;
+            /** Occurs On */
+            occurs_on?: string | null;
         };
         /** ClassSessionOut */
         ClassSessionOut: {
@@ -5260,6 +5278,8 @@ export interface components {
         };
         /** GenerationOut */
         GenerationOut: {
+            /** Activity Kind */
+            activity_kind?: ("exam" | "quiz" | "assignment" | "project") | null;
             /** Attempts */
             attempts: number;
             /** Error Code */
@@ -5275,6 +5295,11 @@ export interface components {
             }[];
             /** Status */
             status: string;
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
         };
         /** GradeOut */
         GradeOut: {
@@ -7116,6 +7141,13 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** StudentActivityScore */
+        StudentActivityScore: {
+            /** Earned Points */
+            earned_points: string;
+            /** Total Points */
+            total_points: string;
+        };
         /** StudentAttemptSummary */
         StudentAttemptSummary: {
             /** Number */
@@ -7139,6 +7171,15 @@ export interface components {
             occurs_on: string;
             /** Status */
             status: string;
+        };
+        /** StudentConductOut */
+        StudentConductOut: {
+            /** Reports */
+            reports: components["schemas"]["ConductReportOut"][];
+            /** Score */
+            score: number;
+            /** Year */
+            year: number;
         };
         /** StudentDetail */
         StudentDetail: {
@@ -9862,6 +9903,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                graded_only?: boolean;
             };
             header?: never;
             path: {
@@ -10015,6 +10057,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_year_conduct_api_v1_institutions__institution_id__classrooms__group_id__my_conduct_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentConductOut"];
                 };
             };
             /** @description Validation Error */

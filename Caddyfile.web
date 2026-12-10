@@ -1,0 +1,17 @@
+{
+	auto_https off
+}
+
+:{$PORT:8080} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api.railway.internal:8000}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

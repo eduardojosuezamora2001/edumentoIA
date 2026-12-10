@@ -7,12 +7,22 @@ import smtplib
 import ssl
 from datetime import date, timedelta, timezone
 from email.message import EmailMessage
-from typing import Annotated, Literal
+from typing import Annotated, Literal, LiteralString
 from uuid import UUID, uuid4
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import InitErrorDetails, PydanticCustomError
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +50,9 @@ Email = Annotated[
         pattern=r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$",
     ),
 ]
-Name = Annotated[str, StringConstraints(min_length=2, max_length=160)]
+Name = Annotated[
+    str, StringConstraints(min_length=2, max_length=160, pattern=r"^[^\x00-\x1f\x7f]+$")
+]
 Identity = Annotated[
     str,
     StringConstraints(
@@ -59,7 +71,18 @@ class Person(BaseModel):
 class Applicant(Person):
     birth_date: date
     section_id: UUID | None = None
-    relationship: str | None = Field(default=None, min_length=2, max_length=80)
+    relationship: Literal["Padre", "Madre", "Hermano", "Tutor legal"] | None = None
+
+    @field_validator("birth_date", mode="before")
+    @classmethod
+    def validate_birth_format(cls, value: object):
+        if (
+            type(value) is date
+            or isinstance(value, str)
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+        ):
+            return value
+        raise ValueError("Expected a calendar date")
 
 
 class Guardian(Person):
@@ -70,10 +93,14 @@ def identity_key(value: str) -> str:
     return re.sub(r"[ -]", "", value).upper()
 
 
-def is_adult(birth: date, today: date) -> bool:
+def age_on(birth: date, today: date) -> int:
     return (today.year - birth.year) - (
         (today.month, today.day) < (birth.month, birth.day)
-    ) >= 18
+    )
+
+
+def is_adult(birth: date, today: date) -> bool:
+    return age_on(birth, today) >= 18
 
 
 class AdmissionIn(BaseModel):
@@ -82,34 +109,54 @@ class AdmissionIn(BaseModel):
     guardian: Guardian | None = None
     adult_email: Email | None = None
     students: list[Applicant] = Field(min_length=1, max_length=10)
-    verified: bool
+    verified: StrictBool
 
     @model_validator(mode="after")
     def validate_family(self):
         today = now_utc().astimezone(timezone(timedelta(hours=-6))).date()
-        identities = [
-            identity_key(student.identity_number) for student in self.students
-        ]
-        if not self.verified or len(set(identities)) != len(identities):
-            raise ValueError("Verification and distinct students are required")
-        if any(student.birth_date >= today for student in self.students):
-            raise ValueError("Invalid birth date")
+        errors: list[InitErrorDetails] = []
+
+        def issue(path: tuple[str | int, ...], code: LiteralString):
+            errors.append(
+                {
+                    "loc": path,
+                    "type": PydanticCustomError(code, "Invalid enrollment field"),
+                    "input": None,
+                }
+            )
+
+        if not self.verified:
+            issue(("verified",), "enrollment_verification")
         if self.guardian:
-            if (
-                self.adult_email
-                or identity_key(self.guardian.identity_number) in identities
-                or any(
-                    is_adult(item.birth_date, today) or not item.relationship
-                    for item in self.students
-                )
-            ):
-                raise ValueError("Every minor must have a verified legal relationship")
-        elif (
-            not self.adult_email
-            or len(self.students) != 1
-            or not is_adult(self.students[0].birth_date, today)
-        ):
-            raise ValueError("A self-enrolling adult needs an email")
+            if self.adult_email:
+                issue(("adult_email",), "enrollment_mode")
+        else:
+            if not self.adult_email:
+                issue(("adult_email",), "missing")
+            if len(self.students) != 1:
+                issue(("students",), "enrollment_mode")
+
+        identities = (
+            {identity_key(self.guardian.identity_number)} if self.guardian else set()
+        )
+        for index, student in enumerate(self.students):
+            path = ("students", index)
+            identity = identity_key(student.identity_number)
+            if identity in identities:
+                issue((*path, "identity_number"), "enrollment_duplicate_identity")
+            identities.add(identity)
+            if self.guardian:
+                if not 5 <= age_on(student.birth_date, today) <= 17:
+                    issue((*path, "birth_date"), "enrollment_minor_age")
+                if not student.relationship:
+                    issue((*path, "relationship"), "missing")
+            else:
+                if not is_adult(student.birth_date, today):
+                    issue((*path, "birth_date"), "enrollment_adult_age")
+                if student.relationship:
+                    issue((*path, "relationship"), "enrollment_mode")
+        if errors:
+            raise ValidationError.from_exception_data(type(self).__name__, errors)
         return self
 
 
@@ -253,7 +300,7 @@ async def register(
     else:
         assert data.adult_email is not None
         contact = data.adult_email.lower()
-    for applicant in data.students:
+    for index, applicant in enumerate(data.students):
         student = models.Student()
         session.add(student)
         await session.flush()
@@ -285,12 +332,23 @@ async def register(
             placement_input = schemas.SectionPlacementIn(
                 section_id=applicant.section_id, reason="In-person enrollment"
             )
-            placement = await sections.prepare(
-                session, institution, record.id, placement_input, lock=True
-            )
+            section_error = [
+                {
+                    "loc": ["body", "students", index, "section_id"],
+                    "type": "enrollment_section",
+                }
+            ]
+            try:
+                placement = await sections.prepare(
+                    session, institution, record.id, placement_input, lock=True
+                )
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+                raise HTTPException(422, section_error) from exc
             change = await sections.preview(session, placement, lock=True)
             if change.conflicts:
-                raise HTTPException(409, "Section placement unavailable")
+                raise HTTPException(422, section_error)
             await sections.apply_placement(
                 session,
                 actor,

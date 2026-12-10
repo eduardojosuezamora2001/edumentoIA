@@ -9,8 +9,8 @@ AttendanceStatus = Literal["present", "absent", "late"]
 
 class ClassSessionIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    occurs_on: date
-    label: str = Field(min_length=1, max_length=100)
+    occurs_on: date | None = None
+    label: str = Field(default="", max_length=100)
 
 
 class ClassSessionOut(BaseModel):

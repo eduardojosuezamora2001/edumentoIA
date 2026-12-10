@@ -134,6 +134,8 @@ async def activity_list(
     teacher: bool,
     limit: int,
     offset: int,
+    *,
+    graded_only: bool = False,
 ):
     query = select(models.Activity).where(
         models.Activity.institution_id == institution_id,
@@ -141,6 +143,12 @@ async def activity_list(
     )
     if not teacher:
         query = query.where(models.Activity.status != "draft")
+    if graded_only:
+        query = query.where(
+            models.Activity.content["kind"]
+            .as_string()
+            .in_(("exam", "quiz", "assignment", "project"))
+        )
     return (
         await session.scalars(
             query.order_by(models.Activity.created_at.desc(), models.Activity.id)

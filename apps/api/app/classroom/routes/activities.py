@@ -13,6 +13,7 @@ from app.classroom import schemas as s
 from app.classroom import service
 from app.classroom.policies import group_access
 from app.classroom.routes.dependencies import Limit, Offset, Session, User
+from app.gradebook.repository import published_activity_scores
 
 router = APIRouter()
 
@@ -44,13 +45,21 @@ async def activities(
     user: User,
     limit: Limit = 30,
     offset: Offset = 0,
+    graded_only: bool = False,
 ):
     teacher = await group_access(session, user.id, institution_id, group_id)
     rows = await repo.activity_list(
-        session, institution_id, group_id, teacher, limit, offset
+        session,
+        institution_id,
+        group_id,
+        teacher,
+        limit,
+        offset,
+        graded_only=graded_only,
     )
     attempts: dict[uuid.UUID, s.StudentAttemptSummary] = {}
     grades: dict[uuid.UUID, s.StudentResultSummary] = {}
+    published: dict[uuid.UUID, s.StudentActivityScore] = {}
     if rows and not teacher:
         by_id = {activity.id: activity for activity in rows}
         result = await session.execute(
@@ -82,11 +91,23 @@ async def activities(
                     earned_points=score,
                     total_points=Decimal(content["points"]),
                 )
+    if rows and not teacher and graded_only:
+        published = {
+            activity_id: s.StudentActivityScore(
+                earned_points=points, total_points=maximum
+            )
+            for activity_id, (points, maximum) in (
+                await published_activity_scores(
+                    session, institution_id, group_id, user.id, by_id.keys()
+                )
+            ).items()
+        }
     return [
         {
             **service.activity_view(item, teacher),
             "student_attempt": attempts.get(item.id),
             "student_result": grades.get(item.id),
+            "student_grade": published.get(item.id),
         }
         for item in rows
     ]

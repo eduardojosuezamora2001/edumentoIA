@@ -27,6 +27,17 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 User = Annotated[CurrentUser, Depends(current_user)]
 
 
+@router.get(
+    "/classrooms/{group_id}/my-conduct", response_model=schemas.StudentConductOut
+)
+async def my_year_conduct(
+    institution_id: uuid.UUID, group_id: uuid.UUID, session: Session, user: User
+):
+    return await conduct.student_year_conduct(
+        session, user.id, institution_id, group_id
+    )
+
+
 @router.get("/student-transfers", response_model=list[schemas.InstitutionTransferOut])
 async def list_transfers(
     institution_id: uuid.UUID,

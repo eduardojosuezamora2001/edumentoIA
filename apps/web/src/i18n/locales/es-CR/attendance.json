@@ -16,6 +16,8 @@
   "sessions": "Sesiones",
   "date": "Fecha",
   "sessionLabel": "Nombre de la sesión",
+  "sessionLabelOptional": "Nombre de la sesión (opcional)",
+  "sessionAutomaticDate": "La sesión se registra con la fecha de hoy en Costa Rica.",
   "createSession": "Crear sesión",
   "selectSession": "Seleccionar sesión",
   "emptySessions": "Aún no hay sesiones registradas.",

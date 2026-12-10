@@ -181,6 +181,12 @@ class ConductReportOut(ConductReportIn):
     reference_points: int
 
 
+class StudentConductOut(BaseModel):
+    year: int
+    score: int
+    reports: list[ConductReportOut]
+
+
 class TransferRequestIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     record_id: uuid.UUID

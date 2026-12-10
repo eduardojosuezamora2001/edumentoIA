@@ -1,4 +1,5 @@
 import uuid
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -71,7 +72,11 @@ async def create_class_session(
         period = await session.get(Period, offering.period_id)
         if period is None:
             raise HTTPException(409, "Period unavailable")
-        if not period.starts_on <= data.occurs_on <= period.ends_on:
+        occurs_on = (
+            data.occurs_on
+            or now_utc().astimezone(ZoneInfo("America/Costa_Rica")).date()
+        )
+        if not period.starts_on <= occurs_on <= period.ends_on:
             raise HTTPException(422, "Session date outside academic period")
         # Lock the group so concurrent requests cannot create duplicate labels.
         await session.scalar(
@@ -80,7 +85,7 @@ async def create_class_session(
         duplicate = await session.scalar(
             select(models.ClassSession.id).where(
                 models.ClassSession.group_id == group_id,
-                models.ClassSession.occurs_on == data.occurs_on,
+                models.ClassSession.occurs_on == occurs_on,
                 models.ClassSession.label == data.label,
             )
         )
@@ -89,7 +94,7 @@ async def create_class_session(
         item = models.ClassSession(
             institution_id=institution,
             group_id=group_id,
-            occurs_on=data.occurs_on,
+            occurs_on=occurs_on,
             label=data.label,
             created_by=actor,
         )

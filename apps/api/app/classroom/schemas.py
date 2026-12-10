@@ -151,6 +151,8 @@ class GeneratedActivityDocument(Input):
 
 class GenerationOut(BaseModel):
     id: uuid.UUID
+    activity_kind: Literal["exam", "quiz", "assignment", "project"] | None = None
+    topic: str = ""
     status: str
     attempts: int
     error_code: str | None
@@ -257,10 +259,13 @@ class StudentAttemptSummary(BaseModel):
     status: str
 
 
-class StudentResultSummary(BaseModel):
-    number: int
+class StudentActivityScore(BaseModel):
     earned_points: Decimal
     total_points: Decimal
+
+
+class StudentResultSummary(StudentActivityScore):
+    number: int
 
 
 class ActivityOut(EntityOut):
@@ -270,6 +275,7 @@ class ActivityOut(EntityOut):
     content: dict
     student_attempt: StudentAttemptSummary | None = None
     student_result: StudentResultSummary | None = None
+    student_grade: StudentActivityScore | None = None
 
 
 class ActivitySummaryOut(EntityOut):

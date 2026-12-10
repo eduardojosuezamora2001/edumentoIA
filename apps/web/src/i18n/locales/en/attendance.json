@@ -16,6 +16,8 @@
   "sessions": "Sessions",
   "date": "Date",
   "sessionLabel": "Session name",
+  "sessionLabelOptional": "Session name (optional)",
+  "sessionAutomaticDate": "The session is recorded with today's date in Costa Rica.",
   "createSession": "Create session",
   "selectSession": "Select a session",
   "emptySessions": "No sessions have been recorded yet.",

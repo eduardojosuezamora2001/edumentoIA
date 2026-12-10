@@ -48,7 +48,15 @@ def create_app() -> FastAPI:
                 {"detail": "Invalid authentication input"}, status_code=422
             )
         if request.url.path.endswith("/in-person-enrollments"):
-            return JSONResponse({"detail": "Invalid enrollment input"}, status_code=422)
+            return JSONResponse(
+                {
+                    "detail": [
+                        {"loc": issue["loc"], "type": issue["type"]}
+                        for issue in exc.errors()
+                    ]
+                },
+                status_code=422,
+            )
         return await request_validation_exception_handler(request, exc)
 
     @api.middleware("http")

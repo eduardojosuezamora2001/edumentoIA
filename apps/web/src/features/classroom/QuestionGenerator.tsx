@@ -8,7 +8,8 @@ import { Button } from "@workspace/ui/components/button"
 import { api, ApiError } from "../../services/http"
 import { citationSchema, downloadClassroomPlanning, officialReferenceUrl, openSource } from "../../services/curriculum"
 import { catalogItem, catalogRegulation, catalogSource, planningIndexPending } from "../academic/catalog-contract"
-import { control, panel, pathFor, questionSchema, send } from "../../services/classroom"
+import { control, panel, pathFor, questionSchema, send, type Activity, type Question } from "../../services/classroom"
+import { ActivityEditor } from "./ActivityEditor"
 import { QuestionEditor } from "./QuestionEditor"
 import { encodeGenerationPdf, GenerationPdfDropzone } from "./GenerationPdfDropzone"
 
@@ -20,6 +21,8 @@ const generationSchema = z.object({
   status: z.string(),
   error_code: z.string().nullable(),
   attempts: z.number(),
+  activity_kind: z.enum(["exam", "quiz", "assignment", "project"]).nullish(),
+  topic: z.string().optional(),
   results: z.array(z.union([
     z.object({
       content: questionSchema.shape.content,
@@ -39,6 +42,25 @@ const guidelineInfoSchema = z.object({
   }).nullable(),
 })
 const signedUrlSchema = z.object({ url: z.url(), expires_in: z.number() })
+
+function SourceLoadError({ source, error, fetching, retry }: {
+  source: "planning" | "guideline"
+  error: Error
+  fetching: boolean
+  retry: () => void
+}) {
+  const { t } = useTranslation("classroom")
+  const status = error instanceof ApiError ? error.status : undefined
+  const label = t(source === "planning" ? "generationRetryPlanning" : "generationRetryGuideline")
+  return <div className="grid justify-items-start gap-2">
+    <p role="alert" className="text-sm text-destructive">
+      {t(source === "planning" ? "generationPlanningLoadError" : "generationGuidelineLoadError")}
+      {status === 401 && ` ${t("common:unauthorized")}`}
+      {status === 403 && ` ${t("forbidden")}`}
+    </p>
+    <PendingButton type="button" variant="outline" size="sm" pending={fetching} onClick={retry}>{label}</PendingButton>
+  </div>
+}
 
 function GeneratedDocumentDraft({ documentDraft }: { documentDraft: { title: string; body: string } }) {
   const { t } = useTranslation("classroom")
@@ -74,19 +96,24 @@ export function QuestionGenerator({
   group,
   token,
   available,
+  onActivitySaved,
 }: {
   institution: string
   group: string
   token: string
   available: boolean
+  onActivitySaved?: (activity: Activity) => void
 }) {
   const { t, i18n } = useTranslation("classroom")
   const { t: academicT } = useTranslation("academic")
   const [params, setParams] = useSearchParams()
-  const candidate = params.get("generation") ?? ""
+  const previewId = params.get("generationPreview")
+  const candidate = previewId ?? params.get("generation") ?? ""
   const jobId = z.guid().safeParse(candidate).success ? candidate : ""
   const [files, setFiles] = useState<File[]>([])
   const [review, setReview] = useState<number | null>(null)
+  const [approved, setApproved] = useState<Record<string, Question>>({})
+  const [activityDraft, setActivityDraft] = useState<{ kind: string; title: string; questions: Question[] }>()
   const [sourceError, setSourceError] = useState(false)
   const [activityKind, setActivityKind] = useState("exam")
   const [outputFormat, setOutputFormat] = useState("questionnaire")
@@ -106,7 +133,8 @@ export function QuestionGenerator({
     refetchInterval: query => planningIndexPending(query.state.data?.regulation?.index_status) ? 5000 : false,
   })
   const planning = official.data?.regulation
-  const subjectName = official.data?.catalog_item?.name
+  const catalog = official.data?.catalog_item
+  const subjectName = catalog?.name
   const planningReference = officialReferenceUrl(planning?.evidence_ref)
   const downloadPlanning = useMutation({
     mutationFn: () => downloadClassroomPlanning(planningPath, token, official.data?.catalog_item?.code || planning?.title || "planeamiento"),
@@ -130,6 +158,22 @@ export function QuestionGenerator({
         ? 2000
         : false,
   })
+  const history = useQuery({
+    queryKey: ["generation-history", institution, group, token],
+    queryFn: ({ signal }) => api(base, token, z.array(generationSchema.pick({
+      id: true, status: true, topic: true,
+    }).extend({ created_at: z.string() })), { signal }),
+    enabled: available && !previewId,
+    refetchInterval: query => query.state.data?.some(entry =>
+      entry.status === "queued" || entry.status === "running") ? 2000 : false,
+  })
+  function openPreview(id: string | null) {
+    setReview(null)
+    const next = new URLSearchParams(params)
+    if (id) next.set("generationPreview", id)
+    else next.delete("generationPreview")
+    setParams(next)
+  }
   const generate = useMutation({
     mutationFn: async ({ files: selectedFiles, ...body }: {
       files: File[]; [key: string]: unknown
@@ -144,6 +188,7 @@ export function QuestionGenerator({
       const next = new URLSearchParams(params)
       next.set("generation", data.id)
       setParams(next)
+      void history.refetch()
     },
     onError: error => {
       if (error instanceof ApiError && error.status === 409) {
@@ -176,7 +221,95 @@ export function QuestionGenerator({
   const guidelineUnavailable = isExam && (guideline.isPending || guideline.isError
     || (guideline.data?.required === true && !publishedGuideline))
   const generationDisabled = busy || planning?.index_status !== "ready" || official.isError || guidelineUnavailable
-  const reviewedResult = review === null ? undefined : job.data?.results[review]
+  const selectedIndex = review ?? job.data?.results.findIndex(result => "content" in result) ?? -1
+  const reviewedResult = job.data?.results[selectedIndex]
+  const generated = job.data?.status === "ready" ? job.data.results.flatMap((result, index) => {
+    if (!("content" in result)) return []
+    const saved = approved[`${jobId}:${index}`]
+    return [{ id: saved?.id ?? `draft-${index}`, index, saved, content: saved?.content ?? result.content }]
+  }) : []
+  const generatedKind = job.data?.activity_kind
+  const assessmentKind = generatedKind === "exam" || generatedKind === "quiz" ? generatedKind : "practice"
+  const reviewKey = `${jobId}:${selectedIndex}`
+  if (activityDraft) return <ActivityEditor
+    institution={institution} group={group} token={token} edit={null}
+    questions={[]} generated={activityDraft} onDone={() => setActivityDraft(undefined)}
+    onSaved={activity => {
+      setActivityDraft(undefined)
+      onActivitySaved?.(activity)
+    }} />
+  if (previewId) {
+    const result = reviewedResult ?? job.data?.results[0]
+    return <section className={panel}>
+      <Button type="button" variant="outline" className="w-fit" onClick={() => openPreview(null)}>{t("backToResults")}</Button>
+      <h2 className="text-lg font-medium">{job.data?.topic || t("preview")}</h2>
+      {jobId && job.isPending && <p role="status">{t("loading")}</p>}
+      {!jobId && <p role="alert">{t("requestError")}</p>}
+      {job.isError && <p role="alert">{t("requestError")}</p>}
+      {generated.length > 0 && <>
+        <nav aria-label={t("questions")} className="flex flex-wrap gap-2">
+          {generated.map((entry, position) => <Button key={entry.index} type="button" size="sm"
+            variant={entry.index === selectedIndex ? "default" : "outline"}
+            aria-pressed={entry.index === selectedIndex} onClick={() => setReview(entry.index)}>
+            {position + 1}
+          </Button>)}
+        </nav>
+        <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" disabled={generated.some(entry => !entry.saved)} onClick={() => {
+          const questions = generated.flatMap(entry => entry.saved ? [entry.saved] : [])
+          if (questions.length !== generated.length) return
+          setActivityDraft({ kind: assessmentKind, title: job.data?.topic?.slice(0, 200) ?? "", questions })
+        }}>{t(assessmentKind === "practice" ? "generationAddPractice" : "generationAddActivity")}</Button>
+        {generated.some(entry => !entry.saved) && <p className="text-sm text-muted-foreground">{t("generationApproveQuestions")}</p>}
+        </div>
+      </>}
+      {reviewedResult && "content" in reviewedResult && (
+        <QuestionEditor
+          key={`${jobId}:${selectedIndex}`}
+          institution={institution}
+          group={group}
+          token={token}
+          edit={approved[reviewKey] ?? null}
+          initial={{
+            ...reviewedResult.content,
+            generation_job_id: jobId,
+            generation_index: selectedIndex,
+          }}
+          onSaved={question => setApproved(current => ({ ...current, [reviewKey]: question }))}
+          onDone={() => openPreview(null)}
+        />
+      )}
+      {result && "document" in result && <GeneratedDocumentDraft key={jobId} documentDraft={result.document} />}
+      {result && result.sources.length > 0 && <details>
+        <summary className="cursor-pointer">{t("generationSourcesLabel")}</summary>
+          <ul className="flex flex-col gap-2">
+            {result.sources.map((citation) => (
+              <li key={citation.chunk_id}>
+                <blockquote className="text-sm">{citation.quote}</blockquote>
+                {citation.source_kind ? <p className="text-sm text-muted-foreground">
+                  {citation.source_kind === "guideline" ? academicT("examGuidelineTitle") : t(citation.source_kind === "planning" ? "generationPlanningBase" : "generationSupplement")}
+                  {" · "}{citation.document_title}{citation.version_number ? ` · v${citation.version_number}` : ""} · {t("sourcePage", { count: citation.page })}
+                </p> : <Button
+                  variant="link"
+                  onClick={() =>
+                    void openSource(
+                      institution,
+                      token,
+                      citation.version_id,
+                      citation.page
+                    ).catch(() => setSourceError(true))
+                  }
+                >
+                  {citation.document_title} · v{citation.version_number} ·{" "}
+                  {t("sourcePage", { count: citation.page })}
+                </Button>}
+              </li>
+            ))}
+          </ul>
+      </details>}
+      {sourceError && <p role="alert">{t("requestError")}</p>}
+    </section>
+  }
   return (
     <section className={panel} aria-labelledby="question-generator-title">
       <h2 id="question-generator-title" className="text-lg font-medium">
@@ -209,7 +342,7 @@ export function QuestionGenerator({
           <section className="grid gap-2 rounded-xl border bg-muted/30 p-4">
             <h3 className="font-semibold">{t("generationPlanningBase")}</h3>
             {official.isPending ? <p role="status">{t("loading")}</p>
-              : official.isError ? <p role="alert">{t("requestError")}</p>
+              : official.isError ? <SourceLoadError source="planning" error={official.error} fetching={official.isFetching} retry={() => void official.refetch()} />
                 : planning ? <>
                   <p className="font-medium wrap-anywhere">{subjectName && subjectName !== planning.title ? `${subjectName} · ` : ""}{planning.title} · v{planning.number}</p>
                   {planning.index_status !== "ready" && <p role="status" className="text-sm text-muted-foreground">{academicT(`planningIndex.${planning.index_status}`)}</p>}
@@ -223,10 +356,13 @@ export function QuestionGenerator({
                     </a>}
                   </div>
                   {downloadPlanning.isError && <p role="alert" className="text-sm text-destructive">{t("requestError")}</p>}
-                </> : <p>{t("generationPlanningMissing")}</p>}
+                </> : <>
+                  {catalog && <p className="text-sm font-medium">{catalog.name} · {catalog.code}</p>}
+                  <p role="status">{t("generationPlanningMissing")}</p>
+                </>}
           </section>
           {isExam && (guideline.isPending ? <p role="status">{t("loading")}</p>
-            : guideline.isError ? <p role="alert">{t("requestError")}</p>
+            : guideline.isError ? <SourceLoadError source="guideline" error={guideline.error} fetching={guideline.isFetching} retry={() => void guideline.refetch()} />
               : guideline.data?.required ? publishedGuideline ? <section className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4">
                 <h3 className="font-semibold">{academicT("examGuidelineTitle")}</h3>
                 <p className="text-sm text-muted-foreground">{academicT("examGuidelineTeacherNotice")}</p>
@@ -295,61 +431,31 @@ export function QuestionGenerator({
               ? "generationNoGradeEvidence"
               : job.data.error_code === "exam_guideline_missing"
               ? "generationSourcesChanged"
+              : job.data.error_code === "generation_source_unavailable"
+              ? "generationSourceUnavailable"
+              : job.data.error_code === "provider_unavailable"
+              ? "generationProviderUnavailable"
+              : job.data.error_code === "invalid_generation"
+              ? "generationInvalidResult"
               : "generationFailed"
           )}
         </p>
       )}
-      {job.data?.results.map((result, index) => (
-        <article
-          key={`${jobId}:${index}`}
-          className="flex flex-col gap-3 border-t border-border pt-4"
-        >
-          {"content" in result ? <h3 className="font-medium">{result.content.prompt}</h3>
-            : <GeneratedDocumentDraft documentDraft={result.document} />}
-          <ul className="flex flex-col gap-2">
-            {result.sources.map((citation) => (
-              <li key={citation.chunk_id}>
-                <blockquote className="text-sm">{citation.quote}</blockquote>
-                {citation.source_kind ? <p className="text-sm text-muted-foreground">
-                  {citation.source_kind === "guideline" ? academicT("examGuidelineTitle") : t(citation.source_kind === "planning" ? "generationPlanningBase" : "generationSupplement")}
-                  {" · "}{citation.document_title}{citation.version_number ? ` · v${citation.version_number}` : ""} · {t("sourcePage", { count: citation.page })}
-                </p> : <Button
-                  variant="link"
-                  onClick={() =>
-                    void openSource(
-                      institution,
-                      token,
-                      citation.version_id,
-                      citation.page
-                    ).catch(() => setSourceError(true))
-                  }
-                >
-                  {citation.document_title} · v{citation.version_number} ·{" "}
-                  {t("sourcePage", { count: citation.page })}
-                </Button>}
-              </li>
-            ))}
-          </ul>
-          {"content" in result && <Button variant="outline" onClick={() => setReview(index)}>
-            {t("reviewGeneratedQuestion")}
-          </Button>}
-        </article>
-      ))}
-      {review !== null && reviewedResult && "content" in reviewedResult && (
-        <QuestionEditor
-          key={`${jobId}:${review}`}
-          institution={institution}
-          group={group}
-          token={token}
-          edit={null}
-          initial={{
-            ...reviewedResult.content,
-            generation_job_id: jobId,
-            generation_index: review,
-          }}
-          onDone={() => setReview(null)}
-        />
-      )}
+      {available && <section className="grid gap-3">
+        <h3 className="font-medium">{t("generationHistory")}</h3>
+        {history.isError && <p role="alert">{t("requestError")}</p>}
+        <ul className="grid gap-2">
+          {history.data?.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+            <div>
+              <p>{entry.topic}</p>
+              <p className="text-sm text-muted-foreground">
+                {new Date(entry.created_at).toLocaleString(i18n.resolvedLanguage)} ? {t(`generation_${entry.status}`)}
+              </p>
+            </div>
+            {entry.status === "ready" && <Button type="button" variant="outline" onClick={() => openPreview(entry.id)}>{t("preview")}</Button>}
+          </li>)}
+        </ul>
+      </section>}
       {generate.isError ? <p role="alert">{t(generate.error instanceof ApiError
         ? generate.error.status === 409 ? "generationSourcesChanged"
           : generate.error.status === 413 ? "generationFileSizeError"

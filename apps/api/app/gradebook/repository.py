@@ -1,9 +1,40 @@
 import uuid
+from collections.abc import Collection
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.gradebook.models import GradeEntry, GradeItem, GradeScheme
+from app.students.models import Enrollment, StudentInstitutionRecord
+
+
+async def published_activity_scores(
+    session: AsyncSession,
+    institution: uuid.UUID,
+    group: uuid.UUID,
+    actor: uuid.UUID,
+    activity_ids: Collection[uuid.UUID],
+) -> dict[uuid.UUID, tuple[Decimal, Decimal]]:
+    rows = await session.execute(
+        select(GradeItem.activity_id, GradeEntry.points, GradeItem.max_points)
+        .join(GradeItem, GradeItem.id == GradeEntry.item_id)
+        .join(Enrollment, Enrollment.id == GradeEntry.enrollment_id)
+        .join(
+            StudentInstitutionRecord,
+            StudentInstitutionRecord.id == Enrollment.record_id,
+        )
+        .where(
+            GradeEntry.institution_id == institution,
+            GradeEntry.group_id == group,
+            GradeEntry.status == "published",
+            GradeItem.activity_id.in_(activity_ids),
+            Enrollment.status == "active",
+            StudentInstitutionRecord.institution_id == institution,
+            StudentInstitutionRecord.linked_user_id == actor,
+        )
+    )
+    return {activity: (points, maximum) for activity, points, maximum in rows}
 
 
 async def scheme_for_offering(

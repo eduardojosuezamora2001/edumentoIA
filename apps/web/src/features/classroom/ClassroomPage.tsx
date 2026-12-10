@@ -495,6 +495,12 @@ export function ClassroomPage() {
           group={groupId}
           token={token}
           available={access.data?.ai_available ?? false}
+          onActivitySaved={activity => {
+            setActivityPage(0)
+            setTab("activities")
+            setActivityEdit(activity)
+            setActivityMode(undefined)
+          }}
         />
       ) : tab === "questions" && teacher ? (
         <>

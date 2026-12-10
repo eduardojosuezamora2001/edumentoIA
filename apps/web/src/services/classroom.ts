@@ -47,6 +47,7 @@ export const activitySchema = z.object({
   status: z.string(),
   revision: z.number(),
   student_attempt: z.object({ number: z.number(), status: z.string() }).nullish(),
+  student_grade: z.object({ earned_points: z.string(), total_points: z.string() }).nullish(),
   student_result: z.object({
     number: z.number(), earned_points: z.string(), total_points: z.string(),
   }).nullish(),

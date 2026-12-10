@@ -48,6 +48,10 @@ export function PlanningAnalysis({ endpoint, token, canPublish }: { endpoint: st
   const { regulation, summaries, summary_status } = analysis.data
   if (!regulation) return <p role="status" className="rounded-lg border bg-muted/30 p-4 text-sm">{t("planningAnalysis.noPlanning")}</p>
   const canQueue = canPublish && (summary_status === "failed" || ["deferred", "failed", "needs_review"].includes(regulation.index_status))
+  const processing = queue.isPending || planningIndexPending(regulation.index_status) || summary_status === "pending"
+  const processingLabel = planningIndexPending(regulation.index_status)
+    ? t(`planningIndex.${regulation.index_status}`)
+    : summary_status === "pending" ? t("planningAnalysis.summaryPending") : t("loading")
 
   return <section className="grid gap-4">
     <div className="grid gap-2 rounded-lg border p-4">
@@ -62,9 +66,15 @@ export function PlanningAnalysis({ endpoint, token, canPublish }: { endpoint: st
           {t(regulation.index_status === "deferred" ? "planningAnalysis.start" : "planningAnalysis.retry")}
         </Button>}
       </div>
-      {regulation.index_status !== "ready" && <p role="status" className="text-sm">{t(`planningIndex.${regulation.index_status}`)}</p>}
+      {processing ? (
+        <p role="status" className="flex items-center gap-2 text-sm">
+          <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-2 border-primary border-r-transparent motion-safe:animate-spin" />
+          {processingLabel}
+        </p>
+      ) : regulation.index_status !== "ready" && (
+        <p role="status" className="text-sm">{t(`planningIndex.${regulation.index_status}`)}</p>
+      )}
       {queue.isError && <p role="alert" className="text-sm text-destructive">{t("planningAnalysis.queueError")}</p>}
-      {summary_status === "pending" && <p role="status" className="text-sm text-muted-foreground">{t("planningAnalysis.summaryPending")}</p>}
       {summary_status === "failed" && <p role="alert" className="text-sm text-destructive">{t("planningAnalysis.summaryFailed")}</p>}
       {open.isError && <p role="alert" className="text-sm text-destructive">{t("catalogPlanningOpenError")}</p>}
     </div>

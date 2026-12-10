@@ -57,6 +57,45 @@ def test_resident_guardian_can_register_siblings():
     assert len(result.students) == 2
 
 
+@pytest.mark.parametrize(
+    ("birth", "allowed"),
+    [
+        ("2021-12-07", True),
+        ("2021-12-08", False),
+        ("2008-12-08", True),
+        ("2008-12-07", False),
+    ],
+)
+def test_minor_age_limits(birth, allowed):
+    payload = family(student("11234", birth))
+    if allowed:
+        assert admission.AdmissionIn.model_validate(payload).students
+    else:
+        with pytest.raises(ValidationError) as exc:
+            admission.AdmissionIn.model_validate(payload)
+        assert exc.value.errors()[0]["loc"] == ("students", 0, "birth_date")
+
+
+def test_enrollment_api_returns_field_paths_without_submitted_values():
+    app = create_app()
+    app.dependency_overrides[get_session] = lambda: None
+    app.dependency_overrides[current_user] = lambda: CurrentUser(uuid4(), None)
+    payload = family(student("11234"), student("21234", "2023-01-01"))
+    payload["verified"] = False
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/institutions/{uuid4()}/in-person-enrollments",
+            json=admission.AdmissionIn.model_construct(**payload).model_dump(
+                mode="json", warnings=False
+            ),
+        )
+    assert response.status_code == 422
+    assert response.json()["detail"] == [
+        {"loc": ["body", "verified"], "type": "enrollment_verification"},
+        {"loc": ["body", "students", 1, "birth_date"], "type": "enrollment_minor_age"},
+    ]
+
+
 def test_identification_format_cannot_create_duplicate_student():
     with pytest.raises(ValidationError):
         admission.AdmissionIn.model_validate(

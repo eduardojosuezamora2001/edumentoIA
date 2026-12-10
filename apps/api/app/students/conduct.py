@@ -1,5 +1,7 @@
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +10,12 @@ from app.academic.service import require_manager
 from app.identity_access.models import now_utc
 from app.students import repository
 from app.students.models import ConductReport, StudentInstitutionRecord
-from app.students.schemas import Category, ConductReportIn
+from app.students.schemas import (
+    Category,
+    ConductReportIn,
+    ConductReportOut,
+    StudentConductOut,
+)
 from app.tenancy.repository import audit
 
 POINTS: dict[Category, int] = {
@@ -18,6 +25,37 @@ POINTS: dict[Category, int] = {
     "very_serious": 35,
     "critical": 50,
 }
+
+
+async def student_year_conduct(
+    session: AsyncSession, actor: uuid.UUID, institution: uuid.UUID, group: uuid.UUID
+) -> StudentConductOut:
+    from app.classroom.policies import group_access
+
+    if await group_access(session, actor, institution, group):
+        raise HTTPException(403, "Student enrollment required")
+    scope = await repository.student_conduct_scope(session, institution, group, actor)
+    if scope is None:
+        raise HTTPException(404, "Student enrollment unavailable")
+    record_id, starts_on = scope
+    year = starts_on.year
+    timezone = ZoneInfo("America/Costa_Rica")
+    reports = await repository.conduct_reports(
+        session,
+        institution,
+        record_id,
+        None,
+        0,
+        occurred_between=(
+            datetime(year, 1, 1, tzinfo=timezone),
+            datetime(year + 1, 1, 1, tzinfo=timezone),
+        ),
+    )
+    return StudentConductOut(
+        year=year,
+        score=max(0, 100 - sum(report.reference_points for report in reports)),
+        reports=[ConductReportOut.model_validate(report) for report in reports],
+    )
 
 
 async def scoped_record(

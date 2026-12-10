@@ -1,0 +1,13 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/test-results
+**/.pytest_academic_postgres*
+.git
+.env*
+**/.env*
+!**/.env.example
+output
+debug.log
+**/debug.log
