@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/activate-mep-teacher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Mep Teacher */
+        post: operations["activate_mep_teacher_api_v1_auth_activate_mep_teacher_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/enrollment-activation-name": {
         parameters: {
             query?: never;
@@ -83,6 +100,23 @@ export interface paths {
         put?: never;
         /** Logout */
         post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mep-teacher-activation-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mep Teacher Activation Name */
+        post: operations["mep_teacher_activation_name_api_v1_auth_mep_teacher_activation_name_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3836,6 +3870,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/temporary-teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Temporary Teacher */
+        post: operations["create_temporary_teacher_api_v1_organizations__organization_id__temporary_teachers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/temporary-teachers/{onboarding_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend Temporary Teacher Activation */
+        post: operations["resend_temporary_teacher_activation_api_v1_organizations__organization_id__temporary_teachers__onboarding_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/territorial-grants": {
         parameters: {
             query?: never;
@@ -6161,6 +6229,70 @@ export interface components {
             /** Options */
             options: string[];
         };
+        /** MepTeacherActivationIn */
+        MepTeacherActivationIn: {
+            /** Password */
+            password: string;
+            /**
+             * Privacy Accepted
+             * @constant
+             */
+            privacy_accepted: true;
+            /** Token */
+            token: string;
+        };
+        /** MepTeacherActivationNameOut */
+        MepTeacherActivationNameOut: {
+            /** Login Email */
+            login_email: string;
+            /** Name */
+            name: string;
+        };
+        /** MepTeacherActivationTokenIn */
+        MepTeacherActivationTokenIn: {
+            /** Token */
+            token: string;
+        };
+        /** MepTeacherOnboardingIn */
+        MepTeacherOnboardingIn: {
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Full Name */
+            full_name: string;
+            /** Identity Number */
+            identity_number: string;
+            /** Personal Email */
+            personal_email: string;
+        };
+        /** MepTeacherOnboardingOut */
+        MepTeacherOnboardingOut: {
+            /**
+             * Email Status
+             * @enum {string}
+             */
+            email_status: "sent" | "failed" | "unconfigured";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Login Email */
+            login_email: string;
+            /**
+             * Role
+             * @default teacher
+             * @constant
+             */
+            role: "teacher";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_email" | "email_sent" | "email_failed";
+        };
         /** MonitoredAttempt */
         MonitoredAttempt: {
             /** Answered */
@@ -6302,6 +6434,11 @@ export interface components {
              * @default false
              */
             can_read_academic_directory: boolean;
+            /**
+             * Can Register Teachers
+             * @default false
+             */
+            can_register_teachers: boolean;
             /**
              * Id
              * Format: uuid
@@ -8052,6 +8189,37 @@ export interface operations {
             };
         };
     };
+    activate_mep_teacher_api_v1_auth_activate_mep_teacher_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MepTeacherActivationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     activation_name_api_v1_auth_enrollment_activation_name_post: {
         parameters: {
             query?: never;
@@ -8100,6 +8268,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    mep_teacher_activation_name_api_v1_auth_mep_teacher_activation_name_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MepTeacherActivationTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MepTeacherActivationNameOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -16720,6 +16921,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerritoryUnitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_temporary_teacher_api_v1_organizations__organization_id__temporary_teachers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MepTeacherOnboardingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MepTeacherOnboardingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_temporary_teacher_activation_api_v1_organizations__organization_id__temporary_teachers__onboarding_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                onboarding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MepTeacherOnboardingOut"];
                 };
             };
             /** @description Validation Error */

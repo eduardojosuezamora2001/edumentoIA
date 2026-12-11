@@ -224,15 +224,19 @@ async def institution_guideline(
 ):
     await group_access(session, user.id, institution_id, group_id)
     institution = await session.get(Institution, institution_id)
+    if institution is None:
+        raise HTTPException(404, "Institution unavailable")
     organization = await session.get(
         GoverningOrganization, institution.governing_organization_id
     )
     required = organization is not None and organization.organization_type == "MEP"
+    guideline = None
+    if required and organization is not None:
+        item = await _active(session, organization.id)
+        guideline = GuidelineOut.model_validate(item) if item is not None else None
     return InstitutionGuidelineOut(
         required=required,
-        guideline=await _active(session, organization.id)
-        if required and organization
-        else None,
+        guideline=guideline,
     )
 
 
@@ -247,6 +251,8 @@ async def institution_guideline_source(
 ):
     await group_access(session, user.id, institution_id, group_id)
     institution = await session.get(Institution, institution_id)
+    if institution is None:
+        raise HTTPException(404, "Institution unavailable")
     organization = await session.get(
         GoverningOrganization, institution.governing_organization_id
     )

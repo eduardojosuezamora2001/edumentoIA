@@ -9,7 +9,10 @@ from app.identity_access.models import now_utc
 from app.tenancy.mep_teacher_onboarding import (
     MepTeacherOnboardingIn,
     activation_token,
+    next_teacher_login_email,
     send_activation_email,
+    teacher_login_base,
+    teacher_login_candidate,
     valid_token,
 )
 
@@ -55,6 +58,32 @@ def test_mep_teacher_registration_does_not_accept_client_selected_roles():
                 "role": "administrator",
             }
         )
+
+
+def test_teacher_login_uses_short_name_and_surname_without_accents():
+    base = teacher_login_base("Eduardo Josué Zamora Ortiz")
+
+    assert base == "eduardo.ortiz"
+    assert teacher_login_candidate(base, 1) == "eduardo.ortiz@mep.go.cr"
+    assert teacher_login_candidate(base, 2) == "eduardo.ortiz.2@mep.go.cr"
+
+
+@pytest.mark.anyio
+async def test_teacher_login_skips_existing_auth_and_pending_accounts():
+    class FakeSession:
+        async def execute(self, statement):
+            assert "pg_advisory_xact_lock" in str(statement)
+
+        async def scalar(self, statement, params):
+            return params["email"] in {
+                "ana.soto@mep.go.cr",
+                "ana.soto.2@mep.go.cr",
+            }
+
+    assert (
+        await next_teacher_login_email(FakeSession(), "Ana María Soto")
+        == "ana.soto.3@mep.go.cr"
+    )
 
 
 def test_mep_teacher_activation_token_expires_and_is_one_time():

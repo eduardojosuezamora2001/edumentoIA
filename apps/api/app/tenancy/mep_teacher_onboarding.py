@@ -6,10 +6,11 @@ import html
 import re
 import smtplib
 import ssl
+import unicodedata
 import uuid
 from datetime import date, timedelta, timezone
 from email.message import EmailMessage
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -42,6 +43,8 @@ Email = Annotated[
         pattern=r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$",
     ),
 ]
+OnboardingStatus = Literal["pending_email", "email_sent", "email_failed"]
+EmailDeliveryStatus = Literal["sent", "failed", "unconfigured"]
 
 
 class MepTeacherOnboardingIn(BaseModel):
@@ -89,17 +92,17 @@ class MepTeacherOnboardingOut(BaseModel):
     id: uuid.UUID
     role: Literal["teacher"] = "teacher"
     login_email: str
-    status: Literal["pending_email", "email_sent", "email_failed"]
-    email_status: Literal["sent", "failed", "unconfigured"]
+    status: OnboardingStatus
+    email_status: EmailDeliveryStatus
 
 
 def email_status_for(
-    item: MepTeacherOnboarding, status: str
+    item: MepTeacherOnboarding, status: EmailDeliveryStatus
 ) -> MepTeacherOnboardingOut:
     return MepTeacherOnboardingOut(
         id=item.id,
         login_email=item.login_email,
-        status=item.status,
+        status=cast(OnboardingStatus, item.status),
         email_status=status,
     )
 
@@ -121,6 +124,54 @@ class MepTeacherActivationNameOut(BaseModel):
 
 def identity_key(value: str) -> str:
     return re.sub(r"[ -]", "", value).upper()
+
+
+def teacher_login_base(full_name: str) -> str:
+    normalized = (
+        unicodedata.normalize("NFKD", full_name)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .lower()
+    )
+    parts = re.findall(r"[a-z0-9]+", normalized)
+    if not parts:
+        return "docente"
+    first_name = parts[0][:24]
+    surname = parts[-1][:24] if len(parts) > 1 else "docente"
+    return f"{first_name}.{surname}"
+
+
+def teacher_login_candidate(base: str, ordinal: int) -> str:
+    suffix = "" if ordinal == 1 else f".{ordinal}"
+    return f"{base}{suffix}@mep.go.cr"
+
+
+async def next_teacher_login_email(session: AsyncSession, full_name: str) -> str:
+    base = teacher_login_base(full_name)
+    # Serialize all MEP login allocation so simultaneous registrations cannot
+    # select the same available candidate before either one is committed.
+    await session.execute(
+        text(
+            "SELECT pg_advisory_xact_lock("
+            "hashtextextended('mep_teacher_login_allocator', 0))"
+        )
+    )
+    for ordinal in range(1, 100_001):
+        candidate = teacher_login_candidate(base, ordinal)
+        is_taken = await session.scalar(
+            text(
+                "SELECT EXISTS ("
+                "SELECT 1 FROM auth.users WHERE lower(email) = :email"
+                ") OR EXISTS ("
+                "SELECT 1 FROM public.mep_teacher_onboardings "
+                "WHERE lower(login_email) = :email"
+                ")"
+            ),
+            {"email": candidate},
+        )
+        if not is_taken:
+            return candidate
+    raise HTTPException(409, "Unable to allocate a unique MEP login")
 
 
 def activation_settings():
@@ -199,7 +250,9 @@ def send_activation_email(
         smtp.send_message(message)
 
 
-async def send_provisioning_email(item: MepTeacherOnboarding) -> str:
+async def send_provisioning_email(
+    item: MepTeacherOnboarding,
+) -> EmailDeliveryStatus:
     settings = activation_settings()
     if settings is None or settings.enrollment_activation_secret is None:
         return "unconfigured"
@@ -292,7 +345,7 @@ async def create_temporary_teacher(
         if organization is None:
             raise HTTPException(404, "MEP organization unavailable")
         item_id = uuid.uuid4()
-        login_email = f"docente-{item_id.hex}@mep.go.cr"
+        login_email = await next_teacher_login_email(session, data.full_name)
         item = MepTeacherOnboarding(
             id=item_id,
             organization_id=organization_id,
