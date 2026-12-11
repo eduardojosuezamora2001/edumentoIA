@@ -97,6 +97,20 @@ class StudentInstitutionRecord(Base):
     )
 
 
+class StudentCredential(Base):
+    __tablename__ = "student_credentials"
+    __table_args__ = (Index("ix_student_credentials_student", "student_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("students.id"))
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("institutions.id")
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    issued_on: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(16))
+
+
 class Enrollment(Base):
     __tablename__ = "enrollments"
     __table_args__ = (

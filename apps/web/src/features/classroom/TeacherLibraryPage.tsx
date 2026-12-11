@@ -1,6 +1,7 @@
 ﻿import { useId, useState } from "react"
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { useSearchParams } from "react-router-dom"
 import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -12,6 +13,7 @@ import { contextOptions } from "../institutional/directory"
 import { catalogRegulation } from "../academic/catalog-contract"
 import { classroomOptions, pathFor } from "../../services/classroom"
 import { api } from "../../services/http"
+import { TeacherActivities } from "./TeacherActivities"
 
 const items = z.array(z.object({ id: z.guid(), title: z.string(), subject_id: z.guid(), date: z.string() }))
 const sections = ["questions", "documents"] as const
@@ -31,10 +33,11 @@ const demoRows: Record<Section, LibraryRow[]> = {
 
 export function TeacherLibraryPage() {
   const { t } = useTranslation("classroom")
+  const [params] = useSearchParams()
   const token = useAuth().session?.user.id ?? ""
   const context = useQuery({ ...contextOptions(token), enabled: !!token })
   const institutions = context.data?.institutions.filter(item => item.status === "active" && item.has_teacher_role) ?? []
-  const [selection, setSelection] = useState("")
+  const [selection, setSelection] = useState(params.get("institution") ?? "")
   const [demo, setDemo] = useState(false)
   const institution = institutions.find(item => item.id === selection) ?? institutions[0]
   return <div className="grid gap-5">
@@ -53,10 +56,12 @@ export function TeacherLibraryPage() {
             {institutions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>}
-        <Tabs defaultValue="questions" key={institution.id + String(demo)}>
+        <Tabs defaultValue={demo ? "questions" : "activities"} key={institution.id + String(demo)}>
           <TabsList variant="line" aria-label={t("teacherLibrary")}>
+            {!demo && <TabsTrigger value="activities">{t("teacherActivities")}</TabsTrigger>}
             {sections.map(section => <TabsTrigger key={section} value={section}>{t(section === "questions" ? "questions" : "teacherLibraryDocuments")}</TabsTrigger>)}
           </TabsList>
+          {!demo && <TabsContent value="activities"><TeacherActivities institution={institution.id} token={token} /></TabsContent>}
           {sections.map(section => <TabsContent key={section} value={section}>
             <LibraryResources institution={institution.id} token={token} section={section} demo={demo} />
           </TabsContent>)}

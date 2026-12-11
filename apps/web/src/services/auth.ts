@@ -33,11 +33,17 @@ async function submit(path: string, body: object, changesSession = false) {
 
 export const browserAuth = {
   signInWithPassword: (body: { email: string; password: string }) => submit("password", body, true),
-  activateEnrollment: (body: { token: string; password: string; privacy_accepted: true }) => authRequest("activate-enrollment", body),
+  async activateEnrollment(body: { token: string; password: string; privacy_accepted: true }) {
+    const response = await authRequest("activate-enrollment", body)
+    return response.status === 400 ? authRequest("activate-mep-teacher", body) : response
+  },
   async enrollmentActivationName(token: string) {
     const response = await authRequest("enrollment-activation-name", { token })
-    if (!response.ok) throw new Error(String(response.status))
-    return z.object({ name: z.string() }).parse(await response.json()).name
+    if (response.ok) return { ...z.object({ name: z.string() }).parse(await response.json()), login_email: null }
+    if (response.status !== 400) throw new Error(String(response.status))
+    const mepResponse = await authRequest("mep-teacher-activation-name", { token })
+    if (!mepResponse.ok) throw new Error(String(mepResponse.status))
+    return z.object({ name: z.string(), login_email: z.string().email() }).parse(await mepResponse.json())
   },
   signOut: () => submit("logout", {}, true),
   async getSession() {

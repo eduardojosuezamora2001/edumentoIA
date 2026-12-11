@@ -14,8 +14,39 @@ from app.classroom import service
 from app.classroom.policies import group_access
 from app.classroom.routes.dependencies import Limit, Offset, Session, User
 from app.gradebook.repository import published_activity_scores
+from app.identity_access.policies import require_institution
 
 router = APIRouter()
+
+
+@router.get("/teacher-library/activities", response_model=list[s.TeacherActivityOut])
+async def teacher_activities(
+    institution_id: uuid.UUID,
+    session: Session,
+    user: User,
+    limit: Limit = 21,
+    offset: Offset = 0,
+):
+    membership = await require_institution(
+        session, user.id, institution_id, "classroom:teach"
+    )
+    return await repo.teacher_activities(
+        session, institution_id, user.id, membership.id, limit, offset
+    )
+
+
+@router.post("/activities/{activity_id}/reuse", response_model=list[s.ActivityOut])
+async def reuse_activity(
+    institution_id: uuid.UUID,
+    activity_id: uuid.UUID,
+    data: s.ReuseActivity,
+    session: Session,
+    user: User,
+):
+    copies = await service.reuse_activity(
+        session, user.id, institution_id, activity_id, data
+    )
+    return [service.activity_view(item, True) for item in copies]
 
 
 @router.get("/classrooms/{group_id}/sessions", response_model=list[ClassSessionOut])
@@ -140,9 +171,16 @@ async def create_activity(
     session: Session,
     user: User,
     publish_now: bool = False,
+    generation_id: uuid.UUID | None = None,
 ):
     item = await service.create_activity(
-        session, user.id, institution_id, group_id, data, publish_now
+        session,
+        user.id,
+        institution_id,
+        group_id,
+        data,
+        publish_now,
+        generation_id=generation_id,
     )
     return service.activity_view(item, True)
 

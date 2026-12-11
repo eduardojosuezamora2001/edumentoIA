@@ -623,6 +623,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/activities/{activity_id}/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reuse Activity */
+        post: operations["reuse_activity_api_v1_institutions__institution_id__activities__activity_id__reuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/activities/{activity_id}/revisions": {
         parameters: {
             query?: never;
@@ -1058,7 +1075,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Generation History */
+        get: operations["generation_history_api_v1_institutions__institution_id__classrooms__group_id__question_generations_get"];
         put?: never;
         /** Generate Questions */
         post: operations["generate_questions_api_v1_institutions__institution_id__classrooms__group_id__question_generations_post"];
@@ -1096,7 +1114,8 @@ export interface paths {
         get: operations["generation_status_api_v1_institutions__institution_id__classrooms__group_id__question_generations__job_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Dismiss Generation */
+        delete: operations["dismiss_generation_api_v1_institutions__institution_id__classrooms__group_id__question_generations__job_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2871,6 +2890,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/students/{record_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue Credential */
+        post: operations["issue_credential_api_v1_institutions__institution_id__students__record_id__credentials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/students/{record_id}/enrollments": {
         parameters: {
             query?: never;
@@ -3044,6 +3080,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/teacher-library/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher Activities */
+        get: operations["teacher_activities_api_v1_institutions__institution_id__teacher_library_activities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/teacher-library/questions": {
         parameters: {
             query?: never;
@@ -3070,6 +3123,40 @@ export interface paths {
         };
         /** My Context */
         get: operations["my_context_api_v1_me_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credentials */
+        get: operations["credentials_api_v1_me_credentials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/credentials/{credential_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credential Source */
+        get: operations["credential_source_api_v1_me_credentials__credential_id__source_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3121,6 +3208,58 @@ export interface paths {
         };
         /** Platform Capabilities */
         get: operations["platform_capabilities_api_v1_me_platform_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile */
+        get: operations["profile_api_v1_me_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avatar */
+        get: operations["avatar_api_v1_me_profile_avatar_get"];
+        /** Update Avatar */
+        put: operations["update_avatar_api_v1_me_profile_avatar_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile Card */
+        get: operations["profile_card_api_v1_me_profile_card_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6779,6 +6918,11 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ReuseActivity */
+        ReuseActivity: {
+            /** Group Ids */
+            group_ids: string[];
+        };
         /** ReviewOut */
         ReviewOut: {
             /**
@@ -7386,6 +7530,25 @@ export interface components {
             subject: string;
             /** Teacher */
             teacher: string | null;
+        };
+        /** TeacherActivityOut */
+        TeacherActivityOut: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** TemplateIn */
         TemplateIn: {
@@ -9186,6 +9349,42 @@ export interface operations {
             };
         };
     };
+    reuse_activity_api_v1_institutions__institution_id__activities__activity_id__reuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReuseActivity"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revisions_api_v1_institutions__institution_id__activities__activity_id__revisions_get: {
         parameters: {
             query?: never;
@@ -9938,6 +10137,7 @@ export interface operations {
         parameters: {
             query?: {
                 publish_now?: boolean;
+                generation_id?: string | null;
             };
             header?: never;
             path: {
@@ -10138,6 +10338,38 @@ export interface operations {
             };
         };
     };
+    generation_history_api_v1_institutions__institution_id__classrooms__group_id__question_generations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_questions_api_v1_institutions__institution_id__classrooms__group_id__question_generations_post: {
         parameters: {
             query?: never;
@@ -10277,6 +10509,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_generation_api_v1_institutions__institution_id__classrooms__group_id__question_generations__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -14353,6 +14618,42 @@ export interface operations {
             };
         };
     };
+    issue_credential_api_v1_institutions__institution_id__students__record_id__credentials_post: {
+        parameters: {
+            query: {
+                title: string;
+                kind: "certificate" | "diploma";
+                issued_on: string;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     enrollments_api_v1_institutions__institution_id__students__record_id__enrollments_get: {
         parameters: {
             query?: never;
@@ -14796,6 +15097,40 @@ export interface operations {
             };
         };
     };
+    teacher_activities_api_v1_institutions__institution_id__teacher_library_activities_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherActivityOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     teacher_library_questions_api_v1_institutions__institution_id__teacher_library_questions_get: {
         parameters: {
             query?: {
@@ -14849,6 +15184,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyContextOut"];
+                };
+            };
+        };
+    };
+    credentials_api_v1_me_credentials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    credential_source_api_v1_me_credentials__credential_id__source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -14927,6 +15313,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformCapabilitiesOut"];
+                };
+            };
+        };
+    };
+    profile_api_v1_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    avatar_api_v1_me_profile_avatar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    update_avatar_api_v1_me_profile_avatar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    profile_card_api_v1_me_profile_card_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

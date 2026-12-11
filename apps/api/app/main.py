@@ -19,6 +19,7 @@ from app.documents_rag.router import router as curriculum_router
 from app.gradebook import models as gradebook_models  # noqa: F401
 from app.gradebook.router import router as gradebook_router
 from app.health.router import router as health_router
+from app.identity_access.account import router as account_router
 from app.identity_access.browser import browser_origin, cookie_name
 from app.identity_access.browser import router as browser_router
 from app.insights.router import router as insights_router
@@ -26,6 +27,7 @@ from app.reports.router import router as reports_router
 from app.students import models as student_models  # noqa: F401
 from app.students.enrollment_admission import router as enrollment_admission_router
 from app.students.router import router as students_router
+from app.tenancy.mep_teacher_onboarding import router as mep_teacher_onboarding_router
 from app.tenancy.router import router as tenancy_router
 from app.tenancy.territorial_router import router as territorial_router
 
@@ -48,6 +50,16 @@ def create_app() -> FastAPI:
                 {"detail": "Invalid authentication input"}, status_code=422
             )
         if request.url.path.endswith("/in-person-enrollments"):
+            return JSONResponse(
+                {
+                    "detail": [
+                        {"loc": issue["loc"], "type": issue["type"]}
+                        for issue in exc.errors()
+                    ]
+                },
+                status_code=422,
+            )
+        if request.url.path.endswith("/temporary-teachers"):
             return JSONResponse(
                 {
                     "detail": [
@@ -112,6 +124,8 @@ def create_app() -> FastAPI:
     api.include_router(browser_router)
     api.include_router(health_router)
     api.include_router(tenancy_router)
+    api.include_router(mep_teacher_onboarding_router)
+    api.include_router(account_router)
     api.include_router(territorial_router)
     api.include_router(academic_router)
     api.include_router(academic_catalog_router)

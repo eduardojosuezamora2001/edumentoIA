@@ -10,7 +10,7 @@ import { toast } from "sonner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
 import { useId, useState, type FormEvent } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -229,6 +229,7 @@ export function ClassroomPage() {
   const token = session?.user.id ?? ""
   const cache = useQueryClient()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const valid =
     z.guid().safeParse(institutionId).success &&
     z.guid().safeParse(groupId).success &&
@@ -241,6 +242,12 @@ export function ClassroomPage() {
       api(`${base}/classrooms/${groupId}/access`, token, accessSchema),
   })
   const teacher = access.data?.teacher ?? false
+  const linkedId = z.guid().safeParse(params.get("activity"))
+  const linkedActivity = useQuery({
+    queryKey: ["classroom", institutionId, groupId, "activity", linkedId.data, token],
+    enabled: teacher && linkedId.success,
+    queryFn: ({ signal }) => api(`${base}/activities/${linkedId.data}`, token, activitySchema, { signal }),
+  })
   const [activityPage, setActivityPage] = useState(0)
   const [activityLimit, setActivityLimit] = useState(20)
   const [questionPage, setQuestionPage] = useState(0)
@@ -266,9 +273,11 @@ export function ClassroomPage() {
       ),
   })
   const confirmation = useActionConfirmation()
-  const [activityEdit, setActivityEdit] = useState<
+  const [localActivityEdit, setActivityEdit] = useState<
     Activity | null | undefined
   >()
+  const activityEdit = localActivityEdit === undefined && linkedActivity.data?.group_id === groupId
+    ? linkedActivity.data : localActivityEdit
   const [activityMode, setActivityMode] = useState<"settings" | "questions" | undefined>()
   const [questionEdit, setQuestionEdit] = useState<
     Question | null | undefined
@@ -495,11 +504,9 @@ export function ClassroomPage() {
           group={groupId}
           token={token}
           available={access.data?.ai_available ?? false}
-          onActivitySaved={activity => {
-            setActivityPage(0)
-            setTab("activities")
-            setActivityEdit(activity)
-            setActivityMode(undefined)
+          onActivitySaved={() => {
+            toast.success(t("common:saved"))
+            navigate(`/teacher-library?institution=${institutionId}`)
           }}
         />
       ) : tab === "questions" && teacher ? (
@@ -557,8 +564,14 @@ export function ClassroomPage() {
             <Button variant="outline" className="w-fit" onClick={() => {
               setActivityEdit(undefined)
               setActivityMode(undefined)
+              if (params.has("activity")) {
+                const next = new URLSearchParams(params)
+                next.delete("activity")
+                setParams(next, { replace: true })
+              }
             }}>{t("activities")}</Button>
           )}
+          {teacher && linkedId.success && linkedActivity.isError && <p role="alert">{t("requestError")}</p>}
           {activityEdit !== undefined && teacher && (activityEdit === null || activityMode) && (
             <ActivityEditor
               key={activityEdit ? activityEdit.id + ":" + activityEdit.revision + ":" + activityMode : "new"}
@@ -599,7 +612,11 @@ export function ClassroomPage() {
           ) : activityEdit === undefined ? (
             <FilterLayout>
               <FilterHeading title={t("activities")} headingAs="h2">
-                <Button onClick={() => setActivityEdit(null)}>{t("newActivity")}</Button>
+                <div className="flex flex-wrap gap-2">
+                  <Link className={buttonVariants({ variant: "outline" })}
+                    to={`/teacher-library?institution=${institutionId}`}>{t("teacherActivities")}</Link>
+                  <Button onClick={() => setActivityEdit(null)}>{t("newActivity")}</Button>
+                </div>
               </FilterHeading>
               <FilterPanel>
                 <FilterResults filterKey={groupId} limit={activityLimit} page={activityPage + 1} loading={activities.isFetching}>

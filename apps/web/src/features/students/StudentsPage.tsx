@@ -18,6 +18,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { useAuth } from "../auth/provider"
+import { accountProfileOptions } from "../auth/AccountProfile"
 import { api, ApiError } from "../../services/http"
 import { recordSchema } from "../academic/config"
 import { GroupTransfer } from "./GroupTransfer"
@@ -26,6 +27,7 @@ import { StudentSections } from "./StudentSections"
 import { HistoryPanel } from "./HistoryPanel"
 import { StudentEditPanel } from "./StudentEditPanel"
 import { ConductHistory, ConductReportDialog } from "./ConductReports"
+import { IssueCredentialDialog } from "./IssueCredentialDialog"
 
 const studentSchema = z.object({ id: z.guid(), display_name: z.string(), status: z.string(), linked_user_id: z.guid().nullable() })
 const enrollmentSchema = z.object({ id: z.guid(), record_id: z.guid(), group_id: z.guid(), status: z.string(), started_at: z.string(), ended_at: z.string().nullable(), manual_origin: z.enum(["direct", "special"]).nullish() })
@@ -41,10 +43,15 @@ function ErrorNotice({ error }: { error: unknown }) {
 export function StudentsPage() {
   const { institutionId } = useParams()
   const { session } = useAuth()
+  const account = useQuery(accountProfileOptions(session?.user.id ?? ""))
+  const canEditRecords = account.data?.scopes.some(scope =>
+    scope.scope === "institution" && scope.id === institutionId && scope.status === "active" &&
+    scope.roles.includes("administrator")) ?? false
   const { t } = useTranslation("students")
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
   const [ticket, setTicket] = useState<z.infer<typeof studentSchema> | null>(null)
+  const [credential, setCredential] = useState<z.infer<typeof studentSchema> | null>(null)
   const [tab, setTab] = useState("list")
   const confirmation = useActionConfirmation()
   const [name, setName] = useState("")
@@ -198,6 +205,7 @@ export function StudentsPage() {
                             <DropdownMenuGroup>
                               <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("record") }}>{t("conduct.viewProfile")}</DropdownMenuItem>
                               <DropdownMenuItem onClick={() => { setSelected(row.id); setTransferId(""); setTab("enrollments") }}>{t("viewEnrollments")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setCredential(row)}>{t("common:accountProfile.issue")}</DropdownMenuItem>
                               {row.status === "active" && <DropdownMenuItem onClick={() => setTicket(row)}>{t("conduct.create")}</DropdownMenuItem>}
                             </DropdownMenuGroup>
                           </DropdownMenuContent>
@@ -241,8 +249,8 @@ export function StudentsPage() {
     </section>}
       </TabsContent>
       <TabsContent value="record" className="grid gap-4">
-    {selected && <GuardianPanel institutionId={institutionId!} recordId={selected} token={session!.user.id} />}
-    {selected && <StudentEditPanel institutionId={institutionId!} recordId={selected} token={session!.user.id} />}
+    {selected && <GuardianPanel institutionId={institutionId!} recordId={selected} token={session!.user.id} editable={canEditRecords} />}
+    {selected && canEditRecords && <StudentEditPanel institutionId={institutionId!} recordId={selected} token={session!.user.id} />}
     {selected && <SectionControls key={selected} institution={institutionId!} record={selected} token={session!.user.id} groups={groups.data} />}
     {selected && <HistoryPanel institutionId={institutionId!} recordId={selected} token={session!.user.id} />}
     {selected && <ConductHistory key={selected} scope={{ base, recordId: selected, userId: session!.user.id }} />}
@@ -250,6 +258,7 @@ export function StudentsPage() {
     </Tabs>
     {confirmation.dialog}
     {ticket && <ConductReportDialog key={ticket.id} scope={{ base, recordId: ticket.id, userId: session!.user.id }} name={ticket.display_name} close={() => setTicket(null)} />}
+    {credential && <IssueCredentialDialog base={base} record={credential.id} name={credential.display_name} user={session!.user.id} close={() => setCredential(null)} />}
   </div>
 }
 

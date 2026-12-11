@@ -75,7 +75,7 @@ async def create(session, actor, institution, group, data: s.GenerationIn):
 async def read(session, actor, institution, group, job_id):
     await group_access(session, actor, institution, group, write=True)
     job = await repo.generation_job(session, institution, group, actor, job_id)
-    if job is None:
+    if job is None or job.usage.get("discarded"):
         raise HTTPException(404, "Generation unavailable")
     if "planning_id" in job.request:
         from app.classroom.planning_generation import published_planning

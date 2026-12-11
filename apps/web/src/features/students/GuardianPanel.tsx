@@ -51,7 +51,7 @@ function GuardianRow({ link, base, token, queryKey }: { link: Link; base: string
   </li>
 }
 
-export function GuardianPanel({ institutionId, recordId, token }: { institutionId: string; recordId: string; token: string }) {
+export function GuardianPanel({ institutionId, recordId, token, editable = false }: { institutionId: string; recordId: string; token: string; editable?: boolean }) {
   const { t } = useTranslation("students")
   const cache = useQueryClient()
   const [userId, setUserId] = useState("")
@@ -71,7 +71,7 @@ export function GuardianPanel({ institutionId, recordId, token }: { institutionI
   const invalidUser = !!userId && !z.guid().safeParse(userId).success
   return <section className="rounded-lg border border-border bg-card p-5" aria-labelledby="guardians-heading">
     <h2 id="guardians-heading" className="mb-2 text-lg font-medium">{t("guardians")}</h2>
-    <p className="mb-4 text-sm text-muted-foreground">{t("guardianHint")}</p>
+    {editable && <><p className="mb-4 text-sm text-muted-foreground">{t("guardianHint")}</p>
     <form className="mb-5 grid gap-3 sm:grid-cols-2" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!invalidUser && userId && relationship.trim().length >= 2 && evidence.trim().length >= 3) create.mutate() }}>
       <label className="text-sm">{t("guardianUserId")}<input className={control} value={userId} onChange={event => setUserId(event.target.value)} aria-invalid={invalidUser} required /></label>
       <label className="text-sm">{t("relationship")}<input className={control} minLength={2} maxLength={80} value={relationship} onChange={event => setRelationship(event.target.value)} required /></label>
@@ -81,7 +81,13 @@ export function GuardianPanel({ institutionId, recordId, token }: { institutionI
       {invalidUser && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("invalidAccountId")}</p>}
       <PendingButton pending={create.isPending} type="submit" className="w-fit" disabled={create.isPending || invalidUser}>{t("linkGuardian")}</PendingButton>
     </form>
-    <ErrorNotice error={create.error}/>{create.isSuccess && <p role="status" className="text-sm">{t("guardianLinked")}</p>}
-    {links.isPending ? <p role="status">{t("loading")}</p> : links.isError ? <ErrorNotice error={links.error}/> : links.data?.length ? <ul className="space-y-3">{links.data.map(link => <GuardianRow key={link.id} link={link} base={base} token={token} queryKey={queryKey}/>)}</ul> : <p role="status" className="text-sm">{t("emptyGuardians")}</p>}
+    <ErrorNotice error={create.error}/>{create.isSuccess && <p role="status" className="text-sm">{t("guardianLinked")}</p>}</>}
+    {links.isPending ? <p role="status">{t("loading")}</p> : links.isError ? <ErrorNotice error={links.error}/> : links.data?.length ? <ul className="space-y-3">
+      {links.data.map(link => editable
+        ? <GuardianRow key={link.id} link={link} base={base} token={token} queryKey={queryKey}/>
+        : <li key={link.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3">
+          {link.relationship_type} <StatusBadge status={link.status}>{t(`guardianStatus_${link.status}`)}</StatusBadge>
+        </li>)}
+    </ul> : <p role="status" className="text-sm">{t("emptyGuardians")}</p>}
   </section>
 }

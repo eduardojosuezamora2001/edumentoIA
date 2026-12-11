@@ -70,6 +70,7 @@
   "admissionEmailUnavailable": "La matrícula se guardó. Falta configurar el envío de correo. Una vez configurado, podés reenviar los enlaces desde aquí.",
   "admissionSectionError": "La sección seleccionada no admite esta matrícula.",
   "activateEnrollment": "Activar cuenta",
+  "activationLoginEmail": "Correo de acceso",
   "newPassword": "Creá una contraseña (al menos 12 caracteres)",
   "confirmNewPassword": "Confirmá la contraseña",
   "activationMismatch": "Las contraseñas no coinciden.",

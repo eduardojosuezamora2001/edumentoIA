@@ -36,7 +36,7 @@ export function EnrollmentActivationPage() {
   })
   return <main className="mx-auto mt-12 max-w-lg space-y-5 px-5">
     <h1 className="text-2xl font-semibold">{t("activateEnrollment")}</h1>
-    {account.data && <p className="text-lg font-medium">{account.data}</p>}
+    {account.data && <div className="space-y-1"><p className="text-lg font-medium">{account.data.name}</p>{account.data.login_email && <p className="text-sm text-muted-foreground">{t("activationLoginEmail")}: <strong>{account.data.login_email}</strong></p>}</div>}
     {activation.isSuccess ? <p role="status">{t("activationSuccess")}</p>
       : !valid || account.error?.message === "400" ? <p role="alert">{t("activationInvalid")}</p>
       : account.isPending ? <p role="status">{t("common:loading")}</p>

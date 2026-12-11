@@ -27,7 +27,7 @@ test("administrator grants only selected access and can revoke it", async () => 
   })
   vi.stubGlobal("fetch", fetchMock)
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <GuardianPanel institutionId={institutionId} recordId={recordId} token="test-token"/>
+    <GuardianPanel institutionId={institutionId} recordId={recordId} token="test-token" editable/>
   </QueryClientProvider>)
   fireEvent.change(screen.getByLabelText("ID de cuenta del encargado"), { target: { value: guardianId } })
   fireEvent.change(screen.getByLabelText("Tipo de relación"), { target: { value: "Encargado legal" } })

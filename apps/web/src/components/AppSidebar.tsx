@@ -1,4 +1,4 @@
-import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon, WorkflowSquare01Icon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Logout01Icon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon, UserIcon, WorkflowSquare01Icon } from "@hugeicons/core-free-icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useQuery } from "@tanstack/react-query"
@@ -14,6 +14,7 @@ import {
 } from "@workspace/ui/components/sidebar"
 import { contextOptions, directoryPresenceOptions, platformCapabilitiesOptions, useManagedInstitutions } from "../features/institutional/directory"
 import { BrandMark } from "./BrandMark"
+import { AccountAvatar, profileCardOptions } from "../features/auth/AccountProfile"
 
 function SidebarSection({ label, icon, active, children }: {
   label: string
@@ -48,6 +49,8 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
   const { pathname, search } = useLocation()
   const { setOpenMobile } = useSidebar()
   const context = useQuery(contextOptions(userId))
+  const account = useQuery(profileCardOptions(userId))
+  const accountName = account.data?.name || email || t("accountMenu")
   const institutions = useQuery({ ...directoryPresenceOptions(userId), enabled: !familyOnly })
   const activeInstitutions = context.data?.institutions.filter(item => item.status === "active") ?? []
   const { managed: managedInstitutions } = useManagedInstitutions(activeInstitutions, userId)
@@ -57,6 +60,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
   const catalogOrganizations = organizations.filter(item => item.can_manage_catalog)
   const assessmentOrganizations = organizations.filter(item => item.organization_type === "MEP" && item.can_manage_catalog)
   const oversightOrganizations = organizations.filter(item => item.can_read_academic_directory)
+  const teacherRegistrationOrganizations = organizations.filter(item => item.can_register_teachers)
   const isOversightPath = !!matchPath("/organizations/:organizationId/academic-oversight", pathname)
   const organizationId = matchPath("/organizations/:organizationId/*", pathname)?.params.organizationId
   const selectedOrganization = organizations.find(item => item.id === organizationId)
@@ -65,6 +69,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
     ?? (!institutionId && !organizationId && activeInstitutions.length === 1 ? activeInstitutions[0] : undefined)
   const isCatalogPath = !!matchPath("/organizations/:organizationId/academic-catalog", pathname)
   const isAssessmentGuidelinePath = !!matchPath("/organizations/:organizationId/academic-guidelines/exam", pathname)
+  const isTeacherRegistrationPath = !!matchPath("/organizations/:organizationId/temporary-teachers", pathname)
   const closeMobile = () => setOpenMobile(false)
 
   return (
@@ -186,6 +191,18 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
                   })}
                 </SidebarSection>
               )}
+              {teacherRegistrationOrganizations.length > 0 && (
+                <SidebarSection label={t("temporaryTeachers.navigation")} icon={UserIcon} active={isTeacherRegistrationPath}>
+                  {teacherRegistrationOrganizations.map(org => {
+                    const path = `/organizations/${org.id}/temporary-teachers`
+                    return <SidebarMenuSubItem key={org.id}>
+                      <SidebarMenuSubButton render={<NavLink to={path} end onClick={closeMobile} />} isActive={pathname === path}>
+                        <span>{t("temporaryTeachers.navigation")}{teacherRegistrationOrganizations.length > 1 ? ` · ${org.name}` : ""}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  })}
+                </SidebarSection>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -252,26 +269,29 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
       <SidebarFooter className="border-t px-3 py-3 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton render={<NavLink to="/settings" onClick={closeMobile} />} isActive={pathname === "/settings"} tooltip={t("workspaceSettings")}>
-              <HugeiconsIcon icon={Settings01Icon} aria-hidden="true" />
-              <span>{t("workspaceSettings")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger render={<SidebarMenuButton size="lg" tooltip={t("accountMenu")} />} aria-label={t("accountMenu")}>
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-folio-jade text-xs font-semibold text-folio-jade-ink">
-                  {email?.slice(0, 2).toUpperCase() || "?"}
-                </span>
+                <AccountAvatar user={userId} name={accountName} hasAvatar={account.data?.has_avatar ?? false} />
                 <span className="grid min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
-                  <span className="truncate font-medium">{t("accountMenu")}</span>
-                  {email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
+                  <span className="truncate font-medium">{accountName}</span>
+                  {email && email !== accountName && <span className="truncate text-xs text-muted-foreground">{email}</span>}
                 </span>
                 <span aria-hidden="true" className="group-data-[collapsible=icon]:hidden">⋮</span>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="end">
+              <DropdownMenuContent side="right" align="end">
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={onSignOut}>{t("signOut")}</DropdownMenuItem>
+                  <DropdownMenuItem render={<Link to="/profile" onClick={closeMobile} />}>
+                    <HugeiconsIcon icon={UserIcon} aria-hidden="true" />
+                    {t("accountProfile.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem render={<Link to="/settings" onClick={closeMobile} />}>
+                    <HugeiconsIcon icon={Settings01Icon} aria-hidden="true" />
+                    {t("workspaceSettings")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onSignOut}>
+                    <HugeiconsIcon icon={Logout01Icon} aria-hidden="true" />
+                    {t("signOut")}
+                  </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

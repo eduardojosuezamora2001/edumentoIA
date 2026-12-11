@@ -37,6 +37,8 @@ Prefijo común: `/api/v1/institutions/{institution_id}`. Todos requieren bearer 
 | GET | `/activities/{id}/preview` | Previsualización docente sin iniciar intento |
 | GET | `/activities/{id}/revisions` | Historial de borradores, docente |
 | GET/POST | `/classrooms/{group_id}/questions` | Banco manual docente |
+| GET | `/teacher-library/activities` | Listar actividades propias de grupos con asignación docente activa, con paginación |
+| POST | `/activities/{activity_id}/reuse` | Crear borradores de una actividad propia para grupos compatibles, mediante `group_ids` |
 | POST | `/classrooms/{group_id}/question-generations` | Encolar generación con fuentes seleccionadas; devuelve 202 |
 | GET | `/classrooms/{group_id}/question-generations/{job_id}` | Estado y propuestas privadas del docente |
 | POST | `/classrooms/{group_id}/questions/{id}/versions` | Nueva versión de pregunta propia |
@@ -56,7 +58,10 @@ Los listados de actividades y preguntas aceptan `limit` (1–100) y `offset`. La
 ## Frontend
 
 - `/institutions/:institutionId/classrooms`: aulas accesibles y control de acceso estudiantil para administradores.
+- `/teacher-library` → **Mis actividades**: abrir actividades propias o reutilizarlas en varios grupos de la misma institución, asignatura y nivel con permiso docente de edición.
 - `/institutions/:institutionId/classrooms/:groupId`: actividades, formularios, banco, constructor, previsualización, entregas y revisión.
+- El Generador IA permite guardar el resultado revisado como borrador en **Mis actividades**. La creación acepta `generation_id` para que los reintentos recuperen la actividad ya creada.
+- La reutilización conserva contenido, versiones de preguntas y acceso a materiales docentes. Cada aplicación se configura y publica por separado. Un reintento hacia un grupo que ya tiene esa actividad devuelve la aplicación existente.
 - `/institutions/:institutionId/classrooms/:groupId/attempts/:attemptId`: resolución, autosave, reloj y corrección/resultados según permisos.
 
 Se enlaza desde la institución y Mis grupos. Temas y tipografía se heredan del proyecto; textos `es-CR`/`en`, formularios etiquetados y navegación por teclado. El autosave espera un segundo tras editar, indica cambios pendientes y reintenta al recuperar conexión. Una revisión conflictiva requiere recargar y reintroducir los cambios pendientes; no se sobreescriben silenciosamente respuestas de otro dispositivo. No se guardan respuestas en almacenamiento persistente del navegador.

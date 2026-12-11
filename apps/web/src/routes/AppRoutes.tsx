@@ -17,6 +17,7 @@ import { RequestsPage } from "../features/institutional/RequestsPage"
 import { OrganizationPage } from "../features/institutional/OrganizationPage"
 import { InstitutionPage } from "../features/institutional/InstitutionPage"
 import { SettingsPage } from "./SettingsPage"
+import { AccountProfile } from "../features/auth/AccountProfile"
 import { WorkspaceLayout } from "./WorkspaceLayout"
 
 const TeacherLibraryPage = lazy(() => import("../features/classroom/TeacherLibraryPage").then(module => ({ default: module.TeacherLibraryPage })))
@@ -40,6 +41,7 @@ const GuardianStudentsPage = lazy(() => import("../features/students/GuardianStu
 const InstitutionTransfersPage = lazy(() => import("../features/students/InstitutionTransfers").then((module) => ({ default: module.InstitutionTransfersPage })))
 const GradebookPage = lazy(() => import("../features/gradebook/GradebookPage").then((module) => ({ default: module.GradebookPage })))
 const MyAcademicRecordPage = lazy(() => import("../features/students/MyAcademicRecordPage").then((module) => ({ default: module.MyAcademicRecordPage })))
+const TemporaryTeacherRegistrationPage = lazy(() => import("../features/institutional/TemporaryTeacherRegistrationPage").then(module => ({ default: module.TemporaryTeacherRegistrationPage })))
 
 function AuthenticatedRoutes() {
   const guardianPage = useMatch("/institutions/:institutionId/guardians")
@@ -58,6 +60,7 @@ function AuthenticatedRoutes() {
       {resolvingFamilyAccess && !guardianPage ? <PageLoading /> : (
         <Routes>
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/profile" element={<AccountProfile />} />
           <Route path="/institutions/:institutionId/guardians" element={<GuardianStudentsPage />} />
           <Route path="/institutions/:institutionId/guardians/transfers" element={<GuardianStudentsPage transfersOnly />} />
           {familyOnly ? <Route path="*" element={familyInstitution
@@ -71,6 +74,7 @@ function AuthenticatedRoutes() {
             <Route path="/organizations/:organizationId/unassigned-institutions" element={<OrganizationPage unassigned />} />
             <Route path="/organizations/:organizationId/academic-catalog" element={<OrganizationCatalog />} />
             <Route path="/organizations/:organizationId/academic-guidelines/exam" element={<OrganizationExamGuidelinePage />} />
+            <Route path="/organizations/:organizationId/temporary-teachers" element={<TemporaryTeacherRegistrationPage />} />
             <Route path="/organizations/:organizationId/academic-oversight" element={<AcademicOversight />} />
             <Route path="/institutions" element={<InstitutionDirectoryPage />} />
             <Route path="/institutions/:institutionId" element={<InstitutionPage />} />

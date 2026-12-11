@@ -166,12 +166,14 @@ async def generation_history(
 ):
     await group_access(session, user.id, institution_id, group_id, write=True)
     job = m.GenerationJob
+    hidden = job.usage["history_hidden"].as_boolean()
     rows = await session.execute(
         select(job.id, job.status, job.request["topic"].as_string(), job.created_at)
         .where(
             job.institution_id == institution_id,
             job.group_id == group_id,
             job.owner_id == user.id,
+            hidden.is_not(True),
         )
         .order_by(job.created_at.desc(), job.id.desc())
         .limit(50)
@@ -180,6 +182,29 @@ async def generation_history(
         {"id": ident, "status": status, "topic": topic or "", "created_at": created}
         for ident, status, topic, created in rows
     ]
+
+
+@router.delete("/classrooms/{group_id}/question-generations/{job_id}")
+async def dismiss_generation(
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    job_id: uuid.UUID,
+    session: Session,
+    user: User,
+):
+    from app.classroom.repository import generation_job
+
+    async with session.begin():
+        await group_access(session, user.id, institution_id, group_id, write=True)
+        job = await generation_job(
+            session, institution_id, group_id, user.id, job_id, lock=True
+        )
+        if job is None:
+            raise HTTPException(404, "Generation unavailable")
+        if job.status not in ("ready", "failed"):
+            raise HTTPException(409, "Generation still in progress")
+        job.usage = {**job.usage, "history_hidden": True, "discarded": True}
+    return {"removed": True}
 
 
 @router.get(

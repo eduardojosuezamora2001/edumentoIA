@@ -9,6 +9,7 @@ const organizationScope = scope.extend({
   organization_type: z.enum(["MEP", "INA", "PRIVATE", "OTHER"]).optional(),
   can_manage_catalog: z.boolean().optional(),
   can_read_academic_directory: z.boolean().optional(),
+  can_register_teachers: z.boolean().optional(),
 })
 const institutionScope = scope.extend({
   has_teacher_role: z.boolean().optional(),

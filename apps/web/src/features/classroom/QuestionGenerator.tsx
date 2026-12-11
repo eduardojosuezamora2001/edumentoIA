@@ -1,15 +1,15 @@
 import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
 import { api, ApiError } from "../../services/http"
 import { citationSchema, downloadClassroomPlanning, officialReferenceUrl, openSource } from "../../services/curriculum"
 import { catalogItem, catalogRegulation, catalogSource, planningIndexPending } from "../academic/catalog-contract"
-import { control, panel, pathFor, questionSchema, send, type Activity, type Question } from "../../services/classroom"
-import { ActivityEditor } from "./ActivityEditor"
+import { activitySchema, control, panel, pathFor, questionSchema, send, type Activity, type Question } from "../../services/classroom"
+import { questionSection, questionSectionRank } from "./QuestionSections"
 import { QuestionEditor } from "./QuestionEditor"
 import { encodeGenerationPdf, GenerationPdfDropzone } from "./GenerationPdfDropzone"
 
@@ -62,7 +62,11 @@ function SourceLoadError({ source, error, fetching, retry }: {
   </div>
 }
 
-function GeneratedDocumentDraft({ documentDraft }: { documentDraft: { title: string; body: string } }) {
+function GeneratedDocumentDraft({ documentDraft, onSave, pending }: {
+  documentDraft: { title: string; body: string }
+  onSave: (title: string, body: string) => void
+  pending: boolean
+}) {
   const { t } = useTranslation("classroom")
   const [title, setTitle] = useState(documentDraft.title)
   const [body, setBody] = useState(documentDraft.body)
@@ -85,9 +89,13 @@ function GeneratedDocumentDraft({ documentDraft }: { documentDraft: { title: str
     <label>{t("generationDocumentBody")}
       <textarea className={control} value={body} rows={12} maxLength={12000} onChange={event => setBody(event.target.value)} />
     </label>
-    <Button type="button" variant="outline" className="w-fit" onClick={download} disabled={!title.trim() || !body.trim()}>
-      {t("generationDownloadDocument")}
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      <PendingButton type="button" pending={pending} disabled={title.trim().length < 2 || !body.trim()}
+        onClick={() => onSave(title.trim(), body.trim())}>{t("saveToTeacherActivities")}</PendingButton>
+      <Button type="button" variant="outline" onClick={download} disabled={!title.trim() || !body.trim()}>
+        {t("generationDownloadDocument")}
+      </Button>
+    </div>
   </div>
 }
 
@@ -107,19 +115,47 @@ export function QuestionGenerator({
   const { t, i18n } = useTranslation("classroom")
   const { t: academicT } = useTranslation("academic")
   const [params, setParams] = useSearchParams()
+  const cache = useQueryClient()
   const previewId = params.get("generationPreview")
   const candidate = previewId ?? params.get("generation") ?? ""
   const jobId = z.guid().safeParse(candidate).success ? candidate : ""
   const [files, setFiles] = useState<File[]>([])
   const [review, setReview] = useState<number | null>(null)
   const [approved, setApproved] = useState<Record<string, Question>>({})
-  const [activityDraft, setActivityDraft] = useState<{ kind: string; title: string; questions: Question[] }>()
   const [sourceError, setSourceError] = useState(false)
   const [activityKind, setActivityKind] = useState("exam")
   const [outputFormat, setOutputFormat] = useState("questionnaire")
   const isExam = activityKind === "exam"
   const isQuestionnaire = outputFormat === "questionnaire"
   const base = `${pathFor(institution)}/classrooms/${group}/question-generations`
+  const saveActivity = useMutation({
+    mutationFn: ({ title, kind, questions, instructions }: {
+      title: string; kind: string; questions: Question[]; instructions?: string
+    }) => {
+      const now = new Date()
+      const ordered = [...questions].sort((a, b) =>
+        questionSectionRank(questionSection(a.content)) - questionSectionRank(questionSection(b.content)),
+      )
+      const cents = ordered.reduce((sum, question) => sum + Math.round(Number(question.content.points) * 100), 0)
+      return send(`${pathFor(institution)}/classrooms/${group}/activities?generation_id=${jobId}`,
+        token, activitySchema, {
+          title, kind, instructions,
+          opens_at: now.toISOString(),
+          closes_at: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+          points: (cents / 100).toFixed(2),
+          questions: ordered.map(question => ({ question_id: question.id, points: question.content.points })),
+        })
+    },
+    onSuccess: async activity => {
+      clearResult(jobId)
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["generation-history", institution, group, token] }),
+        cache.invalidateQueries({ queryKey: ["teacher-activities", institution] }),
+        cache.invalidateQueries({ queryKey: ["classroom", institution, group] }),
+      ])
+      onActivitySaved?.(activity)
+    },
+  })
   const planningPath = `${pathFor(institution)}/academic-catalog/classrooms/${group}/reference`
   const official = useQuery({
     queryKey: ["catalog-classroom-reference", institution, group, token],
@@ -167,7 +203,24 @@ export function QuestionGenerator({
     refetchInterval: query => query.state.data?.some(entry =>
       entry.status === "queued" || entry.status === "running") ? 2000 : false,
   })
+  function clearResult(id: string) {
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      for (const key of ["generation", "generationPreview"]) {
+        if (next.get(key) === id) next.delete(key)
+      }
+      return next
+    }, { replace: true })
+  }
+  const discard = useMutation({
+    mutationFn: (id: string) => send(`${base}/${id}`, token, z.object({ removed: z.boolean() }), undefined, "DELETE"),
+    onSuccess: async (_, id) => {
+      clearResult(id)
+      await history.refetch()
+    },
+  })
   function openPreview(id: string | null) {
+    saveActivity.reset()
     setReview(null)
     const next = new URLSearchParams(params)
     if (id) next.set("generationPreview", id)
@@ -231,17 +284,10 @@ export function QuestionGenerator({
   const generatedKind = job.data?.activity_kind
   const assessmentKind = generatedKind === "exam" || generatedKind === "quiz" ? generatedKind : "practice"
   const reviewKey = `${jobId}:${selectedIndex}`
-  if (activityDraft) return <ActivityEditor
-    institution={institution} group={group} token={token} edit={null}
-    questions={[]} generated={activityDraft} onDone={() => setActivityDraft(undefined)}
-    onSaved={activity => {
-      setActivityDraft(undefined)
-      onActivitySaved?.(activity)
-    }} />
   if (previewId) {
     const result = reviewedResult ?? job.data?.results[0]
     return <section className={panel}>
-      <Button type="button" variant="outline" className="w-fit" onClick={() => openPreview(null)}>{t("backToResults")}</Button>
+      <Button type="button" variant="outline" className="w-fit" disabled={saveActivity.isPending} onClick={() => openPreview(null)}>{t("backToResults")}</Button>
       <h2 className="text-lg font-medium">{job.data?.topic || t("preview")}</h2>
       {jobId && job.isPending && <p role="status">{t("loading")}</p>}
       {!jobId && <p role="alert">{t("requestError")}</p>}
@@ -255,17 +301,17 @@ export function QuestionGenerator({
           </Button>)}
         </nav>
         <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={generated.some(entry => !entry.saved)} onClick={() => {
+        <PendingButton type="button" pending={saveActivity.isPending} disabled={generated.some(entry => !entry.saved)} onClick={() => {
           const questions = generated.flatMap(entry => entry.saved ? [entry.saved] : [])
           if (questions.length !== generated.length) return
-          setActivityDraft({ kind: assessmentKind, title: job.data?.topic?.slice(0, 200) ?? "", questions })
-        }}>{t(assessmentKind === "practice" ? "generationAddPractice" : "generationAddActivity")}</Button>
+          saveActivity.mutate({ kind: assessmentKind, title: job.data?.topic?.slice(0, 200) || t(assessmentKind), questions })
+        }}>{t(assessmentKind === "practice" ? "savePracticeToTeacherActivities" : "saveToTeacherActivities")}</PendingButton>
         {generated.some(entry => !entry.saved) && <p className="text-sm text-muted-foreground">{t("generationApproveQuestions")}</p>}
         </div>
       </>}
       {reviewedResult && "content" in reviewedResult && (
         <QuestionEditor
-          key={`${jobId}:${selectedIndex}`}
+          key={`${jobId}:${selectedIndex}:${approved[reviewKey]?.version ?? 0}`}
           institution={institution}
           group={group}
           token={token}
@@ -276,10 +322,18 @@ export function QuestionGenerator({
             generation_index: selectedIndex,
           }}
           onSaved={question => setApproved(current => ({ ...current, [reviewKey]: question }))}
+          onNext={generated.some(entry => entry.index > selectedIndex) ? () => {
+            const next = generated.find(entry => entry.index > selectedIndex)
+            if (next) setReview(next.index)
+          } : undefined}
           onDone={() => openPreview(null)}
         />
       )}
-      {result && "document" in result && <GeneratedDocumentDraft key={jobId} documentDraft={result.document} />}
+      {result && "document" in result && <GeneratedDocumentDraft key={jobId} documentDraft={result.document}
+        pending={saveActivity.isPending} onSave={(title, instructions) => {
+          saveActivity.mutate({ kind: generatedKind ?? "material", title, instructions, questions: [] })
+        }} />}
+      {saveActivity.isError && <p role="alert">{t("requestError")}</p>}
       {result && result.sources.length > 0 && <details>
         <summary className="cursor-pointer">{t("generationSourcesLabel")}</summary>
           <ul className="flex flex-col gap-2">
@@ -417,7 +471,8 @@ export function QuestionGenerator({
           </PendingButton>
         </form>
       )}
-      {job.data && <p role="status" className={job.data.status === "failed" ? "text-destructive" : undefined}>{t(`generation_${job.data.status}`)}</p>}
+      {job.data && <p role="status" className={job.data.status === "failed" ? "text-destructive" :
+        ["queued", "running"].includes(job.data.status) ? "text-yellow-700 dark:text-yellow-300" : undefined}>{t(`generation_${job.data.status}`)}</p>}
       {job.data?.status === "failed" && (
         <p role="alert">
           {job.data.error_code === "planning_index_unavailable" ? academicT("planningIndex.unavailable") : t(
@@ -443,16 +498,25 @@ export function QuestionGenerator({
       )}
       {available && <section className="grid gap-3">
         <h3 className="font-medium">{t("generationHistory")}</h3>
-        {history.isError && <p role="alert">{t("requestError")}</p>}
+        {(history.isError || discard.isError) && <p role="alert">{t("requestError")}</p>}
         <ul className="grid gap-2">
           {history.data?.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
             <div>
               <p>{entry.topic}</p>
               <p className="text-sm text-muted-foreground">
-                {new Date(entry.created_at).toLocaleString(i18n.resolvedLanguage)} ? {t(`generation_${entry.status}`)}
+                {new Date(entry.created_at).toLocaleString(i18n.resolvedLanguage)} {"\u00b7"} <span className={
+                  ["queued", "running"].includes(entry.status) ? "font-semibold text-yellow-700 dark:text-yellow-300" : undefined
+                }>{t(`generation_${entry.status}`)}</span>
               </p>
             </div>
-            {entry.status === "ready" && <Button type="button" variant="outline" onClick={() => openPreview(entry.id)}>{t("preview")}</Button>}
+            <div className="flex flex-wrap gap-2">
+              {entry.status === "ready" && <>
+                <Button type="button" variant="outline" onClick={() => openPreview(entry.id)}>{t("preview")}</Button>
+                <Button type="button" onClick={() => openPreview(entry.id)}>{t("saveToTeacherActivities")}</Button>
+              </>}
+              {["ready", "failed"].includes(entry.status) && <Button type="button" variant="destructive"
+                disabled={discard.isPending} onClick={() => discard.mutate(entry.id)}>{t("generationDiscard")}</Button>}
+            </div>
           </li>)}
         </ul>
       </section>}

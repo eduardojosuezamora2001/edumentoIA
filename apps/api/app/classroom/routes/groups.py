@@ -122,6 +122,7 @@ async def classrooms(institution_id: uuid.UUID, session: Session, user: User):
         {
             "id": row.id,
             "code": row.code,
+            "status": row.status,
             "subject_name": subject,
             "subject_id": subject_id,
             "teacher": teacher,

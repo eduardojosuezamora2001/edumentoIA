@@ -90,6 +90,7 @@ class OrganizationScopeOut(ScopeOut):
     organization_type: Literal["MEP", "INA", "PRIVATE", "OTHER"]
     can_manage_catalog: bool
     can_read_academic_directory: bool = False
+    can_register_teachers: bool = False
 
 
 class InstitutionScopeOut(ScopeOut):

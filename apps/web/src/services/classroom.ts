@@ -134,7 +134,7 @@ export const control =
 export const panel =
   "flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
 
-const classroom = z.object({ id: z.guid(), code: z.string(), subject_name: z.string().optional(), subject_id: z.guid().optional(), teacher: z.boolean().optional(), level_id: z.guid().nullish(), level_name: z.string().nullish() })
+const classroom = z.object({ id: z.guid(), code: z.string(), status: z.string().optional(), subject_name: z.string().optional(), subject_id: z.guid().optional(), teacher: z.boolean().optional(), level_id: z.guid().nullish(), level_name: z.string().nullish() })
 export type ClassroomListItem = z.infer<typeof classroom>
 
 export function classroomManagementOptions(institutionId: string, userId: string) {

@@ -12,10 +12,60 @@ from app.academic.models import (
     Section,
     SectionGroup,
     Subject,
+    TeachingAssignment,
 )
 from app.classroom import models
 from app.identity_access.models import Profile
 from app.tenancy.models import Institution
+
+
+async def teacher_activities(session, institution, actor, membership_id, limit, offset):
+    activity = models.Activity
+    assignment = (
+        select(TeachingAssignment.id)
+        .where(
+            TeachingAssignment.group_id == activity.group_id,
+            TeachingAssignment.institution_id == institution,
+            TeachingAssignment.membership_id == membership_id,
+            TeachingAssignment.status == "active",
+        )
+        .exists()
+    )
+    return (
+        (
+            await session.execute(
+                select(
+                    activity.id,
+                    activity.status,
+                    activity.content["title"].as_string().label("title"),
+                    activity.content["kind"].as_string().label("kind"),
+                    activity.group_id,
+                )
+                .join(Institution, Institution.id == activity.institution_id)
+                .where(
+                    activity.institution_id == institution,
+                    Institution.status == "active",
+                    activity.author_id == actor,
+                    assignment,
+                )
+                .order_by(activity.created_at.desc(), activity.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        )
+        .mappings()
+        .all()
+    )
+
+
+async def group_curricula(session, institution, group_ids):
+    rows = await session.execute(
+        select(Group.id, ProgramSubject.subject_id, ProgramSubject.level_id)
+        .join(Offering, Offering.id == Group.offering_id)
+        .join(ProgramSubject, ProgramSubject.id == Offering.program_subject_id)
+        .where(Group.institution_id == institution, Group.id.in_(group_ids))
+    )
+    return {group_id: (subject_id, level_id) for group_id, subject_id, level_id in rows}
 
 
 async def exam_document_metadata(session: AsyncSession, activity: models.Activity):

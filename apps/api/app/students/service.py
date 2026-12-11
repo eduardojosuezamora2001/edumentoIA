@@ -9,11 +9,37 @@ from app.academic.service import lock_configuration, require_manager
 from app.attendance.models import AttendanceEntry, AttendanceJustification, ClassSession
 from app.classroom.models import Activity, Participant
 from app.gradebook.models import GradeEntry, GradeItem
-from app.identity_access.models import InstitutionMembership, now_utc
+from app.identity_access.models import (
+    InstitutionMembership,
+    InstitutionMembershipRole,
+    Role,
+    now_utc,
+)
 from app.identity_access.policies import require_institution
 from app.students import models, repository, schemas
 from app.tenancy.models import Institution
 from app.tenancy.repository import audit
+
+
+async def require_records_admin(session, actor, institution):
+    await require_manager(session, actor, institution)
+    role = await session.scalar(
+        select(Role.id)
+        .join(InstitutionMembershipRole, InstitutionMembershipRole.role_id == Role.id)
+        .join(
+            InstitutionMembership,
+            InstitutionMembership.id == InstitutionMembershipRole.membership_id,
+        )
+        .where(
+            InstitutionMembership.user_id == actor,
+            InstitutionMembership.institution_id == institution,
+            InstitutionMembership.status == "active",
+            Role.scope_type == "institution",
+            Role.name == "administrator",
+        )
+    )
+    if role is None:
+        raise HTTPException(403, "Institution administrator required")
 
 
 async def create_student(
@@ -84,7 +110,7 @@ async def update_student(
     data: schemas.StudentUpdate,
 ) -> models.StudentInstitutionRecord:
     async with session.begin():
-        await require_manager(session, actor, institution)
+        await require_records_admin(session, actor, institution)
         await session.scalar(
             select(Institution.id)
             .where(Institution.id == institution)
@@ -428,7 +454,7 @@ async def link_guardian(
     data: schemas.GuardianLinkIn,
 ) -> models.GuardianLink:
     async with session.begin():
-        await require_manager(session, actor, institution)
+        await require_records_admin(session, actor, institution)
         if actor == data.guardian_user_id:
             raise HTTPException(403, "Guardian link requires independent verification")
         student_record = await repository.record(
@@ -478,7 +504,7 @@ async def update_guardian_link(
     data: schemas.GuardianLinkUpdate,
 ) -> models.GuardianLink:
     async with session.begin():
-        await require_manager(session, actor, institution)
+        await require_records_admin(session, actor, institution)
         link = await repository.guardian_link(session, institution, link_id, lock=True)
         if link is None:
             raise HTTPException(404, "Guardian link unavailable")
@@ -514,7 +540,7 @@ async def revoke_guardian_link(
     link_id: uuid.UUID,
 ) -> models.GuardianLink:
     async with session.begin():
-        await require_manager(session, actor, institution)
+        await require_records_admin(session, actor, institution)
         link = await repository.guardian_link(session, institution, link_id, lock=True)
         if link is None:
             raise HTTPException(404, "Guardian link unavailable")

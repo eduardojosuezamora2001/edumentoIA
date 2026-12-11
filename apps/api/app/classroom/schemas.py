@@ -193,6 +193,18 @@ class UpdateActivity(Input):
     content: ActivityIn
 
 
+class ReuseActivity(Input):
+    group_ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
+
+
+class TeacherActivityOut(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    title: str
+    kind: str
+    status: str
+
+
 class ParticipantIn(Input):
     membership_id: uuid.UUID
     status: Literal["active", "revoked"] = "active"

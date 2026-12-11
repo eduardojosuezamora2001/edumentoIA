@@ -64,6 +64,8 @@ La API y el worker comparten el entorno de `apps/api`. Los nombres de modelos no
 
 Las reservas actuales son de 16 000 créditos de tokens por operación. Son un presupuesto conservador operativo, no una factura ni un límite monetario exacto del proveedor. Se registran tokens de generación reportados y métricas de páginas/fragmentos/tiempo; calcular moneda requiere precios contractuales y reconciliar uso de embeddings. Los fallos consumen reserva para limitar abuso. La selección de umbral, modelos y cuotas debe validarse con el corpus real.
 
+El Generador IA del aula tiene su propio flujo de revisión. El docente puede previsualizar las preguntas y consultar las citas, y guardar el resultado en **Mis actividades** como borrador. La configuración, reutilización entre grupos y publicación se gestionan desde el aula y la Biblioteca docente. Véase [Aula y evaluaciones](CLASSROOM.md).
+
 ## API
 
 Prefijo `/api/v1/institutions/{institution_id}/curriculum`. Los contratos de entrada/salida principales están definidos con Pydantic y disponibles en `/docs`.

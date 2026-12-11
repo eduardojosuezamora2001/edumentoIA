@@ -74,6 +74,21 @@ async def current_user(
                 )
             if not activated:
                 raise HTTPException(401, "Account activation required")
+        if marker := (payload.get("app_metadata") or {}).get("mep_teacher_activation"):
+            try:
+                activation_id = uuid.UUID(hex=marker)
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(401, "Account activation required") from exc
+            async with create_session_factory()() as session:
+                activated = await session.scalar(
+                    text(
+                        "SELECT 1 FROM mep_teacher_onboardings "
+                        "WHERE id = :id AND user_id = :user_id AND status = 'activated'"
+                    ),
+                    {"id": activation_id, "user_id": user_id},
+                )
+            if not activated:
+                raise HTTPException(401, "Account activation required")
         if (
             digest
             and not credentials

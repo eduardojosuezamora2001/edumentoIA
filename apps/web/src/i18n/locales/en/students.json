@@ -70,6 +70,7 @@
   "admissionEmailUnavailable": "Enrollment was saved. Email delivery still needs to be configured. Once configured, you can resend the links here.",
   "admissionSectionError": "The selected section cannot accept this enrollment.",
   "activateEnrollment": "Activate account",
+  "activationLoginEmail": "Sign-in email",
   "newPassword": "Set a password (at least 12 characters)",
   "confirmNewPassword": "Confirm password",
   "activationMismatch": "Passwords do not match.",

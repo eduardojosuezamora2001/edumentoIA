@@ -4,7 +4,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter } from "react-router-dom"
@@ -38,6 +37,8 @@ const question = {
 test("queues a sourced job and requires explicit review before saving an approved question", async () => {
   await i18n.changeLanguage("es-CR")
   const requests: { url: string; body: Record<string, unknown> }[] = []
+  const onActivitySaved = vi.fn()
+  let generationCreated = false
   let planningRequests = 0
   let guidelineRequests = 0
   vi.stubGlobal(
@@ -58,9 +59,13 @@ test("queues a sourced job and requires explicit review before saving an approve
       } else if (url.endsWith("/exam-guideline")) {
         if (++guidelineRequests === 1) return Response.json({}, { status: 503 })
         data = { required: false, guideline: null }
+      } else if (url.endsWith("/question-generations")) {
+        data = generationCreated ? [{ id, status: "ready", topic: "Redes seguras", created_at: "2026-01-01T00:00:00Z" }] : []
       } else if (url.includes("/question-generations")) {
-        if (init.method === "POST")
+        if (init.method === "POST") {
+          generationCreated = true
           requests.push({ url, body: JSON.parse(String(init.body)) })
+        }
         data = {
           id,
           status: "ready",
@@ -85,10 +90,10 @@ test("queues a sourced job and requires explicit review before saving an approve
             },
           ],
         }
-      } else if (url.includes("/activities?publish_now=false") && init.method === "POST") {
+      } else if (url.includes("/activities?generation_id=") && init.method === "POST") {
         const body = JSON.parse(String(init.body))
         requests.push({ url, body })
-        data = { id, group_id: id, revision: 1, status: "draft", content: { ...body, points: String(body.points) } }
+        data = { id, group_id: id, revision: 1, status: "draft", content: { description: "", instructions: "", duration_minutes: 60, max_attempts: 1, submission_mode: "individual", rubric: "", resources: [], ...body, points: String(body.points) } }
       } else if (url.endsWith("/questions")) {
         const body = JSON.parse(String(init.body))
         requests.push({ url, body })
@@ -109,6 +114,7 @@ test("queues a sourced job and requires explicit review before saving an approve
           group={id}
           token="test-token"
           available
+          onActivitySaved={onActivitySaved}
         />
       </QueryClientProvider>
     </MemoryRouter>
@@ -131,9 +137,7 @@ test("queues a sourced job and requires explicit review before saving an approve
     target: { value: "1" },
   })
   fireEvent.click(screen.getByRole("button", { name: "Generar cuestionario" }))
-  expect(
-    await screen.findByText("La unidad enseña redes seguras.")
-  ).toBeTruthy()
+  const preview = await screen.findByRole("button", { name: i18n.t("classroom:preview") })
   expect(requests[0].url).toContain("/question-generations/from-planning")
   expect(requests[0].body.planning_id).toBe(id)
   expect(requests[0].body.activity_kind).toBe("exam")
@@ -144,13 +148,10 @@ test("queues a sourced job and requires explicit review before saving an approve
   expect(
     requests.filter((item) => item.url.endsWith("/questions"))
   ).toHaveLength(0)
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Agregar a actividades" }).disabled).toBe(true)
-  fireEvent.click(screen.getByRole("button", { name: "Previsualizar evaluación" }))
-  const preview = within(await screen.findByRole("dialog", { name: "Previsualizar evaluación" }))
-  fireEvent.click(preview.getByRole("radio", { name: "Redes seguras" }))
-  fireEvent.click(preview.getByRole("button", { name: "Comprobar respuesta" }))
-  expect(await preview.findByText("Respuesta correcta")).toBeTruthy()
-  fireEvent.click(preview.getByRole("button", { name: "Revisar y editar pregunta" }))
+  fireEvent.click(preview)
+  const saveLabel = i18n.t("classroom:saveToTeacherActivities")
+  expect((await screen.findByRole<HTMLButtonElement>("button", { name: saveLabel })).disabled).toBe(true)
+  expect(screen.getByDisplayValue(question.prompt)).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
   expect(await screen.findByRole("alertdialog")).toBeTruthy()
   expect(requests.filter((item) => item.url.endsWith("/questions"))).toHaveLength(0)
@@ -165,18 +166,14 @@ test("queues a sourced job and requires explicit review before saving an approve
   expect(saved.generation_index).toBe(0)
   expect(saved.expected).toEqual(question.expected)
   expect(saved.state).toBe("approved")
-  const add = screen.getByRole<HTMLButtonElement>("button", { name: "Agregar a actividades" })
-  await waitFor(() => expect(add.disabled).toBe(false))
-  fireEvent.click(add)
-  expect(screen.getByDisplayValue("Redes seguras")).toBeTruthy()
-  expect(screen.getByDisplayValue("Examen")).toBeTruthy()
-  fireEvent.change(screen.getByLabelText(i18n.t("classroom:opens")), { target: { value: "2027-01-15T08:00" } })
-  fireEvent.change(screen.getByLabelText(i18n.t("classroom:closes")), { target: { value: "2027-01-15T09:00" } })
-  fireEvent.click(screen.getByRole("button", { name: i18n.t("classroom:newActivity") }))
-  await waitFor(() => expect(requests.at(-1)).toEqual(expect.objectContaining({
-    url: expect.stringContaining("/activities?publish_now=false"),
-    body: expect.objectContaining({ kind: "exam", points: 1, questions: [{ question_id: id, points: "1" }] }),
-  })))
+  fireEvent.click(await screen.findByRole("button", { name: i18n.t("classroom:preview") }))
+  fireEvent.click(await screen.findByRole("button", { name: saveLabel }))
+  await waitFor(() => expect(onActivitySaved).toHaveBeenCalledWith(expect.objectContaining({ status: "draft" })))
+  expect(requests.at(-1)).toEqual(expect.objectContaining({
+    url: expect.stringContaining("/activities?generation_id=" + id),
+    body: expect.objectContaining({ title: "Redes seguras", kind: "exam", points: "1.00", questions: [{ question_id: id, points: "1" }] }),
+  }))
+
 })
 
 test("does not expose the generation form when AI is unavailable", async () => {

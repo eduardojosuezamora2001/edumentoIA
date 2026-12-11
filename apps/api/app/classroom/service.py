@@ -17,6 +17,17 @@ from app.identity_access.models import InstitutionMembership, now_utc
 from app.students.repository import active_enrollment
 from app.tenancy.repository import audit
 
+REUSED_MATERIALS = "_reused_material_ids"
+REUSE_ROOT = "_reuse_root"
+
+
+def activity_content(item: m.Activity) -> dict:
+    return {
+        key: value
+        for key, value in item.content.items()
+        if key not in ("snapshots", REUSED_MATERIALS, REUSE_ROOT)
+    }
+
 
 async def required(session, model, institution, item_id, lock=False):
     item = await repo.scoped(session, model, institution, item_id, lock=lock)
@@ -166,10 +177,27 @@ async def create_activity(
     group,
     data: s.ActivityIn,
     publish_now=False,
+    *,
+    generation_id: uuid.UUID | None = None,
 ):
     async with session.begin():
         await group_access(session, actor, institution, group, write=True)
+        activity_id = uuid.uuid4()
+        if generation_id:
+            job = await repo.generation_job(
+                session, institution, group, actor, generation_id, lock=True
+            )
+            if job is None or job.status != "ready" or job.usage.get("discarded"):
+                raise HTTPException(404, "Generation unavailable")
+            if publish_now:
+                raise HTTPException(422, "Save generated activities as drafts")
+            activity_id = uuid.uuid5(generation_id, "teacher-activity")
+            existing = await repo.scoped(session, m.Activity, institution, activity_id)
+            job.usage = {**job.usage, "history_hidden": True}
+            if existing is not None:
+                return existing
         item = m.Activity(
+            id=activity_id,
             institution_id=institution,
             group_id=group,
             author_id=actor,
@@ -207,7 +235,14 @@ async def update_activity(
         await group_access(session, actor, institution, item.group_id, write=True)
         if item.status != "draft" or item.revision != data.revision:
             raise HTTPException(409, "Published or stale activity is immutable")
-        item.content = data.content.model_dump(mode="json")
+        item.content = {
+            **data.content.model_dump(mode="json"),
+            **{
+                key: item.content[key]
+                for key in (REUSED_MATERIALS, REUSE_ROOT)
+                if key in item.content
+            },
+        }
         item.revision += 1
         session.add(
             m.ActivityRevision(
@@ -229,6 +264,92 @@ async def update_activity(
     return item
 
 
+async def reuse_activity(
+    session: AsyncSession, actor, institution, source_id, data: s.ReuseActivity
+):
+    async with session.begin():
+        source = await required(session, m.Activity, institution, source_id)
+        if source.author_id != actor or not await group_access(
+            session, actor, institution, source.group_id
+        ):
+            raise HTTPException(404, "Activity unavailable")
+        root_id = uuid.UUID(source.content.get(REUSE_ROOT, str(source.id)))
+        # Serialize copies of the same activity, even if requested through a copy.
+        root = await required(session, m.Activity, institution, root_id, lock=True)
+        if root_id != source_id:
+            await session.refresh(source, with_for_update=True)
+        else:
+            await session.refresh(source)
+        targets = list(dict.fromkeys(data.group_ids))
+        curricula = await repo.group_curricula(
+            session, institution, [source.group_id, *targets]
+        )
+        context = curricula.get(source.group_id)
+        if not context or context[1] is None:
+            raise HTTPException(422, "Source activity has no academic grade")
+        for target in targets:
+            await group_access(session, actor, institution, target, write=True)
+            if target == source.group_id or curricula.get(target) != context:
+                raise HTTPException(
+                    422, "Target must be another group of the same subject and grade"
+                )
+
+        materials = await session.scalars(
+            select(m.Attachment.id).where(
+                m.Attachment.institution_id == institution,
+                m.Attachment.activity_id == source.id,
+                m.Attachment.purpose == "material",
+            )
+        )
+        content = {
+            **s.ActivityIn.model_validate(activity_content(source)).model_dump(
+                mode="json"
+            ),
+            REUSE_ROOT: str(root_id),
+            REUSED_MATERIALS: list(
+                dict.fromkeys(
+                    [
+                        *source.content.get(REUSED_MATERIALS, []),
+                        *(str(material) for material in materials),
+                    ]
+                )
+            ),
+        }
+        copies = []
+        for target in targets:
+            copy_id = (
+                root_id
+                if root.group_id == target
+                else uuid.uuid5(root_id, f"activity-reuse:{target}")
+            )
+            item = await repo.scoped(session, m.Activity, institution, copy_id)
+            if item is None:
+                item = m.Activity(
+                    id=copy_id,
+                    institution_id=institution,
+                    group_id=target,
+                    author_id=actor,
+                    content=content,
+                )
+                session.add(item)
+                await session.flush()
+                session.add(
+                    m.ActivityRevision(
+                        activity_id=copy_id, revision=1, content=content, actor_id=actor
+                    )
+                )
+                audit(
+                    session,
+                    actor,
+                    "activity.reused",
+                    institution_id=institution,
+                    target_id=copy_id,
+                    reason=str(source_id),
+                )
+            copies.append(item)
+    return copies
+
+
 async def publish(session: AsyncSession, actor, institution, activity_id):
     async with session.begin():
         item = await required(session, m.Activity, institution, activity_id, lock=True)
@@ -240,7 +361,7 @@ async def publish(session: AsyncSession, actor, institution, activity_id):
 
 
 async def publish_draft(session, actor, institution, item):
-    data = s.ActivityIn.model_validate(item.content)
+    data = s.ActivityIn.model_validate(activity_content(item))
     if data.closes_at <= now_utc():
         raise HTTPException(422, "Availability has already ended")
     if data.kind in ("quiz", "exam") and not data.questions:
@@ -265,7 +386,7 @@ async def publish_draft(session, actor, institution, item):
 
 
 def activity_view(item, teacher: bool) -> dict:
-    content = {key: value for key, value in item.content.items() if key != "snapshots"}
+    content = activity_content(item)
     if not teacher:
         content.pop("questions", None)
     return {
@@ -726,8 +847,14 @@ async def attachment_list(
     if not teacher and activity.status == "draft":
         raise HTTPException(404, "Activity unavailable")
     query = select(m.Attachment).where(
-        m.Attachment.activity_id == activity_id,
         m.Attachment.institution_id == institution,
+        (m.Attachment.activity_id == activity_id)
+        | (
+            (m.Attachment.purpose == "material")
+            & m.Attachment.id.in_(
+                uuid.UUID(value) for value in activity.content.get(REUSED_MATERIALS, [])
+            )
+        ),
     )
     if attachment_id is not None:
         query = query.where(m.Attachment.id == attachment_id)

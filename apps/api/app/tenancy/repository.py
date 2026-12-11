@@ -31,6 +31,7 @@ from app.tenancy.territorial_models import TerritorialGrant
 from app.tenancy.territorial_policy import (
     academic_directory_grants,
     effective_assignment,
+    grants_query,
     institution_authority_access,
     live_grant,
     regional_directory_access,
@@ -86,6 +87,14 @@ async def visible_scopes(
                     .correlate(GoverningOrganization)
                     .exists()
                     .label("can_read_academic_directory"),
+                    grants_query(user_id, "mep:manage_institution_admin")
+                    .where(
+                        TerritorialGrant.organization_id == GoverningOrganization.id,
+                        TerritorialGrant.profile == "mep_central",
+                    )
+                    .correlate(GoverningOrganization)
+                    .exists()
+                    .label("can_register_teachers"),
                 )
                 .join(
                     OrganizationMembership,

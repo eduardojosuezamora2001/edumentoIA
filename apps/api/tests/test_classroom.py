@@ -1149,6 +1149,42 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                             publish_now=True,
                         )
                         assert activity.status == "published"
+                    reuse = s.ReuseActivity(group_ids=[second_group_id])
+                    with pytest.raises(HTTPException) as forbidden_reuse:
+                        async with factory() as session:
+                            await service.reuse_activity(
+                                session,
+                                teacher_only,
+                                institution_id,
+                                activity.id,
+                                reuse,
+                            )
+                    assert forbidden_reuse.value.status_code == 404
+                    async with factory.begin() as session:
+                        session.add(
+                            a.TeachingAssignment(
+                                institution_id=institution_id,
+                                group_id=second_group_id,
+                                membership_id=teacher_member.id,
+                                assigned_by=teacher,
+                            )
+                        )
+                    async with factory() as session:
+                        [copy] = await service.reuse_activity(
+                            session, teacher, institution_id, activity.id, reuse
+                        )
+                        assert copy.id != activity.id
+                        assert copy.group_id == second_group_id
+                        assert copy.status == "draft"
+                        assert (
+                            copy.content["questions"] == activity.content["questions"]
+                        )
+                        assert "snapshots" not in copy.content
+                    async with factory() as session:
+                        [retried] = await service.reuse_activity(
+                            session, teacher, institution_id, activity.id, reuse
+                        )
+                        assert retried.id == copy.id
                     async with factory() as session:
                         scheme = await gradebook_service.create_scheme(
                             session,

@@ -9,6 +9,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@workspace
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
+import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { FolioBand } from "../../components/FolioBand"
 import { useAuth } from "../auth/provider"
@@ -36,16 +37,21 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
   manage?: boolean
   readOnly?: boolean
 }) {
-  const { t } = useTranslation("classroom")
+  const { t, i18n } = useTranslation("classroom")
   const id = useId()
   const [search, setSearch] = useState("")
+  const [grade, setGrade] = useState("")
   const [selection, setSelection] = useState<string[]>([])
   const [limit, setLimit] = useState(20)
   const [requestedPage, setPage] = useState(1)
   const term = normalize(search.trim())
   const selected = selection.filter(value => institutions?.some(item => item.id === value))
+  const grades = [...new Set(rooms.flatMap(room => room.level_name ? [room.level_name] : []))]
+    .sort((a, b) => a.localeCompare(b, i18n.resolvedLanguage, { numeric: true }))
+  const selectedGrade = grades.includes(grade) ? grade : ""
   const matches = rooms.filter(room =>
     (!selected.length || selected.includes(room.institutionId)) &&
+    (!selectedGrade || room.level_name === selectedGrade) &&
     (normalize(room.code).includes(term) || normalize(room.subject_name ?? "").includes(term) ||
       room.teacherNames?.some(name => normalize(name).includes(term)))
   )
@@ -64,6 +70,14 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
         <FieldLabel htmlFor={id + "-search"}>{t(readOnly ? "students:familyClassSearch" : "common:directorySearch")}</FieldLabel>
         <Input id={id + "-search"} type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} />
       </Field>
+      {grades.length > 0 && <Field className="min-w-0 sm:max-w-56 sm:flex-1 sm:basis-40">
+        <FieldLabel htmlFor={id + "-grade"}>{t("teacherLibraryGrade")}</FieldLabel>
+        <NativeSelect id={id + "-grade"} className="w-full" value={selectedGrade}
+          onChange={event => { setGrade(event.target.value); setPage(1) }}>
+          <NativeSelectOption value="">{t("teacherLibraryAllGrades")}</NativeSelectOption>
+          {grades.map(name => <NativeSelectOption key={name} value={name}>{name}</NativeSelectOption>)}
+        </NativeSelect>
+      </Field>}
       {institutions && <Field className="min-w-0 sm:flex-1 sm:basis-48">
         <FieldLabel htmlFor={id + "-institutions"}>{t("common:institution")}</FieldLabel>
         <DropdownMenu modal={false}>
@@ -89,7 +103,7 @@ export function ClassroomDirectory({ rooms, institutions, loading, error, emptyM
       <p role="status" className="text-sm text-muted-foreground sm:ml-auto">{t("classroomResults", { visible: rows.length, total: matches.length })}</p>
     </FieldGroup>
     <FilterPanel>
-      <FilterResults filterKey={JSON.stringify([term, selected])} limit={limit} page={page} loading={loading}>
+      <FilterResults filterKey={JSON.stringify([term, selected, selectedGrade])} limit={limit} page={page} loading={loading}>
         {<>
           {error && <p role="alert" className="p-3 text-sm text-destructive">{t("requestError")}</p>}
           {loading && !rooms.length ? <p role="status" className="p-3">{t("loading")}</p>

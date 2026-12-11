@@ -383,6 +383,9 @@ Cada materia asignada muestra **Referencias curriculares** (o un nombre equivale
 
 ### 8.3 Reglas de integridad
 
+- **Mis actividades** reúne las actividades propias, manuales y generadas con IA, en la Biblioteca docente. Los resultados de IA se guardan como borrador tras la revisión del docente.
+- Una actividad puede reutilizarse en varios grupos asignados de la misma institución, asignatura y nivel académico. Por ejemplo, una evaluación de 7-1 puede reutilizarse en 7-2.
+- Cada grupo de destino recibe su propio borrador con las preguntas y materiales de la actividad. El docente configura y publica por grupo. Los intentos, entregas y calificaciones pertenecen a su aplicación original.
 - Las evaluaciones publicadas referencian **versiones inmutables** de preguntas, soluciones y rúbricas.
 - Aleatorizar preguntas/opciones sin perder el mapeo exacto de respuestas de cada intento.
 - Guardar respuestas progresivamente y tolerar desconexiones breves; diseñar recuperación de sesión y resolución de conflictos.
