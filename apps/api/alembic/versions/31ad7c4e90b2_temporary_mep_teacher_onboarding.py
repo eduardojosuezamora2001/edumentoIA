@@ -1,6 +1,7 @@
 """Add temporary MEP teacher onboarding without institutional membership."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "31ad7c4e90b2"
