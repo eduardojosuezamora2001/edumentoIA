@@ -61,7 +61,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
   const assessmentOrganizations = organizations.filter(item => item.organization_type === "MEP" && item.can_manage_catalog)
   const oversightOrganizations = organizations.filter(item => item.can_read_academic_directory)
   const teacherRegistrationOrganizations = organizations.filter(item => item.can_register_teachers)
-  const isOversightPath = !!matchPath("/organizations/:organizationId/academic-oversight", pathname)
+  const isOversightPath = !!matchPath("/organizations/:organizationId/academic-oversight/*", pathname)
   const organizationId = matchPath("/organizations/:organizationId/*", pathname)?.params.organizationId
   const selectedOrganization = organizations.find(item => item.id === organizationId)
   const institutionId = matchPath("/institutions/:institutionId/*", pathname)?.params.institutionId
@@ -250,7 +250,7 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
             </SidebarGroupContent>
           </SidebarGroup>
         ) : null}
-        {institutions.data ? (
+        {oversightOrganizations.length === 0 && institutions.data ? (
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>

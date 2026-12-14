@@ -3647,6 +3647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/academic-oversight/centers/{institution_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Center Detail */
+        get: operations["center_detail_api_v1_organizations__organization_id__academic_oversight_centers__institution_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/academic-oversight/centers/{institution_id}/classrooms": {
         parameters: {
             query?: never;
@@ -3681,6 +3698,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/academic-oversight/centers/{institution_id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Center Sections */
+        get: operations["center_sections_api_v1_organizations__organization_id__academic_oversight_centers__institution_id__sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/academic-oversight/staff/{kind}": {
         parameters: {
             query?: never;
@@ -3707,6 +3741,23 @@ export interface paths {
         };
         /** Staff Detail */
         get: operations["staff_detail_api_v1_organizations__organization_id__academic_oversight_staff__kind___profile_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/academic-oversight/teacher-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher Accounts */
+        get: operations["teacher_accounts_api_v1_organizations__organization_id__academic_oversight_teacher_accounts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3881,6 +3932,23 @@ export interface paths {
         put?: never;
         /** Create Temporary Teacher */
         post: operations["create_temporary_teacher_api_v1_organizations__organization_id__temporary_teachers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/temporary-teachers/{onboarding_id}/institution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Temporary Teacher Institution */
+        post: operations["assign_temporary_teacher_institution_api_v1_organizations__organization_id__temporary_teachers__onboarding_id__institution_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6253,6 +6321,33 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** MepTeacherInstitutionAssignmentIn */
+        MepTeacherInstitutionAssignmentIn: {
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string;
+        };
+        /** MepTeacherInstitutionAssignmentOut */
+        MepTeacherInstitutionAssignmentOut: {
+            /**
+             * Assigned
+             * @default true
+             * @constant
+             */
+            assigned: true;
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string;
+            /**
+             * Onboarding Id
+             * Format: uuid
+             */
+            onboarding_id: string;
+        };
         /** MepTeacherOnboardingIn */
         MepTeacherOnboardingIn: {
             /**
@@ -7323,6 +7418,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** History */
+            history: components["schemas"]["StaffHistoryEntry"][];
             /** Name */
             name: string;
             /** Roles */
@@ -7339,6 +7436,21 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** StaffHistoryEntry */
+        StaffHistoryEntry: {
+            /** Center */
+            center: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Institution Id */
+            institution_id?: string | null;
+            /** Role */
+            role: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
         };
         /** StaffInvitationIn */
         StaffInvitationIn: {
@@ -7475,6 +7587,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Current Sections */
+            current_sections: string[];
             /** Grades */
             grades: components["schemas"]["StudentGrade"][];
             /**
@@ -7667,6 +7781,37 @@ export interface components {
             subject: string;
             /** Teacher */
             teacher: string | null;
+        };
+        /** TeacherAccountEntry */
+        TeacherAccountEntry: {
+            /**
+             * Activation Status
+             * @enum {string}
+             */
+            activation_status: "pending_email" | "email_sent" | "email_failed" | "activated";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string | null;
+            /** Institution Name */
+            institution_name: string | null;
+            /** Login Email */
+            login_email: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string | null;
+            /** Role */
+            role: string;
         };
         /** TeacherActivityOut */
         TeacherActivityOut: {
@@ -16419,7 +16564,75 @@ export interface operations {
             };
         };
     };
+    center_detail_api_v1_organizations__organization_id__academic_oversight_centers__institution_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     classrooms_api_v1_organizations__organization_id__academic_oversight_centers__institution_id__classrooms_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organization_id: string;
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassroomEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    center_sections_api_v1_organizations__organization_id__academic_oversight_centers__institution_id__sections_get: {
         parameters: {
             query?: {
                 search?: string;
@@ -16491,7 +16704,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                category?: ("teacher" | "director") | null;
+                category?: ("teacher" | "director" | "administrative") | null;
                 institution_id?: string | null;
                 offset?: number;
                 limit?: number;
@@ -16545,6 +16758,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    teacher_accounts_api_v1_organizations__organization_id__academic_oversight_teacher_accounts_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                activation_status?: ("activated" | "pending" | "email_failed") | null;
+                assignment_status?: ("assigned" | "unassigned") | null;
+                institution_id?: string | null;
+                category?: ("teacher" | "director" | "administrative") | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherAccountEntry"][];
                 };
             };
             /** @description Validation Error */
@@ -16956,6 +17208,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MepTeacherOnboardingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_temporary_teacher_institution_api_v1_organizations__organization_id__temporary_teachers__onboarding_id__institution_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                onboarding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MepTeacherInstitutionAssignmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MepTeacherInstitutionAssignmentOut"];
                 };
             };
             /** @description Validation Error */

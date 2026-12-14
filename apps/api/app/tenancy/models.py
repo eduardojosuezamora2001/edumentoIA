@@ -247,6 +247,11 @@ class MepTeacherOnboarding(Base):
         CheckConstraint(
             "intended_role = 'teacher'", name="ck_mep_teacher_intended_role"
         ),
+        ForeignKeyConstraint(
+            ["institution_id", "organization_id"],
+            ["institutions.id", "institutions.governing_organization_id"],
+            name="fk_mep_teacher_onboarding_institution_owner",
+        ),
         UniqueConstraint("organization_id", "identity_normalized"),
         UniqueConstraint("login_email"),
         Index("ix_mep_teacher_onboarding_queue", "organization_id", "created_at"),
@@ -254,6 +259,10 @@ class MepTeacherOnboarding(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     organization_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("governing_organizations.id")
+    )
+    institution_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    institution_assigned_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("profiles.id")
     )
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("profiles.id"))
     full_name: Mapped[str] = mapped_column(String(160))

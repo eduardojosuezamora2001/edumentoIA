@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import Select, func, null, or_, select
+from sqlalchemy import Select, and_, case, func, literal, null, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.academic import models, schedule
@@ -16,6 +16,7 @@ from app.core.search import contains_ignoring_accents
 from app.gradebook.models import GradeEntry, GradeItem
 from app.identity_access.auth import CurrentUser, current_user
 from app.identity_access.models import (
+    DirectorAssignment,
     InstitutionMembership,
     InstitutionMembershipRole,
     OrganizationMembership,
@@ -23,8 +24,8 @@ from app.identity_access.models import (
     Profile,
     Role,
 )
-from app.students.models import Enrollment, StudentInstitutionRecord
-from app.tenancy.models import GoverningOrganization, Institution
+from app.students.models import Enrollment, SectionMembership, StudentInstitutionRecord
+from app.tenancy.models import GoverningOrganization, Institution, MepTeacherOnboarding
 from app.tenancy.territorial_models import TerritorialGrant
 from app.tenancy.territorial_policy import (
     ACADEMIC_DIRECTORY,
@@ -78,6 +79,7 @@ class StudentGrade(BaseModel):
 
 
 class StudentDetail(StudentEntry):
+    current_sections: list[str]
     institution_id: uuid.UUID
     status: str
     created_at: datetime
@@ -97,9 +99,28 @@ class StaffRole(BaseModel):
     status: str
 
 
+class StaffHistoryEntry(StaffRole):
+    started_at: datetime | None
+    ended_at: datetime | None
+
+
 class StaffDetail(StaffEntry):
+    history: list[StaffHistoryEntry]
     roles: list[StaffRole]
     classrooms: list[ClassroomAssignment]
+
+
+class TeacherAccountEntry(BaseModel):
+    id: uuid.UUID
+    profile_id: uuid.UUID | None
+    name: str
+    login_email: str | None
+    role: str
+    activation_status: Literal[
+        "pending_email", "email_sent", "email_failed", "activated"
+    ]
+    institution_id: uuid.UUID | None
+    institution_name: str | None
 
 
 def contains(column, search: str):
@@ -208,6 +229,46 @@ async def require_center(
         raise HTTPException(404, "Center unavailable")
 
 
+@router.get("/centers/{institution_id}", response_model=DirectoryEntry)
+async def center_detail(
+    organization_id: uuid.UUID, institution_id: uuid.UUID, session: Session, user: User
+):
+    allowed = await authorized_centers(session, user.id, organization_id)
+    result = await session.execute(
+        select(Institution.id, Institution.name).where(
+            Institution.id == institution_id, Institution.id.in_(allowed)
+        )
+    )
+    center = result.mappings().one_or_none()
+    if center is None:
+        raise HTTPException(404, "Center unavailable")
+    return center
+
+
+@router.get("/centers/{institution_id}/sections", response_model=list[ClassroomEntry])
+async def center_sections(
+    organization_id: uuid.UUID,
+    institution_id: uuid.UUID,
+    session: Session,
+    user: User,
+    response: Response,
+    search: Search = "",
+    offset: Offset = 0,
+    limit: Limit = PAGE_SIZE,
+):
+    await require_center(session, user.id, organization_id, institution_id)
+    section = models.Section
+    query = (
+        select(section.id, section.name, section.code)
+        .where(
+            section.institution_id == institution_id,
+            or_(contains(section.name, search), contains(section.code, search)),
+        )
+        .order_by(section.name, section.id)
+    )
+    return await directory_page(session, response, query, offset, limit)
+
+
 @router.get("/centers/{institution_id}/classrooms", response_model=list[ClassroomEntry])
 async def classrooms(
     organization_id: uuid.UUID,
@@ -301,6 +362,23 @@ async def student_detail(
     student = result.mappings().one_or_none()
     if student is None:
         raise HTTPException(404, "Student unavailable")
+    sections = await session.scalars(
+        select(models.Section.name)
+        .join_from(
+            SectionMembership,
+            models.Section,
+            models.Section.id == SectionMembership.section_id,
+        )
+        .where(
+            SectionMembership.record_id == record_id,
+            SectionMembership.institution_id == student["institution_id"],
+            SectionMembership.ended_at.is_(None),
+            models.Section.institution_id == student["institution_id"],
+            models.Section.status == "active",
+        )
+        .distinct()
+        .order_by(models.Section.name)
+    )
     enrollments = select(Enrollment.id).where(
         Enrollment.record_id == record_id,
         Enrollment.institution_id == student["institution_id"],
@@ -337,6 +415,7 @@ async def student_detail(
     )
     return {
         **student,
+        "current_sections": sections.all(),
         "classrooms": rooms.mappings().all(),
         "attendance": attendance.mappings().all(),
         "grades": grades.mappings().all(),
@@ -429,7 +508,29 @@ async def staff_scope(
             central,
         )
     )
-    return institutional.union(organization_roles, delegates).subquery()
+    unassigned_teachers = (
+        select(
+            MepTeacherOnboarding.user_id,
+            null().label("institution_id"),
+            GoverningOrganization.name.label("center"),
+            literal("teacher").label("role"),
+            literal("unassigned").label("status"),
+        )
+        .join(
+            GoverningOrganization,
+            GoverningOrganization.id == MepTeacherOnboarding.organization_id,
+        )
+        .where(
+            MepTeacherOnboarding.organization_id == organization,
+            MepTeacherOnboarding.status == "activated",
+            MepTeacherOnboarding.user_id.is_not(None),
+            MepTeacherOnboarding.institution_id.is_(None),
+            or_(central, MepTeacherOnboarding.created_by == actor),
+        )
+    )
+    return institutional.union(
+        organization_roles, delegates, unassigned_teachers
+    ).subquery()
 
 
 StaffKind = Literal["teachers", "employees"]
@@ -443,17 +544,31 @@ async def staff(
     user: User,
     response: Response,
     search: Search = "",
-    category: Literal["teacher", "director"] | None = None,
+    category: Literal["teacher", "director", "administrative"] | None = None,
     institution_id: uuid.UUID | None = None,
     offset: Offset = 0,
     limit: Limit = PAGE_SIZE,
 ):
     scope = await staff_scope(session, user.id, organization_id, kind)
     members = select(scope.c.user_id)
-    if category is not None:
+    if category == "administrative":
+        members = members.where(
+            scope.c.institution_id.is_not(None), scope.c.role != "teacher"
+        )
+    elif category is not None:
         members = members.where(scope.c.role == category)
     if institution_id is not None:
         members = members.where(scope.c.institution_id == institution_id)
+    if kind == "employees":
+        onboarding_teacher = (
+            select(MepTeacherOnboarding.id)
+            .where(
+                MepTeacherOnboarding.user_id == scope.c.user_id,
+                MepTeacherOnboarding.organization_id == organization_id,
+            )
+            .exists()
+        )
+        members = members.where(~and_(scope.c.role == "teacher", onboarding_teacher))
     name = func.coalesce(Profile.display_name, Profile.email, "—")
     query = (
         select(Profile.id, name.label("name"), Profile.email)
@@ -464,6 +579,128 @@ async def staff(
         .order_by(name, Profile.id)
     )
     return await directory_page(session, response, query, offset, limit)
+
+
+@router.get("/teacher-accounts", response_model=list[TeacherAccountEntry])
+async def teacher_accounts(
+    organization_id: uuid.UUID,
+    session: Session,
+    user: User,
+    response: Response,
+    search: Search = "",
+    activation_status: Literal["activated", "pending", "email_failed"] | None = None,
+    assignment_status: Literal["assigned", "unassigned"] | None = None,
+    institution_id: uuid.UUID | None = None,
+    category: Literal["teacher", "director", "administrative"] | None = None,
+    offset: Offset = 0,
+    limit: Limit = PAGE_SIZE,
+):
+    await authorized_centers(session, user.id, organization_id)
+    allowed = select(Institution.id).where(
+        Institution.governing_organization_id == organization_id,
+        Institution.status.in_(("active", "pending_setup")),
+        territorial_authority_access(user.id, ACADEMIC_DIRECTORY),
+    )
+    central = (
+        academic_directory_grants(user.id, organization_id)
+        .where(TerritorialGrant.profile == "mep_central")
+        .correlate(None)
+        .exists()
+    )
+    visible_to_actor = or_(
+        central,
+        MepTeacherOnboarding.created_by == user.id,
+        MepTeacherOnboarding.institution_id.in_(allowed),
+    )
+    query = (
+        select(
+            MepTeacherOnboarding.id,
+            MepTeacherOnboarding.user_id.label("profile_id"),
+            MepTeacherOnboarding.full_name.label("name"),
+            MepTeacherOnboarding.login_email,
+            literal("teacher").label("role"),
+            MepTeacherOnboarding.status.label("activation_status"),
+            MepTeacherOnboarding.institution_id,
+            Institution.name.label("institution_name"),
+        )
+        .outerjoin(Institution, Institution.id == MepTeacherOnboarding.institution_id)
+        .where(
+            MepTeacherOnboarding.organization_id == organization_id,
+            visible_to_actor,
+        )
+    )
+    visible_onboardings = query.subquery()
+    scope = await staff_scope(session, user.id, organization_id, "employees")
+    existing = (
+        select(
+            Profile.id,
+            Profile.id.label("profile_id"),
+            func.coalesce(Profile.display_name, Profile.email, "?").label("name"),
+            Profile.email.label("login_email"),
+            scope.c.role,
+            literal("activated").label("activation_status"),
+            scope.c.institution_id,
+            scope.c.center.label("institution_name"),
+        )
+        .join(scope, scope.c.user_id == Profile.id)
+        .where(
+            or_(
+                scope.c.role != "teacher",
+                ~select(visible_onboardings.c.id)
+                .where(
+                    visible_onboardings.c.profile_id == Profile.id,
+                    visible_onboardings.c.institution_id.is_not_distinct_from(
+                        scope.c.institution_id
+                    ),
+                )
+                .exists(),
+            )
+        )
+    )
+    rows = query.union(existing).subquery()
+    query = select(rows)
+    if category == "administrative":
+        query = query.where(
+            rows.c.institution_id.is_not(None), rows.c.role != "teacher"
+        )
+    elif category:
+        query = query.where(rows.c.role == category)
+    if activation_status == "activated":
+        query = query.where(rows.c.activation_status == "activated")
+    elif activation_status == "pending":
+        query = query.where(
+            rows.c.activation_status.in_(
+                ("pending_email", "email_sent", "email_failed")
+            )
+        )
+    elif activation_status == "email_failed":
+        query = query.where(rows.c.activation_status == "email_failed")
+    if assignment_status == "assigned":
+        query = query.where(rows.c.institution_id.is_not(None))
+    elif assignment_status == "unassigned":
+        query = query.where(rows.c.institution_id.is_(None))
+    if institution_id is not None:
+        query = query.where(rows.c.institution_id == institution_id)
+    query = query.where(
+        or_(
+            contains(rows.c.name, search),
+            contains(rows.c.login_email, search),
+        )
+    )
+    person_id = func.coalesce(rows.c.profile_id, rows.c.id)
+    people = (
+        query.distinct(person_id)
+        .order_by(
+            person_id,
+            (rows.c.profile_id == rows.c.id).asc(),
+            rows.c.id,
+            rows.c.role,
+            rows.c.institution_id,
+        )
+        .subquery()
+    )
+    page = select(people).order_by(people.c.name, people.c.id)
+    return await directory_page(session, response, page, offset, limit)
 
 
 @router.get("/staff/{kind}/{profile_id}", response_model=StaffDetail)
@@ -492,6 +729,58 @@ async def staff_detail(
     if profile is None:
         raise HTTPException(404, "Staff member unavailable")
     allowed = await authorized_centers(session, user.id, organization_id)
+    member = InstitutionMembership
+    memberships = (
+        select(
+            member.institution_id,
+            Institution.name.label("center"),
+            Role.name.label("role"),
+            member.status,
+            null().label("started_at"),
+            null().label("ended_at"),
+        )
+        .join(Institution, Institution.id == member.institution_id)
+        .join(
+            InstitutionMembershipRole,
+            InstitutionMembershipRole.membership_id == member.id,
+        )
+        .join(Role, Role.id == InstitutionMembershipRole.role_id)
+        .where(
+            member.user_id == profile_id,
+            member.institution_id.in_(allowed),
+            member.status != "invited",
+            Role.scope_type == "institution",
+            Role.name.not_in(("student", "guardian", "director")),
+        )
+    )
+    directorships = (
+        select(
+            DirectorAssignment.institution_id,
+            Institution.name.label("center"),
+            literal("director").label("role"),
+            case(
+                (DirectorAssignment.ends_at.is_not(None), "ended"),
+                else_=member.status,
+            ).label("status"),
+            DirectorAssignment.starts_at.label("started_at"),
+            DirectorAssignment.ends_at.label("ended_at"),
+        )
+        .join(member, member.id == DirectorAssignment.membership_id)
+        .join(Institution, Institution.id == DirectorAssignment.institution_id)
+        .where(
+            member.user_id == profile_id,
+            DirectorAssignment.institution_id.in_(allowed),
+        )
+    )
+    history = memberships.union_all(directorships).subquery()
+    history_query = select(history)
+    if kind == "teachers":
+        history_query = history_query.where(history.c.role == "teacher")
+    history_rows = await session.execute(
+        history_query.order_by(
+            history.c.started_at.desc().nulls_last(), history.c.center, history.c.role
+        )
+    )
     assignment = models.TeachingAssignment
     rooms = await session.execute(
         classroom_assignments(assignment, assignment.created_at)
@@ -509,5 +798,6 @@ async def staff_detail(
         "name": profile.display_name or profile.email or "—",
         "email": profile.email,
         "roles": roles,
+        "history": history_rows.mappings().all(),
         "classrooms": rooms.mappings().all(),
     }

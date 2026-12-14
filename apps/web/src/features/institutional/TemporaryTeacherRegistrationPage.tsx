@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { z } from "zod"
 import { useParams } from "react-router-dom"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { PendingButton } from "../../components/PendingButton"
 import { useAuth } from "../auth/provider"
-import { contextOptions } from "./directory"
+import { contextOptions, fetchInstitutions } from "./directory"
 import { api, ApiError } from "../../services/http"
 
 const onboardingResult = z.object({
@@ -16,12 +17,18 @@ const onboardingResult = z.object({
   status: z.enum(["pending_email", "email_sent", "email_failed"]),
   email_status: z.enum(["sent", "failed", "unconfigured"]),
 })
+const institutionAssignment = z.object({
+  onboarding_id: z.guid(),
+  institution_id: z.guid(),
+  assigned: z.literal(true),
+})
 
 export function TemporaryTeacherRegistrationPage() {
   const { t } = useTranslation()
   const { session } = useAuth()
   const { organizationId } = useParams()
   const userId = session?.user.id ?? ""
+  const [institutionId, setInstitutionId] = useState("")
   const context = useQuery({ ...contextOptions(userId), enabled: !!userId })
   const organization = context.data?.organizations.find(item => item.id === organizationId && item.can_register_teachers)
   const mutation = useMutation({
@@ -53,7 +60,29 @@ export function TemporaryTeacherRegistrationPage() {
     },
   })
   const result = retryEmail.data ?? mutation.data
-
+  const institutions = useQuery({
+    queryKey: ["mep-teacher-assignment-institutions", userId, organizationId],
+    enabled: !!result && !!organization && !!userId,
+    queryFn: ({ signal }) => {
+      if (!organization) throw new Error("forbidden")
+      return fetchInstitutions(userId, new URLSearchParams({
+        organization_id: organization.id,
+        status: "active",
+        limit: "100",
+      }), signal)
+    },
+  })
+  const assignInstitution = useMutation({
+    mutationFn: async () => {
+      if (!organization || !result || !institutionId) throw new Error("missing assignment data")
+      return api(
+        `/organizations/${organization.id}/temporary-teachers/${result.id}/institution`,
+        userId,
+        institutionAssignment,
+        { method: "POST", body: JSON.stringify({ institution_id: institutionId }) },
+      )
+    },
+  })
   return <main className="mx-auto w-full max-w-3xl space-y-6 p-6">
     <header className="space-y-2">
       <p className="text-sm font-medium text-muted-foreground">{organization?.name ?? "Ministerio de Educación Pública"}</p>
@@ -75,10 +104,28 @@ export function TemporaryTeacherRegistrationPage() {
           <dt className="font-medium">{t("temporaryTeachers.personalEmail")}</dt><dd>{t("temporaryTeachers.personalEmailSent")}</dd>
           <dt className="font-medium">{t("temporaryTeachers.emailStatus")}</dt><dd>{t(`temporaryTeachers.${result.email_status === "sent" ? "emailSent" : result.email_status === "failed" ? "emailFailed" : "emailUnconfigured"}`)}</dd>
         </dl>
+        <section className="grid gap-3 rounded-lg border p-4" aria-labelledby="teacher-institution-assignment">
+          <h3 id="teacher-institution-assignment" className="font-semibold">{t("temporaryTeachers.assignmentTitle")}</h3>
+          {assignInstitution.isSuccess
+            ? <p role="status" className="text-sm text-muted-foreground">{t("temporaryTeachers.assignmentSuccess")}</p>
+            : <>
+              <label className="grid gap-2">{t("temporaryTeachers.institution")}
+                <select className="h-10 rounded-md border bg-background px-3" value={institutionId} onChange={event => setInstitutionId(event.target.value)} disabled={institutions.isPending || assignInstitution.isPending}>
+                  <option value="">{t("temporaryTeachers.selectInstitution")}</option>
+                  {institutions.data?.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              {institutions.isPending && <p role="status" className="text-sm text-muted-foreground">{t("temporaryTeachers.institutionLoading")}</p>}
+              {institutions.isError && <p role="alert" className="text-sm text-destructive">{t("temporaryTeachers.institutionLoadError")}</p>}
+              {institutions.data?.items.length === 0 && <p className="text-sm text-muted-foreground">{t("temporaryTeachers.noInstitutions")}</p>}
+              {assignInstitution.isError && <p role="alert" className="text-sm text-destructive">{t("temporaryTeachers.assignmentError")}</p>}
+              <PendingButton type="button" pending={assignInstitution.isPending} disabled={!institutionId || institutions.isPending} onClick={() => assignInstitution.mutate()}>{t("temporaryTeachers.assignInstitution")}</PendingButton>
+            </>}
+        </section>
         {result.email_status !== "sent" && <PendingButton type="button" variant="outline" pending={retryEmail.isPending} onClick={() => retryEmail.mutate(result.id)}>{t("temporaryTeachers.resend")}</PendingButton>}
         {retryEmail.isError && <p role="alert" className="text-destructive">{retryEmail.error instanceof ApiError && retryEmail.error.status === 429 ? t("temporaryTeachers.resendWait") : t("temporaryTeachers.error")}</p>}
         {retryEmail.isSuccess && retryEmail.data.email_status === "sent" && <p role="status">{t("temporaryTeachers.resendSent")}</p>}
-        <Button type="button" variant="outline" onClick={() => { mutation.reset(); retryEmail.reset() }}>{t("temporaryTeachers.registerAnother")}</Button>
+        <Button type="button" variant="outline" onClick={() => { mutation.reset(); retryEmail.reset(); assignInstitution.reset(); setInstitutionId("") }}>{t("temporaryTeachers.registerAnother")}</Button>
       </section>
       : <form className="grid gap-5 rounded-xl border bg-card p-6" onSubmit={event => {
         event.preventDefault()

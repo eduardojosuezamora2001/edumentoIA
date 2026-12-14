@@ -76,6 +76,7 @@ function AuthenticatedRoutes() {
             <Route path="/organizations/:organizationId/academic-guidelines/exam" element={<OrganizationExamGuidelinePage />} />
             <Route path="/organizations/:organizationId/temporary-teachers" element={<TemporaryTeacherRegistrationPage />} />
             <Route path="/organizations/:organizationId/academic-oversight" element={<AcademicOversight />} />
+            <Route path="/organizations/:organizationId/academic-oversight/:personType/:profileId" element={<AcademicOversight />} />
             <Route path="/institutions" element={<InstitutionDirectoryPage />} />
             <Route path="/institutions/:institutionId" element={<InstitutionPage />} />
             <Route path="/institutions/:institutionId/academic/:resource" element={<AcademicPage />} />

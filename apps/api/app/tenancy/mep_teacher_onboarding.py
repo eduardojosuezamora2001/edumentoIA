@@ -1,4 +1,4 @@
-"""Temporary central-MEP account registration for teachers."""
+"""Temporary MEP account registration and direct institution assignment for teachers."""
 
 import asyncio
 import hmac
@@ -23,9 +23,21 @@ from app.core.config import get_settings
 from app.core.database import get_session
 from app.identity_access.auth import CurrentUser, current_user
 from app.identity_access.browser import browser_origin
-from app.identity_access.models import Profile, now_utc
-from app.tenancy.models import AuditEvent, GoverningOrganization, MepTeacherOnboarding
-from app.tenancy.territorial_policy import require_central
+from app.identity_access.models import (
+    InstitutionMembership,
+    InstitutionMembershipRole,
+    Profile,
+    Role,
+    now_utc,
+)
+from app.tenancy.models import (
+    AuditEvent,
+    GoverningOrganization,
+    Institution,
+    MepTeacherOnboarding,
+)
+from app.tenancy.territorial_models import TerritorialGrant
+from app.tenancy.territorial_policy import grants_query, require_institution_authority
 
 router = APIRouter(prefix="/api/v1", tags=["mep-teacher-onboarding"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -45,6 +57,7 @@ Email = Annotated[
 ]
 OnboardingStatus = Literal["pending_email", "email_sent", "email_failed"]
 EmailDeliveryStatus = Literal["sent", "failed", "unconfigured"]
+TEACHER_ONBOARDING_PERMISSION = "mep:manage_teacher_onboarding"
 
 
 class MepTeacherOnboardingIn(BaseModel):
@@ -117,6 +130,16 @@ class MepTeacherActivationTokenIn(BaseModel):
     token: str = Field(pattern=r"^[0-9a-f]{32}\.[0-9a-f]{64}$")
 
 
+class MepTeacherInstitutionAssignmentIn(BaseModel):
+    institution_id: uuid.UUID
+
+
+class MepTeacherInstitutionAssignmentOut(BaseModel):
+    onboarding_id: uuid.UUID
+    institution_id: uuid.UUID
+    assigned: Literal[True] = True
+
+
 class MepTeacherActivationNameOut(BaseModel):
     name: str
     login_email: str
@@ -174,6 +197,70 @@ async def next_teacher_login_email(session: AsyncSession, full_name: str) -> str
     raise HTTPException(409, "Unable to allocate a unique MEP login")
 
 
+async def require_teacher_onboarding_scope(
+    session: AsyncSession, user_id: uuid.UUID, organization_id: uuid.UUID
+) -> None:
+    allowed = await session.scalar(
+        grants_query(user_id, TEACHER_ONBOARDING_PERMISSION).where(
+            TerritorialGrant.organization_id == organization_id,
+            TerritorialGrant.profile.in_(("mep_central", "mep_regional")),
+        )
+    )
+    if allowed is None:
+        raise HTTPException(403, "Teacher onboarding permission required")
+
+
+async def activate_teacher_membership(
+    session: AsyncSession,
+    item: MepTeacherOnboarding,
+    user_id: uuid.UUID,
+    actor_id: uuid.UUID,
+) -> None:
+    if item.institution_id is None:
+        return
+    institution = await session.scalar(
+        select(Institution).where(
+            Institution.id == item.institution_id,
+            Institution.governing_organization_id == item.organization_id,
+            Institution.status.in_(("active", "pending_setup")),
+        )
+    )
+    if institution is None:
+        raise HTTPException(409, "Assigned institution is unavailable")
+    membership = await session.scalar(
+        select(InstitutionMembership)
+        .where(
+            InstitutionMembership.institution_id == institution.id,
+            InstitutionMembership.user_id == user_id,
+        )
+        .with_for_update()
+    )
+    if membership is None:
+        membership = InstitutionMembership(
+            institution_id=institution.id, user_id=user_id, status="active"
+        )
+        session.add(membership)
+        await session.flush()
+    elif membership.status != "active":
+        raise HTTPException(409, "Teacher membership is not active")
+    teacher_role = await session.scalar(
+        select(Role).where(Role.scope_type == "institution", Role.name == "teacher")
+    )
+    if teacher_role is None:
+        raise HTTPException(503, "Teacher role is unavailable")
+    existing_role = await session.get(
+        InstitutionMembershipRole, (membership.id, teacher_role.id)
+    )
+    if existing_role is None:
+        session.add(
+            InstitutionMembershipRole(
+                membership_id=membership.id,
+                role_id=teacher_role.id,
+                granted_by=item.institution_assigned_by or actor_id,
+            )
+        )
+
+
 def activation_settings():
     settings = get_settings()
     secret = settings.enrollment_activation_secret
@@ -216,7 +303,8 @@ def send_activation_email(
         f"{activation_url}\n\n"
         "El correo @mep.go.cr es tu usuario de acceso a EduMentor; "
         "este mensaje se envi\u00f3 a tu correo personal y no crea un buz\u00f3n de correo.\n\n"
-        "La cuenta no tendr\u00e1 acceso a aulas hasta que una instituci\u00f3n te asigne."
+        "La DRE asignar\u00e1 tu cuenta a una instituci\u00f3n sin una invitaci\u00f3n. "
+        "Luego, la administraci\u00f3n institucional te asignar\u00e1 las aulas."
     )
     login_email = html.escape(item.login_email)
     safe_activation_url = html.escape(activation_url, quote=True)
@@ -231,7 +319,7 @@ def send_activation_email(
     <p style="margin:24px 0"><a href="{safe_activation_url}" style="display:inline-block;padding:12px 18px;background:#176451;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">Activar cuenta y crear contrase\u00f1a</a></p>
     <p>El enlace es de un solo uso y vence en 48 horas.</p>
     <p>El correo <strong>@mep.go.cr</strong> es tu usuario de acceso a EduMentor; este mensaje se envi\u00f3 a tu correo personal y no crea un buz\u00f3n.</p>
-    <p>Tu cuenta tendr\u00e1 acceso a aulas cuando una instituci\u00f3n te asigne.</p>
+    <p>La DRE asignar\u00e1 tu cuenta a una instituci\u00f3n sin una invitaci\u00f3n. Luego, la administraci\u00f3n institucional te asignar\u00e1 las aulas.</p>
   </main>
 </body></html>""",
         subtype="html",
@@ -332,9 +420,7 @@ async def create_temporary_teacher(
     user: User,
 ):
     async with session.begin():
-        await require_central(
-            session, user.id, organization_id, "mep:manage_institution_admin"
-        )
+        await require_teacher_onboarding_scope(session, user.id, organization_id)
         organization = await session.scalar(
             select(GoverningOrganization).where(
                 GoverningOrganization.id == organization_id,
@@ -366,7 +452,7 @@ async def create_temporary_teacher(
                 organization_id=organization_id,
                 action="mep.teacher_onboarding_created",
                 target_id=item_id,
-                reason="Temporary central MEP registration; institutional assignment pending",
+                reason="Temporary MEP/DRE registration; institutional assignment pending",
             )
         )
         try:
@@ -398,9 +484,7 @@ async def resend_temporary_teacher_activation(
     user: User,
 ):
     async with session.begin():
-        await require_central(
-            session, user.id, organization_id, "mep:manage_institution_admin"
-        )
+        await require_teacher_onboarding_scope(session, user.id, organization_id)
         item = await session.scalar(
             select(MepTeacherOnboarding)
             .where(
@@ -438,6 +522,61 @@ async def resend_temporary_teacher_activation(
             else ("email_failed" if email_status == "failed" else "pending_email")
         )
     return email_status_for(item, email_status)
+
+
+@router.post(
+    "/organizations/{organization_id}/temporary-teachers/{onboarding_id}/institution",
+    response_model=MepTeacherInstitutionAssignmentOut,
+)
+async def assign_temporary_teacher_institution(
+    organization_id: uuid.UUID,
+    onboarding_id: uuid.UUID,
+    data: MepTeacherInstitutionAssignmentIn,
+    session: Session,
+    user: User,
+):
+    async with session.begin():
+        await require_teacher_onboarding_scope(session, user.id, organization_id)
+        item = await session.scalar(
+            select(MepTeacherOnboarding)
+            .where(
+                MepTeacherOnboarding.id == onboarding_id,
+                MepTeacherOnboarding.organization_id == organization_id,
+            )
+            .with_for_update()
+        )
+        institution = await session.scalar(
+            select(Institution).where(
+                Institution.id == data.institution_id,
+                Institution.governing_organization_id == organization_id,
+                Institution.status.in_(("active", "pending_setup")),
+            )
+        )
+        if item is None:
+            raise HTTPException(404, "Teacher onboarding unavailable")
+        if institution is None:
+            raise HTTPException(404, "Institution unavailable")
+        await require_institution_authority(
+            session, user.id, institution.id, TEACHER_ONBOARDING_PERMISSION
+        )
+        if item.institution_id is not None and item.institution_id != institution.id:
+            raise HTTPException(409, "Teacher is already assigned to an institution")
+        item.institution_id = institution.id
+        item.institution_assigned_by = user.id
+        if item.user_id is not None:
+            await activate_teacher_membership(session, item, item.user_id, user.id)
+        session.add(
+            AuditEvent(
+                actor_id=user.id,
+                organization_id=organization_id,
+                institution_id=institution.id,
+                action="mep.teacher_onboarding_institution_assigned",
+                target_id=item.id,
+            )
+        )
+    return MepTeacherInstitutionAssignmentOut(
+        onboarding_id=onboarding_id, institution_id=data.institution_id
+    )
 
 
 @router.post(
@@ -496,4 +635,10 @@ async def activate_mep_teacher(
                 target_id=user_id,
                 reason="Activation privacy notice accepted: CR-8968 v1",
             )
+        )
+        await activate_teacher_membership(
+            session,
+            item,
+            user_id,
+            item.institution_assigned_by or item.created_by,
         )

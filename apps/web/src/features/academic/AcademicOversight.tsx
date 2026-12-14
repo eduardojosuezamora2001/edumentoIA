@@ -4,7 +4,6 @@ import { Link, useParams, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
 import { Input } from "@workspace/ui/components/input"
@@ -19,26 +18,34 @@ const entry = z.object({ id: z.guid(), name: z.string() })
 const student = entry.extend({ center: z.string() })
 const classroom = entry.extend({ code: z.string() })
 const staff = entry.extend({ email: z.string().nullable() })
+const teacherAccount = z.object({
+  id: z.guid(), profile_id: z.guid().nullable(), name: z.string(), login_email: z.string().nullable(), role: z.string(),
+  activation_status: z.enum(["pending_email", "email_sent", "email_failed", "activated"]),
+  institution_id: z.guid().nullable(), institution_name: z.string().nullable(),
+})
 const assignment = classroom.extend({
   institution_id: z.guid(), center: z.string(), status: z.string(), started_at: z.string(),
   ended_at: z.string().nullable(),
 })
 const studentDetail = student.extend({
+  current_sections: z.array(z.string()),
   institution_id: z.guid(), status: z.string(), created_at: z.string(), classrooms: z.array(assignment),
   attendance: z.array(z.object({ group_id: z.guid(), occurs_on: z.string(), label: z.string(), status: z.string() })),
   grades: z.array(z.object({ group_id: z.guid(), title: z.string(), points: z.string(), max_points: z.string() })),
 })
+const staffRole = z.object({ institution_id: z.guid().nullable(), center: z.string(), role: z.string(), status: z.string() })
 const staffDetail = staff.extend({
   classrooms: z.array(assignment),
-  roles: z.array(z.object({ institution_id: z.guid().nullable(), center: z.string(), role: z.string(), status: z.string() })),
+  roles: z.array(staffRole),
+  history: z.array(staffRole.extend({ started_at: z.string().nullable(), ended_at: z.string().nullable() })),
 })
 const pageSizes = [10, 20, 30, 50, 100]
 const sections = ["centers", "students", "employees"] as const
 const linkStyle = "w-fit underline underline-offset-4"
 
-function SearchDirectory<T extends { id: string; name: string }>({ path, token, schema, title, label, minLength = 0, extraFilters, renderRow }: {
+function SearchDirectory<T extends { id: string; name: string }>({ path, token, schema, title, label, minLength = 0, extraFilters, renderRow, renderItems }: {
   path: string; token: string; schema: z.ZodType<T>; title: string; label: string
-  minLength?: number; extraFilters?: ReactNode; renderRow: (item: T) => ReactNode
+  minLength?: number; extraFilters?: ReactNode; renderRow?: (item: T) => ReactNode; renderItems?: (items: T[]) => ReactNode
 }) {
   const { t } = useTranslation("common")
   const inputId = useId()
@@ -88,9 +95,9 @@ function SearchDirectory<T extends { id: string; name: string }>({ path, token, 
             <p role="alert">{t("requestError")}</p>
             <Button variant="outline" type="button" onClick={() => void query.refetch()}>{t("retry")}</Button>
           </div>
-          : query.data.items.length ? <ul className="divide-y bg-card">
-            {query.data.items.slice(0, limit).map(item => <li key={item.id} className="p-3">{renderRow(item)}</li>)}
-          </ul> : <p className="p-4" role="status">{t("oversightNoResults")}</p>}
+          : query.data.items.length ? (renderItems ? renderItems(query.data.items.slice(0, limit)) : <ul className="divide-y bg-card">
+            {query.data.items.slice(0, limit).map(item => <li key={item.id} className="p-3">{renderRow?.(item)}</li>)}
+          </ul>) : <p className="p-4" role="status">{t("oversightNoResults")}</p>}
       </FilterResults>
       <FilterPagination
         limit={limit}
@@ -108,8 +115,8 @@ function SearchDirectory<T extends { id: string; name: string }>({ path, token, 
   </FilterLayout>
 }
 
-function PersonDetail({ path, base, token, type, onNavigate }: {
-  path: string; base: string; token: string; type: "student" | "staff"; onNavigate?: () => void
+function PersonDetail({ path, base, token, type }: {
+  path: string; base: string; token: string; type: "student" | "staff"
 }) {
   const { t, i18n } = useTranslation("common")
   const query = useQuery({
@@ -125,24 +132,26 @@ function PersonDetail({ path, base, token, type, onNavigate }: {
   const classrooms = (<div className="grid gap-1">
       <h3 className="font-semibold">{t("academic:classroomsTab")}</h3>
       {data.classrooms.length === 0 ? <p>{t("oversightNoResults")}</p> : <ul className="grid gap-1">{data.classrooms.map(room => <li key={room.id + room.started_at}>
-        <Link onClick={onNavigate} className={linkStyle} to={`${base}?section=students&group=${room.id}&center=${room.institution_id}`}>{room.name} · {room.code}</Link>
+        <Link className={linkStyle} to={`${base}?section=students&group=${room.id}&center=${room.institution_id}`}>{room.name} · {room.code}</Link>
         {" · "}{room.center} · {t(`oversightStatus.${room.status}`, { defaultValue: room.status })}
         {" · "}{date(room.started_at)}{room.ended_at ? " – " + date(room.ended_at) : ""}
       </li>)}</ul>}
     </div>)
   if ("attendance" in data) {
     return (
-      <Tabs defaultValue="overview" className="min-w-0">
+      <>
+        <PageHeading title={data.name} description={<>
+          <Link className={linkStyle} to={`/institutions/${data.institution_id}`}>{data.center}</Link>
+          <span className="ml-3">{data.current_sections.length
+            ? `${t("academic:sections")}: ${data.current_sections.join(", ")}`
+            : t("oversightNoSection")}</span>
+        </>} />
+        <Tabs defaultValue="classrooms" className="min-w-0">
         <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start" aria-label={t("students:title")}>
-          <TabsTrigger value="overview">{t("overview")}</TabsTrigger>
           <TabsTrigger value="classrooms">{t("academic:classroomsTab")}</TabsTrigger>
           <TabsTrigger value="attendance">{t("oversightAttendance")}</TabsTrigger>
           <TabsTrigger value="grades">{t("oversightGrades")}</TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="grid gap-2 rounded-lg border p-4">
-          <Link onClick={onNavigate} className={linkStyle} to={`/institutions/${data.institution_id}`}>{data.center}</Link>
-          <p>{t(`oversightStatus.${data.status}`, { defaultValue: data.status })} · {t("oversightRegistered", { date: date(data.created_at) })}</p>
-        </TabsContent>
         <TabsContent value="classrooms" className="rounded-lg border p-4">{classrooms}</TabsContent>
         <TabsContent value="attendance" className="rounded-lg border p-4">
           <div className="grid gap-1">
@@ -160,56 +169,66 @@ function PersonDetail({ path, base, token, type, onNavigate }: {
             </li>)}</ul>}
           </div>
         </TabsContent>
-      </Tabs>
+      </Tabs></>
     )
   }
   return (
-    <Tabs defaultValue="overview" className="min-w-0">
+    <><PageHeading title={data.name} description={data.email} /><Tabs defaultValue="institutions" className="min-w-0">
       <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start" aria-label={t("oversightSection.employees")}>
-        <TabsTrigger value="overview">{t("overview")}</TabsTrigger>
+        <TabsTrigger value="institutions">{t("institutions")}</TabsTrigger>
+        <TabsTrigger value="history">{t("oversightEmploymentHistory")}</TabsTrigger>
         <TabsTrigger value="roles">{t("oversightStaffRoles")}</TabsTrigger>
         <TabsTrigger value="classrooms">{t("academic:classroomsTab")}</TabsTrigger>
       </TabsList>
-      <TabsContent value="overview" className="rounded-lg border p-4">{data.email ?? t("oversightNoResults")}</TabsContent>
+      <TabsContent value="institutions" className="rounded-lg border p-4">
+        {data.roles.some(role => role.institution_id) ? <ul className="grid gap-2">
+          {[...new Map(data.roles.flatMap(role => role.institution_id ? [[role.institution_id, role.center] as const] : [])).entries()]
+            .map(([id, name]) => <li key={id}><Link className={linkStyle} to={`${base}/centers/${id}`}>{name}</Link></li>)}
+        </ul> : <p>{t("oversightUnassigned")}</p>}
+      </TabsContent>
+      <TabsContent value="history" className="overflow-x-auto rounded-lg border">
+        {data.history.length ? <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted"><tr>
+            {[t("institution"), t("oversightStaffRoles"), t("oversightHistoryStart"), t("oversightHistoryEnd")].map(label =>
+              <th key={label} scope="col" className="px-4 py-3">{label}</th>)}
+          </tr></thead>
+          <tbody className="divide-y">{data.history.map((item, index) => <tr key={index}>
+            <td className="px-4 py-3">{item.center}</td>
+            <td className="px-4 py-3">{t(`oversightRole.${item.role}`, { defaultValue: item.role })}</td>
+            <td className="px-4 py-3">{item.started_at ? date(item.started_at) : t("oversightDateUnavailable")}</td>
+            <td className="px-4 py-3">{item.ended_at ? date(item.ended_at)
+              : t(item.status === "active" ? "oversightStatus.active" : "oversightDateUnavailable")}</td>
+          </tr>)}</tbody>
+        </table> : <p className="p-4">{t("oversightNoResults")}</p>}
+      </TabsContent>
       <TabsContent value="roles" className="rounded-lg border p-4">
         <ul className="grid gap-1">{data.roles.map(role => <li key={`${role.institution_id ?? role.center}-${role.role}`}>
           {t(`oversightRole.${role.role}`, { defaultValue: role.role })} · {role.institution_id
-            ? <Link onClick={onNavigate} className={linkStyle} to={`/institutions/${role.institution_id}`}>{role.center}</Link>
+            ? <Link className={linkStyle} to={`/institutions/${role.institution_id}`}>{role.center}</Link>
             : role.center}
+          {role.status === "unassigned" && <> · {t("oversightStatus.unassigned")}</>}
         </li>)}</ul>
       </TabsContent>
       <TabsContent value="classrooms" className="rounded-lg border p-4">{classrooms}</TabsContent>
-    </Tabs>
+    </Tabs></>
   )
 }
 
-function PersonProfileDialog({ name, subtitle, path, base, token, type }: {
-  name: string; subtitle: string | null; path: string; base: string; token: string; type: "student" | "staff"
+function PersonProfileLink({ name, subtitle, path }: {
+  name: string; subtitle: string | null; path: string
 }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" className="h-auto w-full flex-wrap justify-start whitespace-normal text-left" />}>
-        <span className="font-medium">{name}</span>
-        {subtitle && <span className="text-sm font-normal text-muted-foreground">{subtitle}</span>}
-      </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{name}</DialogTitle>
-          {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
-        </DialogHeader>
-        {open && <PersonDetail path={path} base={base} token={token} type={type} onNavigate={() => setOpen(false)} />}
-      </DialogContent>
-    </Dialog>
-  )
+  return <Link to={path} target="_blank" rel="noopener noreferrer"
+    className="flex flex-wrap items-baseline gap-x-2 rounded-md px-3 py-2 hover:bg-accent focus-visible:outline focus-visible:outline-ring">
+    <span className="font-medium">{name}</span>
+    {subtitle && <span className="text-sm text-muted-foreground">{subtitle}</span>}
+  </Link>
 }
 
 export function AcademicOversight() {
-  const { organizationId = "" } = useParams()
+  const { organizationId = "", profileId, personType } = useParams()
   const { t } = useTranslation("common")
   const { session } = useAuth()
   const token = session?.user.id ?? ""
-  const [selected, setSelected] = useState<z.infer<typeof entry>>()
   const [parameters, setParameters] = useSearchParams()
   const requestedSection = parameters.get("section")
   const section = requestedSection === "teachers" ? "employees" : sections.find(value => value === requestedSection) ?? "centers"
@@ -220,6 +239,23 @@ export function AcademicOversight() {
   }
   if (!z.guid().safeParse(organizationId).success || !token) return <p role="alert">{t("invalidId")}</p>
   const path = `/organizations/${organizationId}/academic-oversight`
+  if (personType === "centers" && profileId && z.guid().safeParse(profileId).success) {
+    return <OversightCenter path={path} id={profileId} token={token} organizationId={organizationId} />
+  }
+  if (profileId) {
+    if (!z.guid().safeParse(profileId).success || (personType !== "students" && personType !== "employees")) {
+      return <p role="alert">{t("invalidId")}</p>
+    }
+    const isStudent = personType === "students"
+    return <section className="grid gap-4">
+      <Link className={linkStyle} to={`${path}?section=${personType}`}>
+        {t(isStudent ? "students:title" : "oversightSection.employees")}
+      </Link>
+      <PersonDetail path={`${path}/${isStudent ? "students" : "staff/employees"}/${profileId}`}
+        base={path} token={token} type={isStudent ? "student" : "staff"} />
+    </section>
+  }
+
   return <section className="grid gap-4">
     <Link className="w-fit text-sm underline" to={`/organizations/${organizationId}`}>{t("organizations")}</Link>
     <PageHeading title={t("academicOversight")} />
@@ -230,26 +266,9 @@ export function AcademicOversight() {
         <TabsTrigger value="employees">{t("oversightSection.employees")}</TabsTrigger>
       </TabsList>
       <TabsContent value="centers">
-        {selected ? <section key={selected.id} className="grid gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">{selected.name}</h2>
-            <Link className={linkStyle} to={`${path}?section=students&center=${selected.id}`}>{t("students:title")}</Link>
-            <Button variant="outline" onClick={() => setSelected(undefined)}>{t("oversightChooseCenter")}</Button>
-          </div>
-          <Tabs defaultValue="classrooms" className="min-w-0">
-            <TabsList variant="line" aria-label={selected.name}>
-              <TabsTrigger value="classrooms">{t("academic:classroomsTab")}</TabsTrigger>
-              <TabsTrigger value="schedule">{t("academic:scheduleTitle")}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="classrooms">
-              <SearchDirectory token={token} path={`${path}/centers/${selected.id}/classrooms`} schema={classroom}
-                title={t("academic:classroomsTab")} label={t("directorySearch")} renderRow={item => <Link className={linkStyle}
-                  to={`${path}?section=students&center=${selected.id}&group=${item.id}`}>{item.name} · {item.code}</Link>} />
-            </TabsContent>
-            <TabsContent value="schedule"><WeeklySchedule institution={selected.id} token={token} oversight={organizationId} /></TabsContent>
-          </Tabs>
-        </section> : <SearchDirectory token={token} path={path + "/centers"} schema={entry} title={t("institutions")} label={t("oversightSearchCenter")}
-          renderRow={item => <Button variant="ghost" type="button" onClick={() => setSelected(item)}>{item.name}</Button>} />}
+        <SearchDirectory token={token} path={path + "/centers"} schema={entry}
+          title={t("institutions")} label={t("oversightSearchCenter")}
+          renderRow={item => <PersonProfileLink name={item.name} subtitle={null} path={`${path}/centers/${item.id}`} />} />
       </TabsContent>
       <TabsContent value="students">
         <SearchDirectory key={filters.toString()} token={token} path={`${path}/students?${filters}`} schema={student}
@@ -258,7 +277,7 @@ export function AcademicOversight() {
             <span>{t(filters.has("group_id") ? "oversightFilteredClassroom" : "oversightFilteredCenter")}</span>
             <Link className={linkStyle} to={path + "?section=students"}>{t("oversightClearFilter")}</Link>
           </div>}
-          renderRow={item => <PersonProfileDialog type="student" name={item.name} subtitle={item.center} path={`${path}/students/${item.id}`} base={path} token={token} />} />
+          renderRow={item => <PersonProfileLink name={item.name} subtitle={item.center} path={`${path}/students/${item.id}`} />} />
       </TabsContent>
       <TabsContent value="employees"><StaffDirectory path={path} token={token} /></TabsContent>
     </Tabs>
@@ -269,11 +288,6 @@ function StaffDirectory({ path, token }: { path: string; token: string }) {
   const { t } = useTranslation("common")
   const id = useId()
   const [parameters, setParameters] = useSearchParams()
-  const selected = parameters.get("category")
-  const legacyTeachers = parameters.get("section") === "teachers" || parameters.get("staff") === "teachers"
-  const category = selected === "teacher" || selected === "director" ? selected : legacyTeachers ? "teacher" : ""
-  const parsed = z.guid().safeParse(parameters.get("institution_id"))
-  const institution = parsed.success ? parsed.data : ""
   const centers = useQuery({
     queryKey: ["oversight-institution-options", token, path],
     queryFn: async ({ signal }) => {
@@ -288,43 +302,130 @@ function StaffDirectory({ path, token }: { path: string; token: string }) {
       return institutions
     },
   })
+  const options = [
+    { key: "category", label: t("oversightStaffCategory"), values: [
+      ["teacher", t("oversightRole.teacher")], ["director", t("oversightRole.director")], ["administrative", t("staff")],
+    ] },
+    { key: "activation_status", label: t("oversightActivationStatus"), values: [
+      ["activated", t("oversightAccountActivated")], ["pending", t("oversightAccountPending")],
+      ["email_failed", t("oversightAccountEmailFailed")],
+    ] },
+    { key: "assignment_status", label: t("oversightAssignmentStatus"), values: [
+      ["assigned", t("oversightAssigned")], ["unassigned", t("oversightUnassigned")],
+    ] },
+    { key: "institution_id", label: t("institution"), values: (centers.data ?? []).map(center => [center.id, center.name]) },
+  ]
   const filters = new URLSearchParams()
-  if (category) filters.set("category", category)
-  if (institution) filters.set("institution_id", institution)
+  for (const { key, values } of options) {
+    const value = parameters.get(key)
+    if (value && (values.some(([id]) => id === value) || (key === "institution_id" && z.guid().safeParse(value).success))) {
+      filters.set(key, value)
+    }
+  }
+  if (!filters.has("category") && (parameters.get("section") === "teachers" || parameters.get("staff") === "teachers")) {
+    filters.set("category", "teacher")
+  }
 
-  function changeFilter(nextCategory: string, nextInstitution: string) {
-    const next = new URLSearchParams({ section: "employees" })
-    if (nextCategory) next.set("category", nextCategory)
-    if (nextInstitution) next.set("institution_id", nextInstitution)
+  function changeFilter(key: string, value: string) {
+    const next = new URLSearchParams(filters)
+    next.set("section", "employees")
+    if (value) next.set(key, value)
+    else next.delete(key)
+    if (key === "assignment_status" && value === "unassigned") next.delete("institution_id")
+    if (key === "institution_id" && value && next.get("assignment_status") === "unassigned") next.delete("assignment_status")
     setParameters(next)
   }
 
-  return (
-    <SearchDirectory token={token} path={path + "/staff/employees?" + filters} schema={staff}
-      title={t("oversightSection.employees")} label={t("oversightSearchStaff.employees")}
-      extraFilters={<>
-        <Field className="sm:w-auto">
-          <FieldLabel htmlFor={id + "-category"}>{t("oversightStaffCategory")}</FieldLabel>
-          <NativeSelect id={id + "-category"} value={category} onChange={event => changeFilter(event.target.value, institution)}>
-            <NativeSelectOption value="">{t("workspaceAll")}</NativeSelectOption>
-            <NativeSelectOption value="teacher">{t("oversightRole.teacher")}</NativeSelectOption>
-            <NativeSelectOption value="director">{t("oversightRole.director")}</NativeSelectOption>
-          </NativeSelect>
-        </Field>
-        <Field className="sm:max-w-xs">
-          <FieldLabel htmlFor={id + "-institution"}>{t("institution")}</FieldLabel>
-          <NativeSelect id={id + "-institution"} className="w-full" value={institution}
-            onChange={event => changeFilter(category, event.target.value)}>
-            <NativeSelectOption value="">{t("oversightAllInstitutions")}</NativeSelectOption>
-            {institution && !centers.data?.some(center => center.id === institution) &&
-              <NativeSelectOption value={institution}>{t(centers.isPending ? "loading" : "oversightNoResults")}</NativeSelectOption>}
-            {centers.data?.map(center => <NativeSelectOption key={center.id} value={center.id}>{center.name}</NativeSelectOption>)}
-          </NativeSelect>
-          {centers.isPending && <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>}
-          {centers.isError && <Button type="button" variant="outline" size="sm" onClick={() => void centers.refetch()}>{t("retry")}</Button>}
-        </Field>
-      </>}
-      renderRow={item => <PersonProfileDialog type="staff" name={item.name} subtitle={item.email}
-        path={path + "/staff/employees/" + item.id} base={path} token={token} />} />
-  )
+  return <SearchDirectory token={token} path={path + "/teacher-accounts?" + filters} schema={teacherAccount}
+    title={t("oversightSection.employees")} label={t("oversightSearchStaff.employees")}
+    extraFilters={options.map(({ key, label, values }) => {
+      const value = filters.get(key) ?? ""
+      return <Field key={key} className="sm:w-auto sm:max-w-xs">
+        <FieldLabel htmlFor={id + key}>{label}</FieldLabel>
+        <NativeSelect id={id + key} value={value} onChange={event => changeFilter(key, event.target.value)}>
+          <NativeSelectOption value="">{t(key === "institution_id" ? "oversightAllInstitutions" : "workspaceAll")}</NativeSelectOption>
+          {value && !values.some(([option]) => option === value) &&
+            <NativeSelectOption value={value}>{t(centers.isPending ? "loading" : "oversightNoResults")}</NativeSelectOption>}
+          {values.map(([option, name]) => <NativeSelectOption key={option} value={option}>{name}</NativeSelectOption>)}
+        </NativeSelect>
+        {key === "institution_id" && centers.isError &&
+          <Button variant="outline" size="sm" onClick={() => void centers.refetch()}>{t("retry")}</Button>}
+      </Field>
+    })}
+    renderItems={items => <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b bg-muted">
+          <tr>{[t("oversightEmployeeName"), t("oversightEmployeeEmail"),
+            t("oversightActivationStatus")].map(label => <th key={label} scope="col" className="px-4 py-3">{label}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y bg-card">
+          {items.map(item => <tr key={item.profile_id ?? item.id}>
+            <td className="px-4 py-3 font-medium">{item.profile_id
+              ? <Link target="_blank" rel="noopener noreferrer" className={linkStyle} to={`${path}/employees/${item.profile_id}`}>{item.name}</Link>
+              : item.name}</td>
+            <td className="px-4 py-3">{item.login_email ?? "?"}</td>
+            <td className="px-4 py-3">{t(item.activation_status === "activated" ? "oversightAccountActivated"
+              : item.activation_status === "email_failed" ? "oversightAccountEmailFailed" : "oversightAccountPending")}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>} />
+}
+
+function OversightCenter({ path, id, token, organizationId }: {
+  path: string; id: string; token: string; organizationId: string
+}) {
+  const { t } = useTranslation("common")
+  const base = `${path}/centers/${id}`
+  const center = useQuery({
+    queryKey: ["oversight-center", token, base],
+    queryFn: ({ signal }) => api(base, token, entry, { signal }),
+  })
+  if (center.isPending) return <p role="status">{t("loading")}</p>
+  if (center.isError) return <p role="alert">{t("requestError")}</p>
+  const tabs = [
+    { value: "sections", label: t("academic:sections") },
+    { value: "students", label: t("students:title") },
+    { value: "administrative", label: t("staff") },
+    { value: "teacher", label: t("oversightSection.teachers") },
+    { value: "classrooms", label: t("academic:classroomsTab") },
+    { value: "schedule", label: t("academic:scheduleTitle") },
+  ]
+  return <section className="grid gap-4">
+    <Link className={linkStyle} to={`${path}?section=centers`}>{t("institutions")}</Link>
+    <PageHeading title={center.data.name} action={<Link className={linkStyle} to={`/institutions/${id}`}>{t("overview")}</Link>} />
+    <Tabs defaultValue="sections">
+      <TabsList variant="line" className="h-auto flex-wrap" aria-label={center.data.name}>
+        {tabs.map(tab => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}
+      </TabsList>
+      <TabsContent value="students">
+        <SearchDirectory token={token} path={`${path}/students?institution_id=${id}`} schema={student}
+          title={t("students:title")} label={t("oversightSearchStudent")}
+          renderRow={item => <PersonProfileLink name={item.name} subtitle={null} path={`${path}/students/${item.id}`} />} />
+      </TabsContent>
+      {(["administrative", "teacher"] as const).map(category => <TabsContent key={category} value={category}>
+        <SearchDirectory token={token} path={`${path}/staff/${category === "teacher" ? "teachers" : "employees"}?institution_id=${id}&category=${category}`}
+          schema={staff} title={category === "teacher" ? t("oversightSection.teachers") : t("staff")}
+          label={t("oversightSearchStaff.employees")}
+          renderRow={item => <PersonProfileLink name={item.name} subtitle={item.email} path={`${path}/employees/${item.id}`} />} />
+      </TabsContent>)}
+      <TabsContent value="sections">
+        <SearchDirectory token={token} path={`${base}/sections`} schema={classroom}
+          title={t("academic:sections")} label={t("directorySearch")}
+          renderRow={item => {
+            const name = item.name.trim()
+            const code = item.code.trim()
+            const nameIncludesCode = name.toLowerCase() === code.toLowerCase()
+              || name.toLowerCase().endsWith(" " + code.toLowerCase())
+            return <span>{!name ? code : code && !nameIncludesCode ? `${name} · ${code}` : name}</span>
+          }} />
+      </TabsContent>
+      <TabsContent value="classrooms">
+        <SearchDirectory token={token} path={`${base}/classrooms`} schema={classroom}
+          title={t("academic:classroomsTab")} label={t("directorySearch")}
+          renderRow={item => <Link className={linkStyle} to={`${path}?section=students&center=${id}&group=${item.id}`}>{item.name} · {item.code}</Link>} />
+      </TabsContent>
+      <TabsContent value="schedule"><WeeklySchedule institution={id} token={token} oversight={organizationId} /></TabsContent>
+    </Tabs>
+  </section>
 }

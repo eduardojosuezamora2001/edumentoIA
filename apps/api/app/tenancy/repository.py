@@ -87,10 +87,10 @@ async def visible_scopes(
                     .correlate(GoverningOrganization)
                     .exists()
                     .label("can_read_academic_directory"),
-                    grants_query(user_id, "mep:manage_institution_admin")
+                    grants_query(user_id, "mep:manage_teacher_onboarding")
                     .where(
                         TerritorialGrant.organization_id == GoverningOrganization.id,
-                        TerritorialGrant.profile == "mep_central",
+                        TerritorialGrant.profile.in_(("mep_central", "mep_regional")),
                     )
                     .correlate(GoverningOrganization)
                     .exists()
