@@ -16,6 +16,7 @@ import { WeeklySchedule } from "./WeeklySchedule"
 import { StaffMobilityForm } from "./StaffMobilityForm"
 import { centerDetailsSchema, InstitutionDetails } from "../institutional/InstitutionLocation"
 import { TeacherClassifications } from "./TeacherClassifications"
+import { TeacherAreas } from "./TeacherAreas"
 
 const entry = z.object({ id: z.guid(), name: z.string() })
 const student = entry.extend({ center: z.string() })
@@ -184,10 +185,14 @@ function PersonDetail({ path, base, token, type }: {
         <TabsTrigger value="history">{t("oversightEmploymentHistory")}</TabsTrigger>
         <TabsTrigger value="roles">{t("oversightStaffRoles")}</TabsTrigger>
         {canClassify && <TabsTrigger value="classifications">{t("teacherClassifications.title")}</TabsTrigger>}
+        {canClassify && <TabsTrigger value="areas">{t("teacherAreas.title")}</TabsTrigger>}
         <TabsTrigger value="classrooms">{t("academic:classroomsTab")}</TabsTrigger>
       </TabsList>
       {canClassify && <TabsContent value="classifications" className="rounded-lg border p-4">
         <TeacherClassifications path={`${base}/staff/employees/${data.id}/classifications`} token={token} />
+      </TabsContent>}
+      {canClassify && <TabsContent value="areas" className="rounded-lg border p-4">
+        <TeacherAreas path={`${base}/staff/employees/${data.id}/areas`} token={token} />
       </TabsContent>}
       <TabsContent value="institutions" className="rounded-lg border p-4">
         {data.roles.some(role => role.institution_id) ? <ul className="grid gap-2">

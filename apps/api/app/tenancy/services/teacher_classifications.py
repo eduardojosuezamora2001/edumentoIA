@@ -32,6 +32,18 @@ class TeacherClassificationsIn(BaseModel):
         return items
 
 
+class TeacherAreasIn(BaseModel):
+    items: list[Label] = Field(max_length=30)
+
+    @field_validator("items")
+    @classmethod
+    def unique_areas(cls, items: list[str]) -> list[str]:
+        keys = [item.casefold() for item in items]
+        if len(set(keys)) != len(keys):
+            raise ValueError("Duplicate teacher area")
+        return items
+
+
 class TeacherClassificationRecord(Base):
     __tablename__ = "mep_teacher_classifications"
 
@@ -42,3 +54,4 @@ class TeacherClassificationRecord(Base):
         ForeignKey("profiles.id"), primary_key=True
     )
     items: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
+    areas: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)

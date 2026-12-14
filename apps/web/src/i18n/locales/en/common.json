@@ -105,6 +105,21 @@
     "saveError": "Could not save the categories. Check for duplicate combinations.",
     "saved": "Categories saved."
   },
+  "teacherAreas": {
+    "title": "Teaching areas",
+    "help": "Record the areas identified for this teacher by the authority. This list is informational and does not by itself verify credentials or authorized grade levels.",
+    "empty": "No teaching areas have been recorded.",
+    "addLabel": "Add another area",
+    "example": "For example, Science",
+    "removeArea": "Remove the {{area}} area",
+    "saveError": "Could not save the teaching areas. Check for duplicates.",
+    "saved": "Teaching areas saved.",
+    "common": {
+      "social_studies": "Social Studies",
+      "mathematics": "Mathematics",
+      "computer_science": "Computer Science"
+    }
+  },
   "institutionTypes": {
     "school": "Primary school",
     "college": "Secondary school",

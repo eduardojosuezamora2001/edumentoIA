@@ -105,6 +105,21 @@
     "saveError": "No se pudieron guardar las categorías. Revisá que la combinación no esté repetida.",
     "saved": "Categorías guardadas."
   },
+  "teacherAreas": {
+    "title": "Áreas docentes",
+    "help": "Registrá las áreas que la autoridad identifica para este profesor. Esta lista es informativa y no valida por sí sola los títulos ni los niveles habilitados.",
+    "empty": "No hay áreas docentes registradas.",
+    "addLabel": "Agregar otra área",
+    "example": "Por ejemplo, Ciencias",
+    "removeArea": "Quitar el área {{area}}",
+    "saveError": "No se pudieron guardar las áreas. Verificá que no estén repetidas.",
+    "saved": "Áreas docentes guardadas.",
+    "common": {
+      "social_studies": "Estudios Sociales",
+      "mathematics": "Matemáticas",
+      "computer_science": "Informática"
+    }
+  },
   "institutionTypes": {
     "school": "Escuela",
     "college": "Colegio o liceo",

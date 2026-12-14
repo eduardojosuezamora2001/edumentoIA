@@ -30,6 +30,7 @@ from app.tenancy.repository import audit
 from app.tenancy.schemas import EntityOut
 from app.tenancy.services.staff_mobility import StaffMobilityIn, change_assignment
 from app.tenancy.services.teacher_classifications import (
+    TeacherAreasIn,
     TeacherClassificationRecord,
     TeacherClassificationsIn,
 )
@@ -771,6 +772,53 @@ async def update_teacher_classifications(
         else:
             record.items = items
         audit(session, user.id, "mep.teacher_classifications_updated", organization_id=organization_id, target_id=profile_id)
+    return data
+
+
+@router.get("/staff/employees/{profile_id}/areas", response_model=TeacherAreasIn)
+async def teacher_areas(
+    organization_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    session: Session,
+    user: User,
+):
+    await require_classification_access(session, user, organization_id, profile_id)
+    record = await session.get(TeacherClassificationRecord, (organization_id, profile_id))
+    return {"items": record.areas if record else []}
+
+
+@router.put("/staff/employees/{profile_id}/areas", response_model=TeacherAreasIn)
+async def update_teacher_areas(
+    organization_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    data: TeacherAreasIn,
+    session: Session,
+    user: User,
+):
+    async with session.begin():
+        await require_classification_access(session, user, organization_id, profile_id)
+        await session.get(Profile, profile_id, with_for_update=True)
+        record = await session.get(
+            TeacherClassificationRecord, (organization_id, profile_id)
+        )
+        if record is None:
+            session.add(
+                TeacherClassificationRecord(
+                    organization_id=organization_id,
+                    profile_id=profile_id,
+                    items=[],
+                    areas=data.items,
+                )
+            )
+        else:
+            record.areas = data.items
+        audit(
+            session,
+            user.id,
+            "mep.teacher_areas_updated",
+            organization_id=organization_id,
+            target_id=profile_id,
+        )
     return data
 
 
