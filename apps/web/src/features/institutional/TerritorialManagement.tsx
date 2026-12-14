@@ -1,3 +1,4 @@
+import { InstitutionRegistrationTabs, InstitutionTypeField, institutionTypeInput, readInstitutionLocation } from "./InstitutionLocation"
 import { PendingButton } from "../../components/PendingButton"
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -71,7 +72,7 @@ function TerritoryPicker({ scope, chooseCircuit = true }: { scope: Scope; choose
   </>
 }
 
-function Action({ scope, title, context, path, build, children, tone, withKey = false }: {
+function Action({ scope, title, context, path, build, children, tone, withKey = false, wide, submitLabel }: {
   scope: Scope
   title: string
   context?: string
@@ -79,6 +80,8 @@ function Action({ scope, title, context, path, build, children, tone, withKey = 
   build: (field: (name: string) => string) => object
   children: ReactNode
   withKey?: boolean
+  wide?: boolean
+  submitLabel?: string
   tone?: "success" | "destructive"
 }) {
   const { t } = useTranslation()
@@ -117,7 +120,7 @@ function Action({ scope, title, context, path, build, children, tone, withKey = 
     }
   }
   const status = save.error instanceof ApiError ? save.error.status : undefined
-  return <FormDialog open={open} title={title} trigger={title} triggerVariant={tone} description={context} pending={save.isPending}
+  return <FormDialog open={open} title={title} trigger={title} triggerVariant={tone} description={context} pending={save.isPending} wide={wide}
     onOpenChange={value => {
       if (value) {
         if (withKey) idempotency.current = crypto.randomUUID()
@@ -132,27 +135,30 @@ function Action({ scope, title, context, path, build, children, tone, withKey = 
       {save.isError && <p role="alert" className="text-sm text-destructive">{t(
         status === 403 || status === 404 ? "territoryUnavailable" : status === 409 ? "territorial.conflict" : "requestError"
       )}</p>}
-      <PendingButton pending={save.isPending} pendingAction="sending" type="submit" variant={tone} className="self-start">{t("submit")}</PendingButton>
+      <PendingButton pending={save.isPending} pendingAction={submitLabel ? "saving" : "sending"} type="submit" variant={tone} className="self-start">{submitLabel ?? t("submit")}</PendingButton>
     </form>}
   </FormDialog>
 }
 
 export function RegisterTerritorialCenter({ scope, circuits, direct }: { scope: Scope; circuits?: TerritoryUnit[]; direct: boolean }) {
   const { t } = useTranslation()
-  return <Action scope={scope} title={t(direct ? "createInstitution" : "territorial.proposeRegistration")}
+  return <Action scope={scope} wide title={t(direct ? "createInstitution" : "territorial.proposeRegistration")}
+    submitLabel={direct ? t("create") : undefined}
     path={root(scope) + (direct ? "/institutions" : "/territorial-proposals")} withKey={direct}
     build={field => {
       const institution = {
         circuit_id: z.guid().parse(field("circuit_id")), name: z.string().min(2).max(200).parse(field("name")),
-        institution_type: z.string().min(2).max(80).parse(field("type")), official_code: field("code") || null,
+        institution_type: institutionTypeInput.parse(field("institution_type")),
+        ...readInstitutionLocation(field),
       }
       return direct ? institution : { kind: "register", institution, reason: reasonSchema.parse(field("reason")) }
     }}>
-    <TextField name="name" label={t("name")} min={2} max={200} />
-    <TextField name="type" label={t("institutionType")} min={2} max={80} />
-    <TextField name="code" label={t("territorial.officialCode")} max={80} required={false} />
-    {circuits ? <UnitSelect units={circuits} name="circuit_id" label={t("territoryCircuit")} /> : <TerritoryPicker scope={scope} />}
-    {!direct && <TextField name="reason" label={t("reason")} min={5} max={1000} />}
+    <InstitutionRegistrationTabs>
+      <TextField name="name" label={t("name")} min={2} max={200} />
+      <InstitutionTypeField />
+      {circuits ? <UnitSelect units={circuits} name="circuit_id" label={t("territoryCircuit")} /> : <TerritoryPicker scope={scope} />}
+      {!direct && <TextField name="reason" label={t("reason")} min={5} max={1000} />}
+    </InstitutionRegistrationTabs>
   </Action>
 }
 

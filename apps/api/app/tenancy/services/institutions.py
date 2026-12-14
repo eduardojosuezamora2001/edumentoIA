@@ -79,12 +79,20 @@ async def create_institution_in_transaction(
             existing.institution_type,
             existing.official_code,
             existing.jurisdiction,
+            existing.province,
+            existing.canton,
+            existing.district,
+            existing.map_coordinates,
             initial_circuit,
         ) != (
             data.name,
             data.institution_type,
             data.official_code,
             data.jurisdiction,
+            data.province,
+            data.canton,
+            data.district,
+            data.map_coordinates,
             data.circuit_id,
         ):
             raise HTTPException(

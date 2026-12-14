@@ -28,7 +28,7 @@ export function PageHeading({ title, description, action, context }: {
   )
 }
 
-export function FormDialog({ open, onOpenChange, title, description, trigger, triggerVariant, pending, children }: {
+export function FormDialog({ open, onOpenChange, title, description, trigger, triggerVariant, pending, wide, children }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
@@ -36,6 +36,7 @@ export function FormDialog({ open, onOpenChange, title, description, trigger, tr
   trigger?: string
   triggerVariant?: "success" | "destructive"
   pending?: boolean
+  wide?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
@@ -44,7 +45,7 @@ export function FormDialog({ open, onOpenChange, title, description, trigger, tr
       if (next || !pending) onOpenChange(next)
     }}>
       {trigger && <DialogTrigger render={<Button type="button" variant={triggerVariant} />}>{trigger}</DialogTrigger>}
-      <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-2xl sm:p-6">
+      <DialogContent showCloseButton={false} className={`max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:p-6 ${wide ? "sm:max-w-2xl lg:max-w-5xl" : "sm:max-w-2xl"}`}>
         <DialogHeader className="flex flex-row items-start justify-between gap-3 text-left">
           <div className="grid min-w-0 gap-2">
             <DialogTitle className="text-xl leading-tight">{title}</DialogTitle>

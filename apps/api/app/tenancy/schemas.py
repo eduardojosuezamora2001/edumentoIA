@@ -1,8 +1,9 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class OrganizationRequestIn(BaseModel):
@@ -28,6 +29,23 @@ class InstitutionFields(BaseModel):
     institution_type: str = Field(min_length=2, max_length=80)
     official_code: str | None = Field(default=None, max_length=80)
     jurisdiction: str | None = Field(default=None, max_length=100)
+    province: str | None = Field(default=None, max_length=100)
+    canton: str | None = Field(default=None, max_length=100)
+    district: str | None = Field(default=None, max_length=100)
+    map_coordinates: str | None = Field(default=None, max_length=64)
+
+    @field_validator("map_coordinates")
+    @classmethod
+    def validate_coordinates(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        match = re.fullmatch(r"\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*", value)
+        if match is None:
+            raise ValueError("Use latitude and longitude separated by a comma")
+        latitude, longitude = map(float, match.groups())
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            raise ValueError("Coordinates out of range")
+        return f"{latitude:.6f},{longitude:.6f}"
 
 
 class InstitutionIn(InstitutionFields):

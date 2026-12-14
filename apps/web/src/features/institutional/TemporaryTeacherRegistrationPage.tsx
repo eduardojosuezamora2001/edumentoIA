@@ -29,6 +29,7 @@ export function TemporaryTeacherRegistrationPage() {
   const { organizationId } = useParams()
   const userId = session?.user.id ?? ""
   const [institutionId, setInstitutionId] = useState("")
+  const [institutionRole, setInstitutionRole] = useState("teacher")
   const context = useQuery({ ...contextOptions(userId), enabled: !!userId })
   const organization = context.data?.organizations.find(item => item.id === organizationId && item.can_register_teachers)
   const mutation = useMutation({
@@ -79,7 +80,7 @@ export function TemporaryTeacherRegistrationPage() {
         `/organizations/${organization.id}/temporary-teachers/${result.id}/institution`,
         userId,
         institutionAssignment,
-        { method: "POST", body: JSON.stringify({ institution_id: institutionId }) },
+        { method: "POST", body: JSON.stringify({ institution_id: institutionId, role: institutionRole }) },
       )
     },
   })
@@ -100,7 +101,6 @@ export function TemporaryTeacherRegistrationPage() {
         </div>
         <dl className="grid gap-2 rounded-lg bg-muted/50 p-4 sm:grid-cols-[auto_1fr]">
           <dt className="font-medium">{t("temporaryTeachers.loginEmail")}</dt><dd className="break-all">{result.login_email}</dd>
-          <dt className="font-medium">{t("temporaryTeachers.requestedRole")}</dt><dd>{t("temporaryTeachers.role")}</dd>
           <dt className="font-medium">{t("temporaryTeachers.personalEmail")}</dt><dd>{t("temporaryTeachers.personalEmailSent")}</dd>
           <dt className="font-medium">{t("temporaryTeachers.emailStatus")}</dt><dd>{t(`temporaryTeachers.${result.email_status === "sent" ? "emailSent" : result.email_status === "failed" ? "emailFailed" : "emailUnconfigured"}`)}</dd>
         </dl>
@@ -115,6 +115,14 @@ export function TemporaryTeacherRegistrationPage() {
                   {institutions.data?.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </label>
+              <label className="grid gap-2">{t("staffMobility.institutionRole")}
+                <select className="h-10 rounded-md border bg-background px-3" value={institutionRole}
+                  disabled={assignInstitution.isPending} onChange={event => setInstitutionRole(event.target.value)}>
+                  <option value="teacher">{t("staffMobility.teacherRole")}</option>
+                  <option value="administrator">{t("staffMobility.administratorRole")}</option>
+                </select>
+              </label>
+              <p className="text-sm text-muted-foreground">{t("staffMobility.directorAfterActivation")}</p>
               {institutions.isPending && <p role="status" className="text-sm text-muted-foreground">{t("temporaryTeachers.institutionLoading")}</p>}
               {institutions.isError && <p role="alert" className="text-sm text-destructive">{t("temporaryTeachers.institutionLoadError")}</p>}
               {institutions.data?.items.length === 0 && <p className="text-sm text-muted-foreground">{t("temporaryTeachers.noInstitutions")}</p>}
@@ -125,14 +133,13 @@ export function TemporaryTeacherRegistrationPage() {
         {result.email_status !== "sent" && <PendingButton type="button" variant="outline" pending={retryEmail.isPending} onClick={() => retryEmail.mutate(result.id)}>{t("temporaryTeachers.resend")}</PendingButton>}
         {retryEmail.isError && <p role="alert" className="text-destructive">{retryEmail.error instanceof ApiError && retryEmail.error.status === 429 ? t("temporaryTeachers.resendWait") : t("temporaryTeachers.error")}</p>}
         {retryEmail.isSuccess && retryEmail.data.email_status === "sent" && <p role="status">{t("temporaryTeachers.resendSent")}</p>}
-        <Button type="button" variant="outline" onClick={() => { mutation.reset(); retryEmail.reset(); assignInstitution.reset(); setInstitutionId("") }}>{t("temporaryTeachers.registerAnother")}</Button>
+        <Button type="button" variant="outline" onClick={() => { mutation.reset(); retryEmail.reset(); assignInstitution.reset(); setInstitutionId(""); setInstitutionRole("teacher") }}>{t("temporaryTeachers.registerAnother")}</Button>
       </section>
       : <form className="grid gap-5 rounded-xl border bg-card p-6" onSubmit={event => {
         event.preventDefault()
         mutation.mutate(new FormData(event.currentTarget))
       }}>
         <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-          <p><strong>{t("temporaryTeachers.requestedRole")}:</strong> {t("temporaryTeachers.role")}</p>
           <p className="mt-1">{t("temporaryTeachers.loginDescription")}</p>
           <p className="mt-1">{t("temporaryTeachers.accessDescription")}</p>
         </div>

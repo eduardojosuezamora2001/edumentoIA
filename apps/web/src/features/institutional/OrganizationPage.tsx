@@ -14,6 +14,7 @@ import { institutionInput, institutionSchema } from "../../services/institutiona
 import { OrganizationActions } from "./OrganizationActions"
 import { contextOptions, regionalDirectoryOptions, type TerritoryManagement } from "./directory"
 import { Failure, Notice } from "../../components/RequestFeedback"
+import { InstitutionRegistrationTabs, InstitutionTypeField, institutionTypeInput, readInstitutionLocation } from "./InstitutionLocation"
 
 const inputClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const panelClass = "rounded-lg border border-border bg-card p-5"
@@ -52,21 +53,22 @@ function OrganizationInstitutions({ id, organizationName, unassigned, management
   const { session } = useAuth()
   const cache = useQueryClient()
   const [name, setName] = useState("")
-  const [type, setType] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
   const institutions = useQuery({
     queryKey: ["institutions", session?.user.id, id, { unassigned }],
     queryFn: ({signal}) => api(`/organizations/${id}/institutions${unassigned ? "?unassigned=true" : ""}`, session!.user.id, z.array(institutionSchema), { signal }),
   })
   const create = useMutation({
-    mutationFn: () => api(`/organizations/${id}/institutions`, session!.user.id, institutionSchema, {
+    mutationFn: (form: FormData) => api(`/organizations/${id}/institutions`, session!.user.id, institutionSchema, {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify(institutionInput.parse({ name, institution_type: type })),
+      body: JSON.stringify({
+        ...institutionInput.parse({ name, institution_type: institutionTypeInput.parse(form.get("institution_type")) }),
+        ...readInstitutionLocation(key => String(form.get(key) ?? "")),
+      }),
     }),
     onSuccess: () => {
       setName("")
-      setType("")
       setCreateOpen(false)
       toast.success(t("saved"))
       void cache.invalidateQueries({ queryKey: ["institutions", session?.user.id, id] })
@@ -80,10 +82,12 @@ function OrganizationInstitutions({ id, organizationName, unassigned, management
       <section className={panelClass}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-medium">{t("institutions")}</h2>
-          {!unassigned && <FormDialog open={createOpen} onOpenChange={setCreateOpen} title={t("createInstitution")} trigger={t("createInstitution")} pending={create.isPending}>
-            <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); create.mutate() }}>
-              <label className="text-sm">{t("name")}<input className={inputClass} value={name} minLength={2} maxLength={200} onChange={event => setName(event.target.value)} required /></label>
-              <label className="text-sm">{t("institutionType")}<input className={inputClass} value={type} minLength={2} maxLength={80} onChange={event => setType(event.target.value)} required /></label>
+          {!unassigned && <FormDialog open={createOpen} onOpenChange={setCreateOpen} title={t("createInstitution")} trigger={t("createInstitution")} pending={create.isPending} wide>
+            <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); create.mutate(new FormData(event.currentTarget)) }}>
+              <InstitutionRegistrationTabs>
+                <label className="block text-sm">{t("name")}<input className={inputClass} value={name} minLength={2} maxLength={200} onChange={event => setName(event.target.value)} required /></label>
+                <InstitutionTypeField />
+              </InstitutionRegistrationTabs>
               <PendingButton pending={create.isPending} pendingAction="saving" type="submit" className="w-fit">{t("create")}</PendingButton>
             </form>
             <Failure error={create.error} />

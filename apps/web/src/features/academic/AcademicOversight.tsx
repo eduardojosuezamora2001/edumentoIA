@@ -13,6 +13,9 @@ import { PageHeading } from "../../components/WorkspaceUI"
 import { useAuth } from "../auth/provider"
 import { api } from "../../services/http"
 import { WeeklySchedule } from "./WeeklySchedule"
+import { StaffMobilityForm } from "./StaffMobilityForm"
+import { centerDetailsSchema, InstitutionDetails } from "../institutional/InstitutionLocation"
+import { TeacherClassifications } from "./TeacherClassifications"
 
 const entry = z.object({ id: z.guid(), name: z.string() })
 const student = entry.extend({ center: z.string() })
@@ -35,6 +38,7 @@ const studentDetail = student.extend({
 })
 const staffRole = z.object({ institution_id: z.guid().nullable(), center: z.string(), role: z.string(), status: z.string() })
 const staffDetail = staff.extend({
+  can_manage_assignments: z.boolean().default(false),
   classrooms: z.array(assignment),
   roles: z.array(staffRole),
   history: z.array(staffRole.extend({ started_at: z.string().nullable(), ended_at: z.string().nullable() })),
@@ -172,19 +176,25 @@ function PersonDetail({ path, base, token, type }: {
       </Tabs></>
     )
   }
+  const canClassify = data.can_manage_assignments && data.roles.some(role => role.role === "teacher")
   return (
     <><PageHeading title={data.name} description={data.email} /><Tabs defaultValue="institutions" className="min-w-0">
       <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start" aria-label={t("oversightSection.employees")}>
         <TabsTrigger value="institutions">{t("institutions")}</TabsTrigger>
         <TabsTrigger value="history">{t("oversightEmploymentHistory")}</TabsTrigger>
         <TabsTrigger value="roles">{t("oversightStaffRoles")}</TabsTrigger>
+        {canClassify && <TabsTrigger value="classifications">{t("teacherClassifications.title")}</TabsTrigger>}
         <TabsTrigger value="classrooms">{t("academic:classroomsTab")}</TabsTrigger>
       </TabsList>
+      {canClassify && <TabsContent value="classifications" className="rounded-lg border p-4">
+        <TeacherClassifications path={`${base}/staff/employees/${data.id}/classifications`} token={token} />
+      </TabsContent>}
       <TabsContent value="institutions" className="rounded-lg border p-4">
         {data.roles.some(role => role.institution_id) ? <ul className="grid gap-2">
           {[...new Map(data.roles.flatMap(role => role.institution_id ? [[role.institution_id, role.center] as const] : [])).entries()]
             .map(([id, name]) => <li key={id}><Link className={linkStyle} to={`${base}/centers/${id}`}>{name}</Link></li>)}
         </ul> : <p>{t("oversightUnassigned")}</p>}
+        {data.can_manage_assignments && <StaffMobilityForm base={base} token={token} profileId={data.id} email={data.email} roles={data.roles} />}
       </TabsContent>
       <TabsContent value="history" className="overflow-x-auto rounded-lg border">
         {data.history.length ? <table className="w-full text-left text-sm">
@@ -379,7 +389,7 @@ function OversightCenter({ path, id, token, organizationId }: {
   const base = `${path}/centers/${id}`
   const center = useQuery({
     queryKey: ["oversight-center", token, base],
-    queryFn: ({ signal }) => api(base, token, entry, { signal }),
+    queryFn: ({ signal }) => api(base, token, centerDetailsSchema, { signal }),
   })
   if (center.isPending) return <p role="status">{t("loading")}</p>
   if (center.isError) return <p role="alert">{t("requestError")}</p>
@@ -394,6 +404,7 @@ function OversightCenter({ path, id, token, organizationId }: {
   return <section className="grid gap-4">
     <Link className={linkStyle} to={`${path}?section=centers`}>{t("institutions")}</Link>
     <PageHeading title={center.data.name} action={<Link className={linkStyle} to={`/institutions/${id}`}>{t("overview")}</Link>} />
+    <InstitutionDetails center={center.data} />
     <Tabs defaultValue="sections">
       <TabsList variant="line" className="h-auto flex-wrap" aria-label={center.data.name}>
         {tabs.map(tab => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}

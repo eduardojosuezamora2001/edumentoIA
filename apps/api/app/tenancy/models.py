@@ -66,6 +66,9 @@ class Institution(Base):
     creation_key: Mapped[uuid.UUID] = mapped_column(Uuid)
     jurisdiction: Mapped[str | None] = mapped_column(String(100))
     map_coordinates: Mapped[str | None] = mapped_column(String(64))
+    province: Mapped[str | None] = mapped_column(String(100))
+    canton: Mapped[str | None] = mapped_column(String(100))
+    district: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(20), default="pending_setup")
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("profiles.id"))
     created_at: Mapped[datetime] = mapped_column(
@@ -245,7 +248,8 @@ class MepTeacherOnboarding(Base):
             name="ck_mep_teacher_onboarding_status",
         ),
         CheckConstraint(
-            "intended_role = 'teacher'", name="ck_mep_teacher_intended_role"
+            "intended_role IN ('teacher', 'administrator', 'director')",
+            name="ck_mep_teacher_intended_role",
         ),
         ForeignKeyConstraint(
             ["institution_id", "organization_id"],

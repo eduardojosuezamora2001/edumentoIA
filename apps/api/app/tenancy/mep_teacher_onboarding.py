@@ -36,8 +36,16 @@ from app.tenancy.models import (
     Institution,
     MepTeacherOnboarding,
 )
+from app.tenancy.schemas import DirectorIn
+from app.tenancy.services.directors import request_director_in_transaction
+from app.tenancy.services.staff_eligibility import require_single_administrative_center
+from app.tenancy.staff_access import CENTRAL_ADMIN_PERMISSION
 from app.tenancy.territorial_models import TerritorialGrant
-from app.tenancy.territorial_policy import grants_query, require_institution_authority
+from app.tenancy.territorial_policy import (
+    grants_query,
+    require_central,
+    require_institution_authority,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["mep-teacher-onboarding"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -132,6 +140,7 @@ class MepTeacherActivationTokenIn(BaseModel):
 
 class MepTeacherInstitutionAssignmentIn(BaseModel):
     institution_id: uuid.UUID
+    role: Literal["teacher", "administrator", "director"] = "teacher"
 
 
 class MepTeacherInstitutionAssignmentOut(BaseModel):
@@ -216,7 +225,7 @@ async def activate_teacher_membership(
     user_id: uuid.UUID,
     actor_id: uuid.UUID,
 ) -> None:
-    if item.institution_id is None:
+    if item.institution_id is None or item.intended_role == "director":
         return
     institution = await session.scalar(
         select(Institution).where(
@@ -227,6 +236,8 @@ async def activate_teacher_membership(
     )
     if institution is None:
         raise HTTPException(409, "Assigned institution is unavailable")
+    if item.intended_role == "administrator":
+        await require_single_administrative_center(session, user_id, institution.id)
     membership = await session.scalar(
         select(InstitutionMembership)
         .where(
@@ -244,7 +255,9 @@ async def activate_teacher_membership(
     elif membership.status != "active":
         raise HTTPException(409, "Teacher membership is not active")
     teacher_role = await session.scalar(
-        select(Role).where(Role.scope_type == "institution", Role.name == "teacher")
+        select(Role).where(
+            Role.scope_type == "institution", Role.name == item.intended_role
+        )
     )
     if teacher_role is None:
         raise HTTPException(503, "Teacher role is unavailable")
@@ -537,6 +550,14 @@ async def assign_temporary_teacher_institution(
 ):
     async with session.begin():
         await require_teacher_onboarding_scope(session, user.id, organization_id)
+        central_authority = await session.scalar(
+            grants_query(user.id, TEACHER_ONBOARDING_PERMISSION).where(
+                TerritorialGrant.organization_id == organization_id,
+                TerritorialGrant.profile == "mep_central",
+            )
+        )
+        if central_authority is None:
+            raise HTTPException(403, "Central MEP assignment permission required")
         item = await session.scalar(
             select(MepTeacherOnboarding)
             .where(
@@ -559,9 +580,34 @@ async def assign_temporary_teacher_institution(
         await require_institution_authority(
             session, user.id, institution.id, TEACHER_ONBOARDING_PERMISSION
         )
-        if item.institution_id is not None and item.institution_id != institution.id:
-            raise HTTPException(409, "Teacher is already assigned to an institution")
+        if item.institution_id is not None:
+            if item.institution_id != institution.id or item.intended_role != data.role:
+                raise HTTPException(
+                    409, "Account already has an institutional assignment"
+                )
+            return MepTeacherInstitutionAssignmentOut(
+                onboarding_id=item.id, institution_id=institution.id
+            )
+        if data.role == "administrator":
+            await require_central(
+                session, user.id, organization_id, CENTRAL_ADMIN_PERMISSION
+            )
+        if data.role == "director":
+            if item.user_id is None:
+                raise HTTPException(
+                    409, "Activate the account before requesting a director appointment"
+                )
+            await request_director_in_transaction(
+                session,
+                user,
+                institution.id,
+                DirectorIn(
+                    candidate_user_id=item.user_id,
+                    reason="MEP institutional assignment",
+                ),
+            )
         item.institution_id = institution.id
+        item.intended_role = data.role
         item.institution_assigned_by = user.id
         if item.user_id is not None:
             await activate_teacher_membership(session, item, item.user_id, user.id)
