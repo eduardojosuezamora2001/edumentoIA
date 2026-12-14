@@ -2,7 +2,8 @@ import { PendingButton } from "../../components/PendingButton"
 import { toast } from "sonner"
 import { FormDialog, PageHeading } from "../../components/WorkspaceUI"
 import { useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -34,10 +35,11 @@ export function OrganizationPage({ unassigned = false }: { unassigned?: boolean 
   if (context.isError) return <Failure error={context.error} />
   if (isMep && !unassigned) return <MepOrganizationPage id={id} name={organization.name} userId={userId} />
   if (unassigned) {
-    if (!isMep) return <Notice error>{t("territoryUnavailable")}</Notice>
+    if (!isMep) return <Navigate to="/" replace />
     if (territory.isPending) return <Notice>{t("loading")}</Notice>
+    if (isRouteAccessDenied(territory.error, true)) return <Navigate to="/" replace />
     if (territory.isError) return <Failure error={territory.error} />
-    if (!territory.data.can_view_unassigned) return <Notice error>{t("forbidden")}</Notice>
+    if (!territory.data.can_view_unassigned) return <Navigate to="/" replace />
   }
   return <OrganizationInstitutions key={`${id}/${unassigned}`} id={id} organizationName={organization?.name} unassigned={unassigned}
     management={unassigned ? territory.data?.management : undefined} />

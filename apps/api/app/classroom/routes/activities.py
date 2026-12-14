@@ -26,12 +26,14 @@ async def teacher_activities(
     user: User,
     limit: Limit = 21,
     offset: Offset = 0,
+    year: int | None = None,
+    grade: int | None = None,
 ):
-    membership = await require_institution(
+    await require_institution(
         session, user.id, institution_id, "classroom:teach"
     )
     return await repo.teacher_activities(
-        session, institution_id, user.id, membership.id, limit, offset
+        session, institution_id, user.id, limit, offset, year, grade
     )
 
 
@@ -248,7 +250,10 @@ async def _authorized_preview_activity(
     user: User,
 ):
     activity = await service.required(session, m.Activity, institution_id, activity_id)
-    await group_access(session, user.id, institution_id, activity.group_id, write=True)
+    if activity.author_id == user.id:
+        await require_institution(session, user.id, institution_id, "classroom:teach")
+    else:
+        await group_access(session, user.id, institution_id, activity.group_id, write=True)
     return activity
 
 

@@ -23,6 +23,59 @@ beforeEach(async () => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+test("shows a student's academic history directly in the sidebar", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/me/context")) return Response.json({
+      organizations: [],
+      institutions: [{ id: userId, name: "CTP de Acosta", status: "active" }],
+    })
+    if (url.endsWith("/my/attendance")) return Response.json([])
+    if (url.endsWith("/me/platform-capabilities")) return Response.json({ can_verify_organizations: false })
+    return Response.json({}, { status: 404 })
+  }))
+  render(<ThemeProvider><App /></ThemeProvider>)
+
+  const history = await screen.findByRole("link", { name: i18n.t("students:myAcademicRecord") })
+  expect(history.getAttribute("href")).toBe(`/institutions/${userId}/my-record`)
+})
+
+test("redirects a teacher who opens an organization's catalog directly", async () => {
+  const organizationId = "c83e429c-2345-4a95-b15b-81b1230f5215"
+  const request = vi.fn(async (url: string) => {
+    if (url.endsWith("/me/context")) return Response.json({
+      organizations: [],
+      institutions: [{ id: userId, name: "Colegio Central", status: "active", has_teacher_role: true }],
+    })
+    if (url.endsWith("/me/platform-capabilities")) return Response.json({ can_verify_organizations: false })
+    return Response.json({}, { status: 404 })
+  })
+  vi.stubGlobal("fetch", request)
+  window.history.pushState({}, "", `/organizations/${organizationId}/academic-catalog`)
+  render(<ThemeProvider><App /></ThemeProvider>)
+
+  await waitFor(() => expect(window.location.pathname).toBe("/"))
+  expect(request.mock.calls.some(([url]) => url.includes("/academic-catalog"))).toBe(false)
+})
+
+test("redirects when the API denies access to another classroom in the same institution", async () => {
+  const groupId = "b2d2a078-ad15-43d4-8f14-1408ca271176"
+  const request = vi.fn(async (url: string) => {
+    if (url.endsWith("/me/context")) return Response.json({
+      organizations: [],
+      institutions: [{ id: userId, name: "Colegio Central", status: "active", has_teacher_role: true }],
+    })
+    if (url.endsWith("/me/platform-capabilities")) return Response.json({ can_verify_organizations: false })
+    if (url.endsWith(`/classrooms/${groupId}/access`)) return Response.json({}, { status: 403 })
+    return Response.json({}, { status: 404 })
+  })
+  vi.stubGlobal("fetch", request)
+  window.history.pushState({}, "", `/institutions/${userId}/classrooms/${groupId}`)
+  render(<ThemeProvider><App /></ThemeProvider>)
+
+  await waitFor(() => expect(window.location.pathname).toBe("/"))
+  expect(request.mock.calls.some(([url]) => url.endsWith(`/classrooms/${groupId}/access`))).toBe(true)
+})
+
 test("shows login progress, prevents a second submission and keeps the email on error", async () => {
   signedIn = false
   window.history.pushState({}, "", "/admin")
@@ -147,13 +200,14 @@ test("navigates to an organization and renders its real API result", async () =>
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/organizations/${id}/institutions`), expect.objectContaining({ headers: expect.objectContaining({ "x-edumentor-request": "1" }) }))
 })
 
-test("shows forbidden state and keeps language and theme controls", async () => {
+test("redirects from a forbidden institution and keeps language and theme controls", async () => {
   const id = "c2df1ad8-8e6b-48c3-a38c-6178e60daf75"
   vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => url.includes("profiles/me") ? Response.json({ id, email: "user@example.test" }) : new Response("{}", { status: 403 })))
   window.history.pushState({}, "", `/institutions/${id}`)
   render(<ThemeProvider><App/></ThemeProvider>)
-  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "No tienes permiso para esta operación.")
-  fireEvent.click(screen.getByRole("link", { name: "Configuración" }))
+  await waitFor(() => expect(window.location.pathname).toBe("/"))
+  fireEvent.click(screen.getByRole("button", { name: "Mi cuenta" }))
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Configuración" }))
   await screen.findByRole("heading", { name: "Configuración" })
   expect(window.location.pathname).toBe("/settings")
   fireEvent.change(screen.getByLabelText("Idioma"), { target: { value: "en" } })

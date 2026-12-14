@@ -6,7 +6,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
-import { FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
+import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { api } from "../../services/http"
 import { useAuth } from "../auth/provider"
 import { PreviewAnswer, QuestionPreviewPanel } from "../classroom/QuestionPreviewPanel"
@@ -66,7 +66,9 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
   const { session } = useAuth()
   const token = session?.user.id ?? ""
   const filterId = useId()
+  const yearId = useId()
   const [kind, setKind] = useState("")
+  const [year, setYear] = useState("")
   const [limit, setLimit] = useState(10)
   const [requestedPage, setPage] = useState(1)
   const [selected, select] = useState<Grade | null>(null)
@@ -79,7 +81,11 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
     published.add(grade.activity_id)
     grouped.set(grade.activity_id, { ...grade, kind: grade.kind || result?.kind || "", attempt_number: result?.attempt_number })
   }
-  const rows = Array.from(grouped.values()).filter(row => !kind || row.kind === kind)
+  const groupYears = new Map(record.enrollments.map(row => [row.group_id, String(row.year)]))
+  const years = [...new Set(Array.from(grouped.values(), row => groupYears.get(row.group_id))
+    .filter((value): value is string => !!value))].sort().reverse()
+  const rows = Array.from(grouped.values()).filter(row =>
+    (!kind || row.kind === kind) && (!year || groupYears.get(row.group_id) === year))
   const totalPages = Math.max(1, Math.ceil(rows.length / limit))
   const page = Math.min(requestedPage, totalPages)
   const subjects = new Map(record.enrollments.map(row => [row.group_id, row.subject_name ?? row.group]))
@@ -99,22 +105,32 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
   })
 
   return <FilterLayout>
-    <Field className="max-w-xs">
-      <FieldLabel htmlFor={filterId}>{t("gradeActivityType")}</FieldLabel>
-      <NativeSelect id={filterId} value={kind} onChange={event => { setKind(event.target.value); setPage(1) }}>
-        <NativeSelectOption value="">{t("gradeAllTypes")}</NativeSelectOption>
-        {kinds.map(value => <NativeSelectOption key={value} value={value}>{t(`classroom:${value}`)}</NativeSelectOption>)}
-      </NativeSelect>
-    </Field>
+    <FilterHeading title={t("grades")} headingAs="h2" headingVisuallyHidden />
+    <div className="flex flex-wrap gap-3">
+      <Field className="w-auto">
+        <FieldLabel htmlFor={yearId}>{t("academicSummary.academicYear")}</FieldLabel>
+        <NativeSelect id={yearId} value={year} onChange={event => { setYear(event.target.value); setPage(1) }}>
+          <NativeSelectOption value="">{t("academicSummary.allYears")}</NativeSelectOption>
+          {years.map(value => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+        </NativeSelect>
+      </Field>
+      <Field className="w-auto">
+        <FieldLabel htmlFor={filterId}>{t("gradeActivityType")}</FieldLabel>
+        <NativeSelect id={filterId} value={kind} onChange={event => { setKind(event.target.value); setPage(1) }}>
+          <NativeSelectOption value="">{t("gradeAllTypes")}</NativeSelectOption>
+          {kinds.map(value => <NativeSelectOption key={value} value={value}>{t(`classroom:${value}`)}</NativeSelectOption>)}
+        </NativeSelect>
+      </Field>
+    </div>
     <FilterPanel>
-      <FilterResults filterKey={kind} limit={limit} page={page} loading={false}>
+      <FilterResults filterKey={`${year}/${kind}`} limit={limit} page={page} loading={false}>
         {rows.length ? <ul className="divide-y">
           {rows.slice((page - 1) * limit, page * limit).map(row => (
             <li key={row.activity_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="grid gap-1">
                 <p className="font-semibold">{row.activity_title}</p>
                 <p className="text-sm text-muted-foreground">
-                  {[row.kind && t(`classroom:${row.kind}`), subjects.get(row.group_id),
+                  {[row.kind && t(`classroom:${row.kind}`), subjects.get(row.group_id), groupYears.get(row.group_id),
                     row.attempt_number && `${t("classroom:attempt")} ${row.attempt_number}`].filter(Boolean).join(" · ")}
                 </p>
               </div>
@@ -131,7 +147,7 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
               </div>
             </li>
           ))}
-        </ul> : <p className="p-4">{t(kind ? "gradeNoMatches" : "emptyGrades")}</p>}
+        </ul> : <p className="p-4">{t(kind || year ? "gradeNoMatches" : "emptyGrades")}</p>}
       </FilterResults>
       <FilterPagination limit={limit} page={page} totalPages={totalPages} loading={false}
         hasPrevious={page > 1} hasNext={page < totalPages}

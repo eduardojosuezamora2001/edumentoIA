@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import extract, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.academic.models import (
@@ -12,25 +12,19 @@ from app.academic.models import (
     Section,
     SectionGroup,
     Subject,
-    TeachingAssignment,
 )
 from app.classroom import models
 from app.identity_access.models import Profile
 from app.tenancy.models import Institution
 
 
-async def teacher_activities(session, institution, actor, membership_id, limit, offset):
+async def teacher_activities(session, institution, actor, limit, offset, year=None, grade=None):
     activity = models.Activity
-    assignment = (
-        select(TeachingAssignment.id)
-        .where(
-            TeachingAssignment.group_id == activity.group_id,
-            TeachingAssignment.institution_id == institution,
-            TeachingAssignment.membership_id == membership_id,
-            TeachingAssignment.status == "active",
-        )
-        .exists()
-    )
+    filters = []
+    if year is not None:
+        filters.append(extract("year", Period.starts_on) == year)
+    if grade is not None:
+        filters.append(Level.position == grade)
     return (
         (
             await session.execute(
@@ -40,13 +34,27 @@ async def teacher_activities(session, institution, actor, membership_id, limit, 
                     activity.content["title"].as_string().label("title"),
                     activity.content["kind"].as_string().label("kind"),
                     activity.group_id,
+                    Subject.name.label("subject_name"),
+                    ProgramSubject.subject_id,
+                    ProgramSubject.level_id,
+                    Level.name.label("level_name"),
+                    Period.starts_on,
+                    activity.content["instructions"].as_string().label("instructions"),
+                    activity.content["description"].as_string().label("description"),
                 )
                 .join(Institution, Institution.id == activity.institution_id)
+                .join(Group, Group.id == activity.group_id)
+                .join(Offering, Offering.id == Group.offering_id)
+                .join(Period, Period.id == Offering.period_id)
+                .join(ProgramSubject, ProgramSubject.id == Offering.program_subject_id)
+                .join(Subject, Subject.id == ProgramSubject.subject_id)
+                .outerjoin(Level, Level.id == ProgramSubject.level_id)
                 .where(
                     activity.institution_id == institution,
                     Institution.status == "active",
                     activity.author_id == actor,
-                    assignment,
+                    activity.content["_reuse_root"].as_string().is_(None),
+                    *filters,
                 )
                 .order_by(activity.created_at.desc(), activity.id.desc())
                 .limit(limit)

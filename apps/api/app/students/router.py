@@ -10,6 +10,7 @@ from app.core.database import get_session
 from app.identity_access.auth import CurrentUser, current_user
 from app.students import (
     academic_record,
+    academic_summary,
     conduct,
     group_transfers,
     models,
@@ -200,6 +201,23 @@ async def guardian_activity_review(
 @router.get("/my/academic-history", response_model=list[schemas.AcademicRecordOut])
 async def academic_history(institution_id: uuid.UUID, session: Session, user: User):
     return await academic_record.own_history(session, user.id, institution_id)
+
+
+@router.get("/my/academic-summary", response_model=schemas.AcademicSummaryOut)
+async def my_academic_summary(institution_id: uuid.UUID, session: Session, user: User):
+    return await academic_summary.read_summary(session, user.id, institution_id)
+
+
+@router.post("/my/academic-summary", response_model=schemas.AcademicSummaryOut)
+async def request_academic_summary(
+    institution_id: uuid.UUID,
+    data: schemas.AcademicSummaryIn,
+    session: Session,
+    user: User,
+):
+    return await academic_summary.request_summary(
+        session, user.id, institution_id, data.language
+    )
 
 
 @router.get(

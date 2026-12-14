@@ -12,6 +12,7 @@ class Input(BaseModel):
 class CapabilitiesOut(BaseModel):
     manage: bool
     my_groups: bool
+    close_year: bool
 
 
 class CampusIn(Input):
@@ -344,6 +345,15 @@ class CatalogTeachingOption(BaseModel):
     program_id: uuid.UUID
     level_id: uuid.UUID | None
     label: str
+
+
+class InstitutionCatalogOptions(BaseModel):
+    items: list[CatalogItemOut]
+    cycles: list[CatalogCycleOption]
+    programs: list[ProgramOut]
+    levels: list[LevelOut]
+    subjects: list[SubjectOut]
+    adopted: list[CatalogTeachingOption]
 
 
 class CatalogTeacherOption(BaseModel):

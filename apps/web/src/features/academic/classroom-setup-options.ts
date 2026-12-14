@@ -11,6 +11,13 @@ export const resourceOption = z.object({
   period_id: uuid.optional(),
   level_id: uuid.optional(),
   status: z.string().optional(),
+  starts_on: z.iso.date().optional(),
+  ends_on: z.iso.date().optional(),
+  offering_id: uuid.optional(),
+  program_subject_id: uuid.optional(),
+  subject_id: uuid.optional(),
+  group_id: uuid.optional(),
+  section_id: uuid.optional(),
   organization_mode: z.string().nullish(),
   allow_direct_enrollment: z.boolean().optional(),
 })

@@ -9,6 +9,7 @@ from app.academic import models, repository, schemas
 from app.academic.catalog_policy import compatible_grade
 from app.academic.catalog_repository import catalog_grades
 from app.identity_access.models import (
+    DirectorAssignment,
     InstitutionMembership,
     InstitutionMembershipRole,
     Role,
@@ -71,7 +72,29 @@ async def capabilities(
     return {
         "manage": "academic:manage" in permissions,
         "my_groups": "groups:read_own" in permissions,
+        "close_year": "academic:manage" in permissions
+        and await is_current_director(session, actor_id, institution_id),
     }
+
+
+async def is_current_director(
+    session: AsyncSession, actor_id: uuid.UUID, institution_id: uuid.UUID
+) -> bool:
+    assignment = await session.scalar(
+        select(DirectorAssignment.id)
+        .join(
+            InstitutionMembership,
+            InstitutionMembership.id == DirectorAssignment.membership_id,
+        )
+        .where(
+            DirectorAssignment.institution_id == institution_id,
+            DirectorAssignment.ends_at.is_(None),
+            InstitutionMembership.institution_id == institution_id,
+            InstitutionMembership.user_id == actor_id,
+            InstitutionMembership.status == "active",
+        )
+    )
+    return assignment is not None
 
 
 async def require_manager(
@@ -464,6 +487,8 @@ async def own_groups(
     await require_institution(session, actor_id, institution_id, "groups:read_own")
     query = (
         select(models.Group)
+        .join(models.Offering, models.Offering.id == models.Group.offering_id)
+        .join(models.Period, models.Period.id == models.Offering.period_id)
         .join(
             models.TeachingAssignment,
             models.TeachingAssignment.group_id == models.Group.id,
@@ -474,6 +499,7 @@ async def own_groups(
         )
         .where(
             models.Group.institution_id == institution_id,
+            models.Period.status != "closed",
             InstitutionMembership.user_id == actor_id,
             InstitutionMembership.status == "active",
             models.TeachingAssignment.status == "active",

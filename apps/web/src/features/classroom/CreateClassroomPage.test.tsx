@@ -14,7 +14,10 @@ const id = "fc873e9b-1694-f3f5-a074-6176d1556782"
 
 function showWizard() {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/institutions/" + id + "/classrooms/new"]}>
-    <Routes><Route path="/institutions/:institutionId/classrooms/new" element={<CreateClassroomPage />} /></Routes>
+    <Routes>
+      <Route path="/institutions/:institutionId/classrooms/new" element={<CreateClassroomPage />} />
+      <Route path="/" element={<h1>Inicio</h1>} />
+    </Routes>
   </MemoryRouter></QueryClientProvider>)
 }
 
@@ -59,7 +62,7 @@ test("accounts without academic management cannot start setup", async () => {
   const fetchMock = vi.fn(async () => Response.json({ manage: false, my_groups: true }))
   vi.stubGlobal("fetch", fetchMock)
   showWizard()
-  expect(await screen.findByRole("alert")).toBeTruthy()
+  expect(await screen.findByRole("heading", { name: "Inicio" })).toBeTruthy()
   expect(screen.queryByRole("tab")).toBeNull()
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })

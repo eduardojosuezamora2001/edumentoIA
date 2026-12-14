@@ -11,7 +11,8 @@ import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResul
 import { FormDialog, useActionConfirmation } from "../../components/WorkspaceUI"
 import { useState, type ComponentProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { Button } from "@workspace/ui/components/button"
@@ -83,6 +84,7 @@ function OrganizationCatalogScreen({ organizationId, token }: { organizationId: 
   const rows = matches.slice((page - 1) * limit, page * limit)
   const loading = enabled && (items.isPending || cycles.isPending)
   const ready = items.isSuccess && cycles.isSuccess
+  if (isRouteAccessDenied(items.error, true)) return <Navigate to="/" replace />
   return (
     <section className="grid min-w-0 gap-5">
       <Link className="w-fit text-sm underline underline-offset-4" to={`/organizations/${organizationId}`}>

@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -251,6 +251,7 @@ class InstitutionTransferOut(BaseModel):
 
 
 class AcademicEnrollmentOut(BaseModel):
+    enrollment_id: uuid.UUID | None = None
     group_id: uuid.UUID
     group: str
     period: str
@@ -297,8 +298,19 @@ class GuardianActivityReviewOut(BaseModel):
     submission_text: str | None = None
 
 
+class AcademicSectionHistoryOut(BaseModel):
+    id: uuid.UUID
+    section_id: uuid.UUID
+    code: str
+    period: str
+    year: int
+    started_at: datetime
+    ended_at: datetime | None
+
+
 class AcademicRecordOut(BaseModel):
     current_sections: list[str] = Field(default_factory=list)
+    section_history: list[AcademicSectionHistoryOut] = Field(default_factory=list)
     record_id: uuid.UUID
     institution_id: uuid.UUID
     institution_name: str
@@ -309,6 +321,46 @@ class AcademicRecordOut(BaseModel):
     assessment_grades: list[AssessmentGradeOut] = Field(default_factory=list)
     conduct: list[ConductReportOut]
     activities: list[LinkedActivityOut]
+
+
+class AcademicSummaryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    language: Literal["es-CR", "en"]
+
+
+class AcademicYearFeedback(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    year: int
+    feedback: str = Field(min_length=1, max_length=420)
+
+
+class AcademicCareerEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    year: int
+    subject: str = Field(min_length=1, max_length=200)
+
+
+class AcademicCareerIdea(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    area: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=350)
+    evidence: list[AcademicCareerEvidence] = Field(min_length=1, max_length=4)
+
+
+class AcademicSummaryResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    overview: str = Field(min_length=1, max_length=1400)
+    evidence_years: list[int] = Field(min_length=1, max_length=15)
+    year_feedback: list[AcademicYearFeedback] = Field(min_length=1, max_length=15)
+    career_ideas: list[AcademicCareerIdea] = Field(max_length=3)
+    suggestions: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(
+        max_length=4
+    )
+
+
+class AcademicSummaryOut(BaseModel):
+    status: Literal["idle", "insufficient", "queued", "running", "ready", "failed"]
+    result: AcademicSummaryResult | None = None
 
 
 class TransferReviewOut(BaseModel):

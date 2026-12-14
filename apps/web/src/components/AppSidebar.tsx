@@ -1,7 +1,7 @@
 import { ArrowRight01Icon, BookOpen01Icon, Building03Icon, DashboardSquare01Icon, BankIcon, Logout01Icon, Mail01Icon, Settings01Icon, Shield01Icon, StudentIcon, UserIcon, WorkflowSquare01Icon } from "@hugeicons/core-free-icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useQuery } from "@tanstack/react-query"
+import { useQueries, useQuery } from "@tanstack/react-query"
 import { useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, NavLink, matchPath, useLocation } from "react-router-dom"
@@ -12,7 +12,7 @@ import {
   SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem,
   SidebarRail, useSidebar,
 } from "@workspace/ui/components/sidebar"
-import { contextOptions, directoryPresenceOptions, platformCapabilitiesOptions, useManagedInstitutions } from "../features/institutional/directory"
+import { contextOptions, directoryPresenceOptions, platformCapabilitiesOptions, studentRecordAccessOptions, useManagedInstitutions } from "../features/institutional/directory"
 import { BrandMark } from "./BrandMark"
 import { AccountAvatar, profileCardOptions } from "../features/auth/AccountProfile"
 
@@ -53,6 +53,11 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
   const accountName = account.data?.name || email || t("accountMenu")
   const institutions = useQuery({ ...directoryPresenceOptions(userId), enabled: !familyOnly })
   const activeInstitutions = context.data?.institutions.filter(item => item.status === "active") ?? []
+  const recordCandidates = activeInstitutions.filter(item => !item.guardian_only)
+  const records = useQueries({
+    queries: recordCandidates.map(item => studentRecordAccessOptions(item.id, userId)),
+  })
+  const studentInstitutions = recordCandidates.filter((_, index) => records[index]?.isSuccess)
   const { managed: managedInstitutions } = useManagedInstitutions(activeInstitutions, userId)
   const admin = useQuery(platformCapabilitiesOptions(userId))
   const familyInstitutions = activeInstitutions.filter(item => item.has_guardian_role)
@@ -143,6 +148,18 @@ export function AppSidebar({ userId, email, familyOnly, onSignOut }: { userId: s
                   <span>{t("academic:classroomsTab")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>}
+              {studentInstitutions.map(item => {
+                const path = `/institutions/${item.id}/my-record`
+                const label = t("students:myAcademicRecord") +
+                  (studentInstitutions.length > 1 ? ` · ${item.name}` : "")
+                return <SidebarMenuItem key={item.id}>
+                  <SidebarMenuButton render={<NavLink to={path} end onClick={closeMobile} />}
+                    isActive={pathname === path} tooltip={label} aria-label={label}>
+                    <HugeiconsIcon icon={StudentIcon} aria-hidden="true" />
+                    <span className="truncate">{label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              })}
               {activeInstitutions.some(item => item.has_teacher_role) && <SidebarMenuItem>
                 <SidebarMenuButton render={<NavLink to="/teacher-library" onClick={closeMobile} />}
                   isActive={pathname === "/teacher-library"} tooltip={t("classroom:teacherLibrary")}>

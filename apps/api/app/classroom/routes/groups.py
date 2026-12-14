@@ -7,6 +7,7 @@ from app.academic.models import (
     Group,
     Level,
     Offering,
+    Period,
     ProgramSubject,
     Subject,
     TeachingAssignment,
@@ -105,12 +106,14 @@ async def classrooms(institution_id: uuid.UUID, session: Session, user: User):
             )
             .join(Institution, Institution.id == Group.institution_id)
             .join(Offering, Offering.id == Group.offering_id)
+            .join(Period, Period.id == Offering.period_id)
             .join(ProgramSubject, ProgramSubject.id == Offering.program_subject_id)
             .join(Subject, Subject.id == ProgramSubject.subject_id)
             .outerjoin(Level, Level.id == ProgramSubject.level_id)
             .where(
                 Institution.status == "active",
                 Group.institution_id == institution_id,
+                Period.status != "closed",
                 Group.id.in_(learner_groups)
                 | Group.id.in_(teacher_groups)
                 | (academic_manager & (Group.status == "active")),

@@ -139,7 +139,7 @@ def test_guardian_cannot_verify_own_link(monkeypatch):
 
     actor = uuid.uuid4()
     institution = uuid.uuid4()
-    monkeypatch.setattr(service, "require_manager", AsyncMock())
+    monkeypatch.setattr(service, "require_records_admin", AsyncMock())
     monkeypatch.setattr(
         service.repository,
         "guardian_link",

@@ -32,6 +32,8 @@ from app.identity_access.policies import require_organization
 from app.students.sections import sync_section_link
 from app.tenancy.models import GoverningOrganization, Institution
 from app.tenancy.repository import audit
+from app.tenancy.staff_access import CENTRAL_ADMIN_PERMISSION
+from app.tenancy.territorial_policy import require_central
 
 REGULATION_PERMISSION = "academic_catalog:publish_regulation"
 logger = logging.getLogger(__name__)
@@ -367,6 +369,14 @@ async def institution_organization(session, actor, institution):
     return org.id
 
 
+async def require_organization_adoption(session, actor, organization, institution):
+    await require_central(session, actor, organization, CENTRAL_ADMIN_PERMISSION)
+    await require_catalog_manager(session, actor, organization)
+    tenant = await session.get(Institution, institution)
+    if tenant is None or tenant.governing_organization_id != organization:
+        raise HTTPException(404, "Institution unavailable")
+
+
 async def save_default(session, actor, organization, item, data):
     validate_document_scope(
         await repo.catalog_grades(session, item), data.level_position
@@ -520,10 +530,19 @@ async def set_default(session, actor, organization, item_id, data):
         await save_default(session, actor, organization, item, data)
 
 
-async def adopt(session, actor, institution, data: s.CatalogAdoptionIn):
+async def adopt(
+    session, actor, institution, data: s.CatalogAdoptionIn, *, organization=None
+):
     try:
         async with session.begin():
-            organization = await institution_organization(session, actor, institution)
+            if organization is None:
+                organization = await institution_organization(
+                    session, actor, institution
+                )
+            else:
+                await require_organization_adoption(
+                    session, actor, organization, institution
+                )
             await lock_configuration(session, institution)
             item = await session.scalar(
                 repo.organization_items(organization)

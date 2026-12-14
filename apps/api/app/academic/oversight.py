@@ -242,6 +242,7 @@ async def require_center(
 
 
 class CenterDetail(DirectoryEntry):
+    can_manage_catalog: bool = False
     institution_type: str
     official_code: str | None
     province: str | None
@@ -257,17 +258,31 @@ async def center_detail(
     allowed = await authorized_centers(session, user.id, organization_id)
     result = await session.execute(
         select(
-            Institution.id, Institution.name, Institution.institution_type,
-            Institution.official_code, Institution.province, Institution.canton,
-            Institution.district, Institution.map_coordinates,
-        ).where(
-            Institution.id == institution_id, Institution.id.in_(allowed)
-        )
+            Institution.id,
+            Institution.name,
+            Institution.institution_type,
+            Institution.official_code,
+            Institution.province,
+            Institution.canton,
+            Institution.district,
+            Institution.map_coordinates,
+        ).where(Institution.id == institution_id, Institution.id.in_(allowed))
     )
     center = result.mappings().one_or_none()
     if center is None:
         raise HTTPException(404, "Center unavailable")
-    return center
+    can_manage_catalog = (
+        await session.scalar(
+            grants_query(user.id, CENTRAL_ADMIN_PERMISSION)
+            .where(
+                TerritorialGrant.organization_id == organization_id,
+                TerritorialGrant.profile == "mep_central",
+            )
+            .limit(1)
+        )
+        is not None
+    )
+    return {**center, "can_manage_catalog": can_manage_catalog}
 
 
 @router.get("/centers/{institution_id}/sections", response_model=list[ClassroomEntry])
@@ -739,39 +754,71 @@ async def assign_employee(
     return await change_assignment(session, user, organization_id, profile_id, data)
 
 
-async def require_classification_access(session: Session, user: User, organization_id: uuid.UUID, profile_id: uuid.UUID):
+async def require_classification_access(
+    session: Session, user: User, organization_id: uuid.UUID, profile_id: uuid.UUID
+):
     if profile_id == user.id:
         raise HTTPException(403, "Self classification is forbidden")
     await require_central(session, user.id, organization_id, CENTRAL_ADMIN_PERMISSION)
     scope = await staff_scope(session, user.id, organization_id, "employees")
-    if await session.scalar(
-        select(scope.c.user_id).where(scope.c.user_id == profile_id, scope.c.role == "teacher").limit(1)
-    ) is None:
+    if (
+        await session.scalar(
+            select(scope.c.user_id)
+            .where(scope.c.user_id == profile_id, scope.c.role == "teacher")
+            .limit(1)
+        )
+        is None
+    ):
         raise HTTPException(404, "Teacher unavailable")
 
 
-@router.get("/staff/employees/{profile_id}/classifications", response_model=TeacherClassificationsIn)
-async def teacher_classifications(organization_id: uuid.UUID, profile_id: uuid.UUID, session: Session, user: User):
+@router.get(
+    "/staff/employees/{profile_id}/classifications",
+    response_model=TeacherClassificationsIn,
+)
+async def teacher_classifications(
+    organization_id: uuid.UUID, profile_id: uuid.UUID, session: Session, user: User
+):
     await require_classification_access(session, user, organization_id, profile_id)
-    record = await session.get(TeacherClassificationRecord, (organization_id, profile_id))
+    record = await session.get(
+        TeacherClassificationRecord, (organization_id, profile_id)
+    )
     return {"items": record.items if record else []}
 
 
-@router.put("/staff/employees/{profile_id}/classifications", response_model=TeacherClassificationsIn)
+@router.put(
+    "/staff/employees/{profile_id}/classifications",
+    response_model=TeacherClassificationsIn,
+)
 async def update_teacher_classifications(
-    organization_id: uuid.UUID, profile_id: uuid.UUID, data: TeacherClassificationsIn,
-    session: Session, user: User,
+    organization_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    data: TeacherClassificationsIn,
+    session: Session,
+    user: User,
 ):
     async with session.begin():
         await require_classification_access(session, user, organization_id, profile_id)
         await session.get(Profile, profile_id, with_for_update=True)
-        record = await session.get(TeacherClassificationRecord, (organization_id, profile_id))
+        record = await session.get(
+            TeacherClassificationRecord, (organization_id, profile_id)
+        )
         items = [item.model_dump() for item in data.items]
         if record is None:
-            session.add(TeacherClassificationRecord(organization_id=organization_id, profile_id=profile_id, items=items))
+            session.add(
+                TeacherClassificationRecord(
+                    organization_id=organization_id, profile_id=profile_id, items=items
+                )
+            )
         else:
             record.items = items
-        audit(session, user.id, "mep.teacher_classifications_updated", organization_id=organization_id, target_id=profile_id)
+        audit(
+            session,
+            user.id,
+            "mep.teacher_classifications_updated",
+            organization_id=organization_id,
+            target_id=profile_id,
+        )
     return data
 
 
@@ -783,7 +830,9 @@ async def teacher_areas(
     user: User,
 ):
     await require_classification_access(session, user, organization_id, profile_id)
-    record = await session.get(TeacherClassificationRecord, (organization_id, profile_id))
+    record = await session.get(
+        TeacherClassificationRecord, (organization_id, profile_id)
+    )
     return {"items": record.areas if record else []}
 
 
@@ -918,13 +967,17 @@ async def staff_detail(
         "email": profile.email,
         "roles": roles,
         "history": history_rows.mappings().all(),
-        "can_manage_assignments": profile_id != user.id and (
+        "can_manage_assignments": profile_id != user.id
+        and (
             await session.scalar(
-                grants_query(user.id, CENTRAL_ADMIN_PERMISSION).where(
+                grants_query(user.id, CENTRAL_ADMIN_PERMISSION)
+                .where(
                     TerritorialGrant.organization_id == organization_id,
                     TerritorialGrant.profile == "mep_central",
-                ).limit(1)
+                )
+                .limit(1)
             )
-        ) is not None,
+        )
+        is not None,
         "classrooms": rooms.mappings().all(),
     }

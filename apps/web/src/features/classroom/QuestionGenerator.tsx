@@ -1,5 +1,6 @@
 import { PendingButton } from "../../components/PendingButton"
 import { useState, type FormEvent } from "react"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@workspace/ui/components/accordion"
 import { useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -125,6 +126,21 @@ export function QuestionGenerator({
   const [sourceError, setSourceError] = useState(false)
   const [activityKind, setActivityKind] = useState("exam")
   const [outputFormat, setOutputFormat] = useState("questionnaire")
+  const [questionSettings, setQuestionSettings] = useState(() =>
+    ["single", "short", "essay", "multiple", "binary", "matching"].map(kind => ({
+      kind, count: kind === "single" ? "3" : "0", points: "1",
+    }))
+  )
+  const totalQuestions = questionSettings.reduce((total, row) => total + Number(row.count), 0)
+  const totalPoints = questionSettings.reduce((total, row) =>
+    total + Number(row.count) * Number(row.points), 0)
+  const invalidDistribution = totalQuestions === 0 || totalPoints > 10000
+    || questionSettings.some(row => {
+      const count = Number(row.count)
+      const points = Number(row.points)
+      return !Number.isInteger(count) || count < 0 || count > 5
+        || (count > 0 && (!Number.isInteger(points) || points < 1 || points > 1000))
+    })
   const isExam = activityKind === "exam"
   const isQuestionnaire = outputFormat === "questionnaire"
   const base = `${pathFor(institution)}/classrooms/${group}/question-generations`
@@ -262,7 +278,8 @@ export function QuestionGenerator({
       activity_kind: activityKind,
       output_format: outputFormat,
       ...(isQuestionnaire && {
-        count: Number(data.get("count")),
+        distribution: Object.fromEntries(questionSettings.filter(row => Number(row.count) > 0)
+          .map(({ kind, count, points }) => [kind, { count: Number(count), points: Number(points) }])),
         difficulty: String(data.get("difficulty")),
       }),
       language: i18n.resolvedLanguage === "en" ? "en" : "es-CR",
@@ -273,7 +290,8 @@ export function QuestionGenerator({
     || ["queued", "running"].includes(job.data?.status ?? "")
   const guidelineUnavailable = isExam && (guideline.isPending || guideline.isError
     || (guideline.data?.required === true && !publishedGuideline))
-  const generationDisabled = busy || planning?.index_status !== "ready" || official.isError || guidelineUnavailable
+  const generationDisabled = busy || planning?.index_status !== "ready" || official.isError
+    || guidelineUnavailable || (isQuestionnaire && invalidDistribution)
   const selectedIndex = review ?? job.data?.results.findIndex(result => "content" in result) ?? -1
   const reviewedResult = job.data?.results[selectedIndex]
   const generated = job.data?.status === "ready" ? job.data.results.flatMap((result, index) => {
@@ -453,18 +471,51 @@ export function QuestionGenerator({
                 ))}
               </select>
             </label>
-            <label>
-              {t("questionCount")}
-              <input
-                className={control}
-                name="count"
-                type="number"
-                min={1}
-                max={5}
-                defaultValue={3}
-                required
-              />
-            </label>
+            <div className="grid gap-3 sm:col-span-2">
+              <Accordion className="rounded-md border px-3">
+              {questionSettings.map(row => (
+                <AccordionItem key={row.kind} value={row.kind}>
+                  <AccordionTrigger>
+                    <span className="flex flex-1 flex-wrap items-center justify-between gap-x-4 pr-3">
+                      <span>{t(row.kind)}</span>
+                      <span className="text-muted-foreground">
+                        {t("generationTypeSummary", { count: Number(row.count), points: Number(row.points) })}
+                      </span>
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent className="grid grid-cols-2 gap-3">
+                  <label>
+                    {t("generationTypeCount")}
+                    <input className={control} type="number" min={0} max={5} step={1}
+                      onBlur={event => {
+                        if (event.currentTarget.value === "") {
+                          setQuestionSettings(rows => rows.map(item =>
+                            item.kind === row.kind ? { ...item, count: "0" } : item
+                          ))
+                        }
+                      }}
+                      value={row.count} onChange={event => {
+                        const count = event.target.value.replace(/^0+(?=\d)/, "")
+                        setQuestionSettings(rows => rows.map(item => item.kind === row.kind ? { ...item, count } : item))
+                      }} />
+                  </label>
+                  <label>
+                    {t("generationPointsPerQuestion")}
+                    <input className={control} type="number" min={1} max={1000} step={1}
+                      disabled={!Number(row.count)} value={row.points} onChange={event => {
+                        const points = event.target.value.replace(/^0+(?=\d)/, "")
+                        setQuestionSettings(rows => rows.map(item => item.kind === row.kind ? { ...item, points } : item))
+                      }} />
+                  </label>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+              </Accordion>
+              <p role="status" className="font-medium">
+                {t("generationTotals", { questions: totalQuestions, points: totalPoints })}
+              </p>
+              {invalidDistribution && <p className="text-destructive">{t("generationDistributionInvalid")}</p>}
+            </div>
           </div>}
           <PendingButton pending={busy} type="submit" disabled={generationDisabled}>
             {t(busy ? "generationWorking" : isQuestionnaire ? "generationCreateQuestionnaire" : "generationCreateDocument")}

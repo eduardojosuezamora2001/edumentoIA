@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -109,7 +109,13 @@ class GenerationFileIn(Input):
     )
 
 
+class QuestionDistributionItem(Input):
+    count: int = Field(ge=1, le=5)
+    points: Decimal = Field(gt=0, le=1000, max_digits=8, decimal_places=2)
+
+
 class PlanningGenerationOptions(GenerationOptions):
+    distribution: dict[QuestionGenerationKind | Literal["binary"], QuestionDistributionItem] | None = None
     planning_id: uuid.UUID
     kind: QuestionGenerationKind | None = None
     activity_kind: Literal["exam", "quiz", "assignment", "project"] | None = None
@@ -117,6 +123,11 @@ class PlanningGenerationOptions(GenerationOptions):
 
     @model_validator(mode="after")
     def valid_generation_target(self):
+        if self.distribution is not None:
+            if not self.distribution or self.kind or self.output_format != "questionnaire":
+                raise ValueError("Invalid question distribution")
+            if sum(item.count * item.points for item in self.distribution.values()) > 10000:
+                raise ValueError("Total points cannot exceed 10000")
         if self.activity_kind is None and (
             self.kind is None or self.output_format != "questionnaire"
         ):
@@ -198,6 +209,13 @@ class ReuseActivity(Input):
 
 
 class TeacherActivityOut(BaseModel):
+    subject_name: str
+    subject_id: uuid.UUID
+    level_id: uuid.UUID | None
+    level_name: str | None
+    starts_on: date
+    instructions: str | None
+    description: str | None
     id: uuid.UUID
     group_id: uuid.UUID
     title: str

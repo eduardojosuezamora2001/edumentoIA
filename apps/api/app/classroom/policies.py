@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.academic.models import Group, TeachingAssignment
+from app.academic.models import Group, Offering, Period, TeachingAssignment
 from app.classroom.models import Participant
 from app.classroom.repository import scoped
 from app.identity_access.models import (
@@ -29,6 +29,18 @@ async def group_access(
     resource = await scoped(session, Group, institution, group)
     if tenant is None or tenant.status != "active" or resource is None:
         raise HTTPException(404, "Classroom unavailable")
+    if resource.status == "closed":
+        period_status = await session.scalar(
+            select(Period.status)
+            .join(Offering, Offering.period_id == Period.id)
+            .where(
+                Offering.id == resource.offering_id,
+                Offering.institution_id == institution,
+                Period.institution_id == institution,
+            )
+        )
+        if period_status == "closed":
+            raise HTTPException(404, "Classroom unavailable")
     membership = await session.scalar(
         select(InstitutionMembership).where(
             InstitutionMembership.user_id == actor,

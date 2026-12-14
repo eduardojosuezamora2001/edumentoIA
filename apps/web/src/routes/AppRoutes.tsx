@@ -19,6 +19,10 @@ import { InstitutionPage } from "../features/institutional/InstitutionPage"
 import { SettingsPage } from "./SettingsPage"
 import { AccountProfile } from "../features/auth/AccountProfile"
 import { WorkspaceLayout } from "./WorkspaceLayout"
+import { workspaceAccess, isRouteAccessDenied } from "./workspace-access"
+import { accessSchema, classroomManagementOptions, pathFor } from "../services/classroom"
+import { api } from "../services/http"
+import { z } from "zod"
 
 const TeacherLibraryPage = lazy(() => import("../features/classroom/TeacherLibraryPage").then(module => ({ default: module.TeacherLibraryPage })))
 
@@ -45,27 +49,62 @@ const TemporaryTeacherRegistrationPage = lazy(() => import("../features/institut
 
 function AuthenticatedRoutes() {
   const guardianPage = useMatch("/institutions/:institutionId/guardians")
+  const { pathname } = useLocation()
   const { t } = useTranslation()
   const { session } = useAuth()
   const userId = session?.user.id ?? ""
   const context = useQuery({ ...contextOptions(userId), enabled: !!userId })
   const platform = useQuery({ ...platformCapabilitiesOptions(userId), enabled: !!userId })
+  const policy = workspaceAccess(pathname, context.data)
+  const management = useQuery({
+    ...classroomManagementOptions(policy.institutionId, userId),
+    enabled: !!userId && policy.allowed && policy.verifyManagement,
+  })
+  const adminPath = pathname.replace(/\/+$/, "").toLowerCase() === "/admin"
+  const manager = policy.manager || management.data?.manage === true
+  const checkingManagement = policy.verifyManagement && management.isPending
+  const groupRequired = !!policy.classroomId && !(policy.staffClassroom && manager)
+  const validGroup = z.guid().safeParse(policy.classroomId).success
+  const checkGroup = !!userId && context.isSuccess && policy.allowed && !checkingManagement &&
+    groupRequired && validGroup
+  const group = useQuery({
+    queryKey: ["classroom-access", policy.institutionId, policy.classroomId, userId],
+    enabled: checkGroup,
+    queryFn: ({ signal }) => api(
+      `${pathFor(policy.institutionId)}/classrooms/${policy.classroomId}/access`,
+      userId, accessSchema, { signal },
+    ),
+  })
   if (!session) return null
   const resolvingFamilyAccess = isFamilyOnly(context.data, false) && platform.isPending
   const familyOnly = isFamilyOnly(context.data, platform.data?.can_verify_organizations === true)
   const familyInstitution = context.data?.institutions.find(item => item.has_guardian_role && item.status === "active")
+  const waiting = (policy.requiresContext && context.isPending) || (adminPath && platform.isPending) ||
+    (resolvingFamilyAccess && !guardianPage) ||
+    (policy.allowed && (checkingManagement || (checkGroup && group.isPending)))
+  const denied = !policy.allowed || (adminPath && platform.isSuccess && !platform.data.can_verify_organizations) ||
+    (policy.verifyManagement && !policy.staffClassroom && (management.data?.manage === false || isRouteAccessDenied(management.error))) ||
+    (groupRequired && (!validGroup || isRouteAccessDenied(group.error, true) ||
+      (policy.teacherRequired && group.data?.teacher === false)))
+  const accessError = (policy.requiresContext && context.isError) || (adminPath && platform.isError) ||
+    (policy.verifyManagement && management.isError && !isRouteAccessDenied(management.error)) || (groupRequired && group.isError)
 
   return (
     <WorkspaceLayout familyOnly={familyOnly}>
-      {resolvingFamilyAccess && !guardianPage ? <PageLoading /> : (
+      {denied ? <Navigate to="/" replace /> : waiting ? <PageLoading /> : accessError ? (
+        <Notice error>{t("requestError")}</Notice>
+      ) : (
         <Routes>
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/profile" element={<AccountProfile />} />
           <Route path="/institutions/:institutionId/guardians" element={<GuardianStudentsPage />} />
           <Route path="/institutions/:institutionId/guardians/transfers" element={<GuardianStudentsPage transfersOnly />} />
-          {familyOnly ? <Route path="*" element={familyInstitution
-            ? <Navigate to={`/institutions/${familyInstitution.id}/guardians`} replace />
-            : <Notice>{t("students:emptyLinkedStudents")}</Notice>} /> : <>
+          {familyOnly ? <>
+            <Route path="/" element={familyInstitution
+              ? <Navigate to={`/institutions/${familyInstitution.id}/guardians`} replace />
+              : <Notice>{t("students:emptyLinkedStudents")}</Notice>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </> : <>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/admin" element={<AdminPage />} />

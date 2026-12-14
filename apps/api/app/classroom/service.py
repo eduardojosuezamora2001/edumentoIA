@@ -14,6 +14,7 @@ from app.classroom import schemas as s
 from app.classroom.grading import attempt_questions, objective_grade
 from app.classroom.policies import group_access
 from app.identity_access.models import InstitutionMembership, now_utc
+from app.identity_access.policies import require_institution
 from app.students.repository import active_enrollment
 from app.tenancy.repository import audit
 
@@ -269,9 +270,8 @@ async def reuse_activity(
 ):
     async with session.begin():
         source = await required(session, m.Activity, institution, source_id)
-        if source.author_id != actor or not await group_access(
-            session, actor, institution, source.group_id
-        ):
+        await require_institution(session, actor, institution, "classroom:teach")
+        if source.author_id != actor:
             raise HTTPException(404, "Activity unavailable")
         root_id = uuid.UUID(source.content.get(REUSE_ROOT, str(source.id)))
         # Serialize copies of the same activity, even if requested through a copy.

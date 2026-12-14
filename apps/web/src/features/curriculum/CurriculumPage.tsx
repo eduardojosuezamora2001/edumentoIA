@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { FormDialog, PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
 import { useState } from "react"
-import { useParams } from "react-router-dom"
+import { Navigate, useParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
@@ -15,6 +15,7 @@ import { VersionPanel } from "./VersionPanel"
 import { Assistant } from "./Assistant"
 import { Plans } from "./Plans"
 import { CurriculumCatalog } from "./CurriculumCatalog"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 
 export function CurriculumPage() {
   const { institutionId = "" } = useParams()
@@ -96,7 +97,8 @@ export function CurriculumPage() {
   })
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
   if (access.isPending) return <p role="status">{t("loading")}</p>
-  if (access.isError) return <p role="alert">{t("forbidden")}</p>
+  if (isRouteAccessDenied(access.error, true)) return <Navigate to="/" replace />
+  if (access.isError) return <p role="alert">{t("requestError")}</p>
   return (
     <>
       <PageHeading title={t("curriculum")} />

@@ -23,6 +23,29 @@ from app.core.database import Base
 from app.identity_access.models import now_utc
 
 
+class AcademicSummaryJob(Base):
+    __tablename__ = "student_academic_summary_jobs"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued','running','ready','failed')"),
+        Index("ix_student_summary_claim", "status", "requested_at"),
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("institutions.id"), primary_key=True
+    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("profiles.id"), primary_key=True
+    )
+    status: Mapped[str] = mapped_column(String(20))
+    language: Mapped[str] = mapped_column(String(5))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict | None] = mapped_column(JSON)
+    usage: Mapped[dict | None] = mapped_column(JSON)
+
+
 class Student(Base):
     __tablename__ = "students"
 

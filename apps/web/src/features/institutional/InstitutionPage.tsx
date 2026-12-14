@@ -1,6 +1,6 @@
 import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger } from "@workspace/ui/components/navigation-menu"
 import { PageHeading } from "../../components/WorkspaceUI"
-import { Link, useParams, useSearchParams } from "react-router-dom"
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -9,6 +9,8 @@ import { api } from "../../services/http"
 import { StaffPanel } from "./StaffPanel"
 import { InstitutionBreadcrumb, InstitutionOverview, useInstitutionDetail } from "./InstitutionOverview"
 import { Notice } from "../../components/RequestFeedback"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
+import { studentRecordAccessOptions } from "./directory"
 
 const panelClass = "rounded-lg border border-border bg-card p-5"
 
@@ -19,6 +21,7 @@ export function InstitutionPage() {
   const [params] = useSearchParams()
   const detail = useInstitutionDetail(id ?? "")
   if (!id || !z.guid().safeParse(id).success) return <Notice error>{t("invalidId")}</Notice>
+  if (isRouteAccessDenied(detail.error, true)) return <Navigate to="/" replace />
   const base = "/institutions/" + id
   const staff = params.get("section") === "staff"
   const routes = [
@@ -70,10 +73,7 @@ function AcademicAccess({institutionId}: {institutionId:string}) { const {t}=use
 function StudentAccess({ institutionId }: { institutionId: string }) {
   const { session } = useAuth()
   const { t } = useTranslation("students")
-  const own = useQuery({
-    queryKey: ["own-attendance", institutionId, session?.user.id],
-    queryFn: () => api(`/institutions/${institutionId}/my/attendance`, session!.user.id, z.array(z.object({ occurs_on: z.string(), status: z.enum(["present", "absent", "late"]), justified: z.boolean() }))),
-  })
+  const own = useQuery(studentRecordAccessOptions(institutionId, session!.user.id))
   return own.isSuccess ? <Link className="text-sm underline" to={`/institutions/${institutionId}/my-record`}>{t("myAcademicRecord")}</Link> : null
 }
 function GuardianAccess({ institutionId }: { institutionId: string }) {

@@ -2459,6 +2459,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/my/academic-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Academic Summary */
+        get: operations["my_academic_summary_api_v1_institutions__institution_id__my_academic_summary_get"];
+        put?: never;
+        /** Request Academic Summary */
+        post: operations["request_academic_summary_api_v1_institutions__institution_id__my_academic_summary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/my/attendance": {
         parameters: {
             query?: never;
@@ -2468,6 +2486,23 @@ export interface paths {
         };
         /** My Attendance */
         get: operations["my_attendance_api_v1_institutions__institution_id__my_attendance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/my/enrollments/{enrollment_id}/final-grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own Final Grade */
+        get: operations["own_final_grade_api_v1_institutions__institution_id__my_enrollments__enrollment_id__final_grade_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2607,6 +2642,23 @@ export interface paths {
         put?: never;
         /** Review Recommendation */
         post: operations["review_recommendation_api_v1_institutions__institution_id__recommendations__job_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{institution_id}/school-years/{year}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close School Year */
+        post: operations["close_school_year_api_v1_institutions__institution_id__school_years__year__close_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3715,6 +3767,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/academic-oversight/staff/employees/{profile_id}/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher Areas */
+        get: operations["teacher_areas_api_v1_organizations__organization_id__academic_oversight_staff_employees__profile_id__areas_get"];
+        /** Update Teacher Areas */
+        put: operations["update_teacher_areas_api_v1_organizations__organization_id__academic_oversight_staff_employees__profile_id__areas_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/academic-oversight/staff/employees/{profile_id}/assignments": {
         parameters: {
             query?: never;
@@ -3881,6 +3951,24 @@ export interface paths {
         put?: never;
         /** Create Institution */
         post: operations["create_institution_api_v1_organizations__organization_id__institutions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/institutions/{institution_id}/academic-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Organization Institution Catalog */
+        get: operations["organization_institution_catalog_api_v1_organizations__organization_id__institutions__institution_id__academic_catalog_get"];
+        put?: never;
+        /** Organization Adopt For Institution */
+        post: operations["organization_adopt_for_institution_api_v1_organizations__organization_id__institutions__institution_id__academic_catalog_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4132,10 +4220,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcademicCareerEvidence */
+        AcademicCareerEvidence: {
+            /** Subject */
+            subject: string;
+            /** Year */
+            year: number;
+        };
+        /** AcademicCareerIdea */
+        AcademicCareerIdea: {
+            /** Area */
+            area: string;
+            /** Evidence */
+            evidence: components["schemas"]["AcademicCareerEvidence"][];
+            /** Reason */
+            reason: string;
+        };
         /** AcademicEnrollmentOut */
         AcademicEnrollmentOut: {
             /** Ended At */
             ended_at: string | null;
+            /** Enrollment Id */
+            enrollment_id?: string | null;
             /** Group */
             group: string;
             /**
@@ -4187,8 +4293,73 @@ export interface components {
              * Format: uuid
              */
             record_id: string;
+            /** Section History */
+            section_history?: components["schemas"]["AcademicSectionHistoryOut"][];
             /** Student Name */
             student_name: string;
+        };
+        /** AcademicSectionHistoryOut */
+        AcademicSectionHistoryOut: {
+            /** Code */
+            code: string;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Period */
+            period: string;
+            /**
+             * Section Id
+             * Format: uuid
+             */
+            section_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Year */
+            year: number;
+        };
+        /** AcademicSummaryIn */
+        AcademicSummaryIn: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "es-CR" | "en";
+        };
+        /** AcademicSummaryOut */
+        AcademicSummaryOut: {
+            result?: components["schemas"]["AcademicSummaryResult"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "insufficient" | "queued" | "running" | "ready" | "failed";
+        };
+        /** AcademicSummaryResult */
+        AcademicSummaryResult: {
+            /** Career Ideas */
+            career_ideas: components["schemas"]["AcademicCareerIdea"][];
+            /** Evidence Years */
+            evidence_years: number[];
+            /** Overview */
+            overview: string;
+            /** Suggestions */
+            suggestions: string[];
+            /** Year Feedback */
+            year_feedback: components["schemas"]["AcademicYearFeedback"][];
+        };
+        /** AcademicYearFeedback */
+        AcademicYearFeedback: {
+            /** Feedback */
+            feedback: string;
+            /** Year */
+            year: number;
         };
         /** ActivateIn */
         ActivateIn: {
@@ -4727,6 +4898,8 @@ export interface components {
         };
         /** CapabilitiesOut */
         CapabilitiesOut: {
+            /** Close Year */
+            close_year: boolean;
             /** Manage */
             manage: boolean;
             /** My Groups */
@@ -4975,6 +5148,11 @@ export interface components {
         };
         /** CenterDetail */
         CenterDetail: {
+            /**
+             * Can Manage Catalog
+             * @default false
+             */
+            can_manage_catalog: boolean;
             /** Canton */
             canton: string | null;
             /** District */
@@ -6051,6 +6229,21 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InstitutionCatalogOptions */
+        InstitutionCatalogOptions: {
+            /** Adopted */
+            adopted: components["schemas"]["CatalogTeachingOption"][];
+            /** Cycles */
+            cycles: components["schemas"]["CatalogCycleOption"][];
+            /** Items */
+            items: components["schemas"]["CatalogItemOut"][];
+            /** Levels */
+            levels: components["schemas"]["LevelOut"][];
+            /** Programs */
+            programs: components["schemas"]["ProgramOut"][];
+            /** Subjects */
+            subjects: components["schemas"]["SubjectOut"][];
+        };
         /** InstitutionDetailOut */
         InstitutionDetailOut: {
             /** Can Browse Region */
@@ -6304,6 +6497,30 @@ export interface components {
              * Format: date-time
              */
             submitted_at: string;
+        };
+        /** LevelOut */
+        LevelOut: {
+            /** Cycle Id */
+            cycle_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Program Id
+             * Format: uuid
+             */
+            program_id: string;
         };
         /** LinkedActivityOut */
         LinkedActivityOut: {
@@ -6825,6 +7042,42 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** ProgramOut */
+        ProgramOut: {
+            /**
+             * Allow Direct Enrollment
+             * @default false
+             */
+            allow_direct_enrollment: boolean;
+            /** Code */
+            code: string;
+            /** Description */
+            description: string;
+            /** Duration Unit */
+            duration_unit: string;
+            /** Duration Value */
+            duration_value: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string;
+            /** Kind */
+            kind: string;
+            /** Modality */
+            modality: string;
+            /** Name */
+            name: string;
+            /** Organization Mode */
+            organization_mode?: string | null;
+            /** Status */
+            status: string;
         };
         /** ProgramSubjectOut */
         ProgramSubjectOut: {
@@ -7824,6 +8077,25 @@ export interface components {
             /** Status */
             status?: ("active" | "inactive") | null;
         };
+        /** SubjectOut */
+        SubjectOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Institution Id
+             * Format: uuid
+             */
+            institution_id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
         /** SubmissionGradeIn */
         SubmissionGradeIn: {
             /** Feedback */
@@ -7918,6 +8190,8 @@ export interface components {
         };
         /** TeacherActivityOut */
         TeacherActivityOut: {
+            /** Description */
+            description: string | null;
             /**
              * Group Id
              * Format: uuid
@@ -7928,12 +8202,35 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Instructions */
+            instructions: string | null;
             /** Kind */
             kind: string;
+            /** Level Id */
+            level_id: string | null;
+            /** Level Name */
+            level_name: string | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
             /** Status */
             status: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Subject Name */
+            subject_name: string;
             /** Title */
             title: string;
+        };
+        /** TeacherAreasIn */
+        TeacherAreasIn: {
+            /** Items */
+            items: string[];
         };
         /** TeacherClassification */
         TeacherClassification: {
@@ -10893,6 +11190,15 @@ export interface operations {
                      * @enum {string}
                      */
                     difficulty?: "easy" | "medium" | "hard";
+                    /** Distribution */
+                    distribution?: {
+                        [key: string]: {
+                            /** Count */
+                            count: number;
+                            /** Points */
+                            points: number | string;
+                        };
+                    } | null;
                     /** Files */
                     files?: {
                         /** Name */
@@ -13963,6 +14269,72 @@ export interface operations {
             };
         };
     };
+    my_academic_summary_api_v1_institutions__institution_id__my_academic_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_academic_summary_api_v1_institutions__institution_id__my_academic_summary_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademicSummaryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_attendance_api_v1_institutions__institution_id__my_attendance_get: {
         parameters: {
             query?: never;
@@ -13981,6 +14353,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkedAttendanceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    own_final_grade_api_v1_institutions__institution_id__my_enrollments__enrollment_id__final_grade_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeResultOut"];
                 };
             };
             /** @description Validation Error */
@@ -14292,6 +14696,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RecommendationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_school_year_api_v1_institutions__institution_id__school_years__year__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -15563,6 +15997,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                year?: number | null;
+                grade?: number | null;
             };
             header?: never;
             path: {
@@ -16815,6 +17251,74 @@ export interface operations {
             };
         };
     };
+    teacher_areas_api_v1_organizations__organization_id__academic_oversight_staff_employees__profile_id__areas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherAreasIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_teacher_areas_api_v1_organizations__organization_id__academic_oversight_staff_employees__profile_id__areas_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherAreasIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherAreasIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     assign_employee_api_v1_organizations__organization_id__academic_oversight_staff_employees__profile_id__assignments_post: {
         parameters: {
             query?: never;
@@ -17222,6 +17726,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstitutionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    organization_institution_catalog_api_v1_organizations__organization_id__institutions__institution_id__academic_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionCatalogOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    organization_adopt_for_institution_api_v1_organizations__organization_id__institutions__institution_id__academic_catalog_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogAdoptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramSubjectOut"];
                 };
             };
             /** @description Validation Error */

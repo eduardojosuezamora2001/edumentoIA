@@ -1,12 +1,17 @@
 import uuid
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.academic.models import Group, Offering, Period
-from app.academic.service import require_manager
+from app.academic.models import Group, Offering, Period, TeachingAssignment
+from app.academic.service import (
+    is_current_director,
+    lock_configuration,
+    require_manager,
+)
 from app.attendance.service import staff_group_access
 from app.classroom.models import Activity, Attempt
 from app.gradebook import models, repository, schemas
@@ -411,6 +416,13 @@ async def group_result(
     )
     if enrollment is None:
         raise HTTPException(404, "Enrollment unavailable")
+    return await published_group_result(session, group, enrollment)
+
+
+async def published_group_result(
+    session: AsyncSession, group: Group, enrollment: Enrollment
+) -> schemas.GradeResultOut:
+    institution, group_id, enrollment_id = group.institution_id, group.id, enrollment.id
     scheme = await repository.scheme_for_offering(
         session, institution, group.offering_id
     )
@@ -468,6 +480,39 @@ async def group_result(
         complete=complete,
         closed=closed,
     )
+
+
+async def own_final_grade(
+    session: AsyncSession, actor: uuid.UUID, institution: uuid.UUID, enrollment_id: uuid.UUID
+) -> schemas.GradeResultOut:
+    from app.students.service import own_student_record
+
+    anchor = await own_student_record(session, actor, institution)
+    row = (
+        await session.execute(
+            select(Enrollment, Group)
+            .join(Group, Group.id == Enrollment.group_id)
+            .join(StudentInstitutionRecord, StudentInstitutionRecord.id == Enrollment.record_id)
+            .where(
+                Enrollment.id == enrollment_id,
+                Enrollment.institution_id == Group.institution_id,
+                Enrollment.institution_id == StudentInstitutionRecord.institution_id,
+                StudentInstitutionRecord.student_id == anchor.student_id,
+                StudentInstitutionRecord.linked_user_id == actor,
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(404, "Enrollment unavailable")
+    enrollment, group = row
+    if group.status != "closed":
+        return schemas.GradeResultOut(
+            enrollment_id=enrollment.id, result_percent=None, complete=False, closed=False,
+        )
+    result = await published_group_result(session, group, enrollment)
+    if not result.closed:
+        result.result_percent = None
+    return result
 
 
 async def close_group(
@@ -561,7 +606,7 @@ async def close_period(
     period_id: uuid.UUID,
 ) -> schemas.PeriodClosureOut:
     async with session.begin():
-        await require_manager(session, actor, institution)
+        await require_closing_director(session, actor, institution)
         period = await session.scalar(
             select(Period)
             .where(Period.id == period_id, Period.institution_id == institution)
@@ -571,32 +616,8 @@ async def close_period(
             raise HTTPException(404, "Period unavailable")
         if period.status != "active":
             raise HTTPException(409, "Active period required")
-        offerings = (
-            await session.scalars(
-                select(Offering).where(
-                    Offering.period_id == period_id,
-                    Offering.institution_id == institution,
-                )
-            )
-        ).all()
-        groups = (
-            await session.scalars(
-                select(Group)
-                .join(Offering, Offering.id == Group.offering_id)
-                .where(
-                    Offering.period_id == period_id, Group.institution_id == institution
-                )
-            )
-        ).all()
-        if (
-            not offerings
-            or not groups
-            or any(group.status != "closed" for group in groups)
-        ):
-            raise HTTPException(409, "Every group must be closed first")
+        await close_period_classrooms(session, institution, [period_id])
         period.status = "closed"
-        for offering in offerings:
-            offering.status = "closed"
         audit(
             session,
             actor,
@@ -605,6 +626,85 @@ async def close_period(
             target_id=period_id,
         )
     return schemas.PeriodClosureOut(period_id=period_id, status="closed")
+
+
+async def require_closing_director(
+    session: AsyncSession, actor: uuid.UUID, institution: uuid.UUID
+) -> None:
+    await require_manager(session, actor, institution)
+    await lock_configuration(session, institution)
+    if not await is_current_director(session, actor, institution):
+        raise HTTPException(403, "Only the current director may close the school year")
+
+
+async def close_period_classrooms(
+    session: AsyncSession, institution: uuid.UUID, period_ids: list[uuid.UUID]
+) -> None:
+    offerings = (
+        await session.scalars(
+            select(Offering).where(
+                Offering.period_id.in_(period_ids),
+                Offering.institution_id == institution,
+            )
+        )
+    ).all()
+    groups = (
+        await session.scalars(
+            select(Group).where(
+                Group.offering_id.in_([offering.id for offering in offerings]),
+                Group.institution_id == institution,
+            )
+        )
+    ).all()
+    if not groups or any(group.status != "closed" for group in groups):
+        raise HTTPException(409, "Every group must be closed first")
+    await session.execute(
+        update(TeachingAssignment)
+        .where(
+            TeachingAssignment.institution_id == institution,
+            TeachingAssignment.group_id.in_([group.id for group in groups]),
+            TeachingAssignment.status == "active",
+        )
+        .values(status="ended")
+    )
+    for offering in offerings:
+        offering.status = "closed"
+
+
+async def close_school_year(
+    session: AsyncSession, actor: uuid.UUID, institution: uuid.UUID, year: int
+) -> None:
+    async with session.begin():
+        await require_closing_director(session, actor, institution)
+        periods = (
+            await session.scalars(
+                select(Period)
+                .where(
+                    Period.institution_id == institution,
+                    Period.starts_on >= date(year, 1, 1),
+                    Period.starts_on < date(year + 1, 1, 1),
+                    Period.status != "closed",
+                )
+                .with_for_update()
+            )
+        ).all()
+        if not periods or any(period.status != "active" for period in periods):
+            raise HTTPException(
+                409, "An active school year without planned periods is required"
+            )
+        await close_period_classrooms(
+            session, institution, [period.id for period in periods]
+        )
+        for period in periods:
+            period.status = "closed"
+            audit(
+                session,
+                actor,
+                "gradebook.period_closed",
+                institution_id=institution,
+                target_id=period.id,
+                reason=str(year),
+            )
 
 
 async def request_rectification(

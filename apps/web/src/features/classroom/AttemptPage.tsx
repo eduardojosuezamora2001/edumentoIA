@@ -3,7 +3,8 @@ import { NumberNav, AttemptMedia } from "./QuestionNavigation"
 import { navigationSections, questionSection } from "./QuestionSections"
 import { useActionConfirmation } from "../../components/WorkspaceUI"
 import { Fragment, useEffect, useRef, useState } from "react"
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { PendingButton } from "../../components/PendingButton"
 import { useTranslation } from "react-i18next"
@@ -439,6 +440,8 @@ export function AttemptPage() {
     refetchOnWindowFocus: false,
   })
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
+  if (isRouteAccessDenied(access.error, true) || isRouteAccessDenied(attempt.error, true))
+    return <Navigate to="/" replace />
   if (access.isError || attempt.isError)
     return <p role="alert">{t("requestError")}</p>
   if (!access.data || !attempt.data) return <p role="status">{t("loading")}</p>

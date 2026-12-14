@@ -1,7 +1,8 @@
 import { PendingButton } from "../../components/PendingButton"
 import { useState } from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -31,6 +32,9 @@ export function CreateClassroomPage() {
   const id = institutionId ?? chosen
   const valid = !!userId && z.guid().safeParse(id).success
   const permission = useQuery({ ...classroomManagementOptions(id, userId), enabled: valid })
+  if ((!institutionId && context.isSuccess && !checking && !candidates.length) ||
+    permission.data?.manage === false || isRouteAccessDenied(permission.error, true))
+    return <Navigate to="/" replace />
   return <>
     <PageHeading title={t("createClassroom")} />
     {!institutionId && <>

@@ -115,8 +115,12 @@ async def generate_questions(
 
 def planning_request_schema() -> dict:
     schema = s.PlanningGenerationIn.model_json_schema()
-    files = schema.pop("$defs")["GenerationFileIn"]
-    schema["properties"]["files"]["items"] = files
+    definitions = schema.pop("$defs")
+    schema["properties"]["files"]["items"] = definitions["GenerationFileIn"]
+    distribution = schema["properties"]["distribution"]
+    for option in distribution["anyOf"]:
+        if option.get("type") == "object":
+            option["additionalProperties"] = definitions["QuestionDistributionItem"]
     return schema
 
 

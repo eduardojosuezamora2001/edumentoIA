@@ -2,7 +2,8 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 import { z } from "zod"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
@@ -82,6 +83,7 @@ export function RegionalDirectoratePage() {
   const context = useQuery({ ...contextOptions(userId), enabled: valid })
   const region = useQuery({ ...regionalDetailOptions(userId, organizationId ?? "", regionId ?? ""), enabled: valid })
   if (!valid || !organizationId || !regionId) return <p role="alert">{t("invalidId")}</p>
+  if (isRouteAccessDenied(region.error, true)) return <Navigate to="/" replace />
   const organization = context.data?.organizations.find(item => item.id === organizationId)
   const management = region.data?.management
 

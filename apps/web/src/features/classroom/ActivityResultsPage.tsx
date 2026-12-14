@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
+import { isRouteAccessDenied } from "../../routes/workspace-access"
 import { Badge } from "@workspace/ui/components/badge"
 import { buttonVariants } from "@workspace/ui/components/button"
 import { z } from "zod"
@@ -49,8 +50,10 @@ export function ActivityResultsPage() {
   })
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
   if (access.isPending) return <p role="status">{t("loading")}</p>
-  if (!access.data?.teacher || (activity.isSuccess && !belongsToClassroom))
-    return <p role="alert">{t("forbidden")}</p>
+  if (isRouteAccessDenied(access.error, true) || isRouteAccessDenied(activity.error, true) ||
+    isRouteAccessDenied(results.error, true) || access.data?.teacher === false ||
+    (activity.isSuccess && !belongsToClassroom)) return <Navigate to="/" replace />
+  if (access.isError) return <p role="alert">{t("requestError")}</p>
 
   return <FilterLayout>
     <FilterHeading title={t("results")} description={activity.data?.content.title}>

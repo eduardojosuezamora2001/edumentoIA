@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -212,6 +212,13 @@ async def grade_result(
     )
 
 
+@router.get("/my/enrollments/{enrollment_id}/final-grade", response_model=schemas.GradeResultOut)
+async def own_final_grade(
+    institution_id: uuid.UUID, enrollment_id: uuid.UUID, session: Session, user: User
+):
+    return await service.own_final_grade(session, user.id, institution_id, enrollment_id)
+
+
 @router.post("/groups/{group_id}/close-gradebook", response_model=schemas.ClosureOut)
 async def close_group(
     institution_id: uuid.UUID, group_id: uuid.UUID, session: Session, user: User
@@ -224,6 +231,17 @@ async def close_period(
     institution_id: uuid.UUID, period_id: uuid.UUID, session: Session, user: User
 ):
     return await service.close_period(session, user.id, institution_id, period_id)
+
+
+@router.post("/school-years/{year}/close", status_code=204)
+async def close_school_year(
+    institution_id: uuid.UUID,
+    year: Annotated[int, Path(ge=1, le=9998)],
+    session: Session,
+    user: User,
+) -> Response:
+    await service.close_school_year(session, user.id, institution_id, year)
+    return Response(status_code=204)
 
 
 @router.post(

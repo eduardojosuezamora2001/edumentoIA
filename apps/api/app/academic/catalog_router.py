@@ -34,6 +34,9 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 User = Annotated[CurrentUser, Depends(current_user)]
 OrganizationPath = "/organizations/{organization_id}/academic-catalog"
 InstitutionPath = "/institutions/{institution_id}/academic-catalog"
+OrganizationInstitutionCatalog = (
+    "/organizations/{organization_id}/institutions/{institution_id}/academic-catalog"
+)
 
 
 @router.get(InstitutionPath + "/schedule", response_model=schedule.ScheduleOut)
@@ -457,6 +460,10 @@ async def adopt(
 )
 async def teaching_options(institution_id: uuid.UUID, session: Session, user: User):
     await service.institution_organization(session, user.id, institution_id)
+    return await read_teaching_options(session, institution_id)
+
+
+async def read_teaching_options(session, institution_id):
     rows = (await session.execute(repo.teaching_options(institution_id))).all()
     return [
         s.CatalogTeachingOption(
@@ -467,6 +474,69 @@ async def teaching_options(institution_id: uuid.UUID, session: Session, user: Us
         )
         for item, program, level, name, program_name, level_name in rows
     ]
+
+
+@router.get(OrganizationInstitutionCatalog, response_model=s.InstitutionCatalogOptions)
+async def organization_institution_catalog(
+    organization_id: uuid.UUID, institution_id: uuid.UUID, session: Session, user: User
+):
+    await service.require_organization_adoption(
+        session, user.id, organization_id, institution_id
+    )
+    programs = (
+        await session.scalars(
+            select(a.Program)
+            .where(
+                a.Program.institution_id == institution_id,
+                a.Program.status != "archived",
+            )
+            .order_by(a.Program.name)
+        )
+    ).all()
+    levels = (
+        await session.scalars(
+            select(a.Level)
+            .where(a.Level.institution_id == institution_id)
+            .order_by(a.Level.position)
+        )
+    ).all()
+    subjects = (
+        await session.scalars(
+            select(a.Subject)
+            .where(
+                a.Subject.institution_id == institution_id, a.Subject.status == "active"
+            )
+            .order_by(a.Subject.name)
+        )
+    ).all()
+    items = (
+        await session.scalars(
+            repo.organization_items(organization_id).order_by(
+                a.OrganizationAcademicItem.code
+            )
+        )
+    ).all()
+    return {
+        "items": items,
+        "programs": programs,
+        "levels": levels,
+        "subjects": subjects,
+        "cycles": await cycle_options(session, organization_id),
+        "adopted": await read_teaching_options(session, institution_id),
+    }
+
+
+@router.post(OrganizationInstitutionCatalog, response_model=s.ProgramSubjectOut)
+async def organization_adopt_for_institution(
+    organization_id: uuid.UUID,
+    institution_id: uuid.UUID,
+    data: s.CatalogAdoptionIn,
+    session: Session,
+    user: User,
+):
+    return await service.adopt(
+        session, user.id, institution_id, data, organization=organization_id
+    )
 
 
 @router.get(InstitutionPath + "/teachers", response_model=list[s.CatalogTeacherOption])

@@ -150,7 +150,9 @@ async def guardian_activity_review(
     )
 
 
-async def details(session, record, *, guardian=None, include_activities=False):
+async def details(
+    session, record, *, guardian=None, include_activities=False, own=False
+):
     institution = record.institution_id
     tenant = await session.get(Institution, institution)
     rows = (
@@ -184,6 +186,28 @@ async def details(session, record, *, guardian=None, include_activities=False):
     activities = []
     teacher_names = {}
     current_sections = []
+    section_history = []
+    if own:
+        memberships = await session.execute(
+            select(models.SectionMembership, Section, Period)
+            .join(Section, Section.id == models.SectionMembership.section_id)
+            .join(Period, Period.id == models.SectionMembership.period_id)
+            .where(
+                models.SectionMembership.record_id == record.id,
+                models.SectionMembership.institution_id == institution,
+                Section.institution_id == institution,
+                Period.institution_id == institution,
+            )
+            .order_by(Period.starts_on.desc(), models.SectionMembership.started_at.desc())
+        )
+        section_history = [
+            schemas.AcademicSectionHistoryOut(
+                id=membership.id, section_id=section.id, code=section.code,
+                period=period.name, year=period.starts_on.year,
+                started_at=membership.started_at, ended_at=membership.ended_at,
+            )
+            for membership, section, period in memberships
+        ]
     if include_activities:
         active_groups = {
             item.group_id
@@ -256,8 +280,10 @@ async def details(session, record, *, guardian=None, include_activities=False):
         institution_name=tenant.name,
         student_name=record.display_name,
         current_sections=current_sections,
+        section_history=section_history,
         enrollments=[
             schemas.AcademicEnrollmentOut(
+                enrollment_id=item.id if own else None,
                 group_id=item.group_id,
                 group=group,
                 period=period,
@@ -281,7 +307,7 @@ async def details(session, record, *, guardian=None, include_activities=False):
         assessment_grades=await assessment_grades(
             session, record, {item.group_id for item, *_ in rows}
         )
-        if guardian is not None and guardian.can_view_grades
+        if own or (guardian is not None and guardian.can_view_grades)
         else [],
         conduct=[
             schemas.ConductReportOut.model_validate(item)
@@ -305,7 +331,7 @@ async def own_history(session, actor, institution):
             .order_by(models.StudentInstitutionRecord.created_at.desc())
         )
     ).all()
-    return [await details(session, record) for record in records]
+    return [await details(session, record, own=True) for record in records]
 
 
 async def linked_record(session, actor, institution, record_id):

@@ -1,41 +1,72 @@
 # Cuentas de prueba de EduMentor AI
 
-Iniciá sesión en `http://localhost:5173/` con el correo de la cuenta y la contraseña temporal compartida fuera del repositorio. Las personas son ficticias.
+Las cuentas del entorno de desarrollo usan la contraseña compartida `root123`. Los perfiles, estudiantes y personal son ficticios; los nombres de instituciones corresponden a centros educativos de Costa Rica. El contenido académico es sintético y sirve para probar flujos, no para calificar estudiantes reales.
 
-## Autoridad del MEP
+## Instituciones
 
-- Adriana Vargas Mora · `autoridad-mep@edumentor.example.test`
-
-## Cuentas por centro
-
-| Centro | Rol | Nombre | Correo |
+| Institución | Tipo y oferta | Ubicación | Código MEP |
 | --- | --- | --- | --- |
-| Colegio San Luis Gonzaga | Dirección | Gabriela Brenes Morales | `director-cartago@edumentor.example.test` |
-| Colegio San Luis Gonzaga | Administración | Javier Chaves León | `administrator-cartago@edumentor.example.test` |
-| Colegio San Luis Gonzaga | Docente | Mariana Solano Rojas | `teacher-cartago@edumentor.example.test` |
-| Colegio San Luis Gonzaga | Estudiante | Lucía Calderón Mora | `student-cartago@edumentor.example.test` |
-| Colegio San Luis Gonzaga | Encargada legal | Verónica Mora Vega | `guardian-cartago@edumentor.example.test` |
-| Liceo de San Carlos | Dirección | Esteban Quesada Araya | `director-san-carlos@edumentor.example.test` |
-| Liceo de San Carlos | Administración | Natalia Vargas Rojas | `administrator-san-carlos@edumentor.example.test` |
-| Liceo de San Carlos | Docente | Daniela Alfaro Soto | `teacher-san-carlos@edumentor.example.test` |
-| Liceo de San Carlos | Estudiante | Mateo Jiménez Castro | `student-san-carlos@edumentor.example.test` |
-| Liceo de San Carlos | Encargada legal | Paola Castro León | `guardian-san-carlos@edumentor.example.test` |
-| Colegio Técnico Profesional La Fortuna | Dirección | Carolina Arias Salas | `director-la-fortuna@edumentor.example.test` |
-| Colegio Técnico Profesional La Fortuna | Administración | Andrés Rojas Montero | `administrator-la-fortuna@edumentor.example.test` |
-| Colegio Técnico Profesional La Fortuna | Docente | Mauricio Vega Brenes | `teacher-la-fortuna@edumentor.example.test` |
-| Colegio Técnico Profesional La Fortuna | Estudiante | Valeria Ureña Núñez | `student-la-fortuna@edumentor.example.test` |
-| Colegio Técnico Profesional La Fortuna | Encargada legal | Silvia Núñez Vargas | `guardian-la-fortuna@edumentor.example.test` |
-| Colegio Técnico Profesional de Santa Rosa de Pocosol | Dirección | Ricardo Campos Soto | `director-pocosol@edumentor.example.test` |
-| Colegio Técnico Profesional de Santa Rosa de Pocosol | Administración | Melissa León Vargas | `administrator-pocosol@edumentor.example.test` |
-| Colegio Técnico Profesional de Santa Rosa de Pocosol | Docente | Laura Chaves Arias | `teacher-pocosol@edumentor.example.test` |
-| Colegio Técnico Profesional de Santa Rosa de Pocosol | Estudiante | Gabriel Porras Solís | `student-pocosol@edumentor.example.test` |
-| Colegio Técnico Profesional de Santa Rosa de Pocosol | Encargada legal | Rebeca Solís Araya | `guardian-pocosol@edumentor.example.test` |
+| [Liceo de Pavas](https://www.mep.go.cr/sites/default/files/2022-08/estudio-casos-sobre-prestacion-servicio-de-alimentacion.pdf#page=10) | Colegio académico, 7.º–11.º | Pavas, San José, San José | 3968 |
+| [Colegio Técnico Profesional de Acosta](https://die.mep.go.cr/sites/all/files/diee_mep_go_cr/adjuntos/dvm-a-die-aut-0030-2021-_ctp_de_acosta-autorizacion-sp.pdf#page=1) | CTP, 7.º–12.º | San Ignacio, Acosta, San José | 4162 |
+| [Colegio Técnico Profesional de Puriscal](https://mep.go.cr/noticias/curso-lectivo-2021-arranca-modelo-educacion-combinada-atencion-estricta-protocolos?page=223) | CTP, 7.º–12.º | Santiago, Puriscal, San José | — |
 
-## Prueba de traslado
+## Organización MEP
 
-1. Ingresá con `administrator-cartago@edumentor.example.test` y solicitá el traslado de Lucía Calderón Mora (7.º) del Colegio San Luis Gonzaga al Liceo de San Carlos.
-2. Ingresá con `director-san-carlos@edumentor.example.test`, aprobá la solicitud y asigná una sección.
-3. Ingresá con `guardian-cartago@edumentor.example.test` y confirmá el traslado.
-4. Ingresá con `student-cartago@edumentor.example.test` para revisar el acceso de Lucía en el centro de destino.
+| Rol | Nombre | Correo |
+| --- | --- | --- |
+| Autoridad | Adriana Vargas Mora | `autoridad-mep@edumentor.example.test` |
 
-Cada centro tiene aulas con tareas, quizzes y exámenes publicados. Para probar una evaluación antes del traslado, ingresá con la cuenta de estudiante de ese centro y abrí Español de 7.º.
+## Liceo de Pavas
+
+| Rol | Nombre | Correo |
+| --- | --- | --- |
+| Dirección | Gabriela Brenes Morales | `director-pavas@edumentor.example.test` |
+| Administración | Javier Chaves León | `administrator-pavas@edumentor.example.test` |
+| Docente de Español | Mariana Solano Rojas | `teacher-espanol-pavas@edumentor.example.test` |
+| Docente de Matemáticas | Andrés Chacón Vega | `teacher-matematicas-pavas@edumentor.example.test` |
+| Docente de Ciencias | Daniela Alfaro Soto | `teacher-ciencias-pavas@edumentor.example.test` |
+| Docente de Estudios Sociales | Lucía Calderón Mora | `teacher-sociales-pavas@edumentor.example.test` |
+| Docente de Inglés | Verónica Mora Vega | `teacher-ingles-pavas@edumentor.example.test` |
+| Estudiante de 9.º | Sofía Herrera Brenes | `student-pavas@edumentor.example.test` |
+| Encargada legal | Patricia Brenes Mora | `guardian-pavas@edumentor.example.test` |
+
+## Colegio Técnico Profesional de Acosta
+
+| Rol | Nombre | Correo |
+| --- | --- | --- |
+| Dirección | Esteban Quesada Araya | `director-acosta@edumentor.example.test` |
+| Administración | Natalia Vargas Rojas | `administrator-acosta@edumentor.example.test` |
+| Docente de Español | Mauricio Vega Brenes | `teacher-espanol-acosta@edumentor.example.test` |
+| Docente de Matemáticas | Carolina Arias Salas | `teacher-matematicas-acosta@edumentor.example.test` |
+| Docente de Ciencias | Ricardo Campos Soto | `teacher-ciencias-acosta@edumentor.example.test` |
+| Docente de Estudios Sociales | Mateo Jiménez Castro | `teacher-sociales-acosta@edumentor.example.test` |
+| Docente de Inglés | Paola Castro León | `teacher-ingles-acosta@edumentor.example.test` |
+| Estudiante de 9.º | Isabel Vega Vargas | `student-acosta@edumentor.example.test` |
+| Encargada legal | Claudia Brenes Rojas | `guardian-acosta@edumentor.example.test` |
+
+## Colegio Técnico Profesional de Puriscal
+
+| Rol | Nombre | Correo |
+| --- | --- | --- |
+| Dirección | Valeria Ureña Núñez | `director-puriscal@edumentor.example.test` |
+| Administración | Silvia Núñez Vargas | `administrator-puriscal@edumentor.example.test` |
+| Docente de Español | Laura Chaves Arias | `teacher-espanol-puriscal@edumentor.example.test` |
+| Docente de Matemáticas | Gabriel Porras Solís | `teacher-matematicas-puriscal@edumentor.example.test` |
+| Docente de Ciencias | Melissa León Vargas | `teacher-ciencias-puriscal@edumentor.example.test` |
+| Docente de Estudios Sociales | Samuel Solís Araya | `teacher-sociales-puriscal@edumentor.example.test` |
+| Docente de Inglés | Rebeca Solís Araya | `teacher-ingles-puriscal@edumentor.example.test` |
+| Estudiante de 9.º | Sebastián Porras Ureña | `student-puriscal@edumentor.example.test` |
+| Encargada legal | María Chaves Rojas | `guardian-puriscal@edumentor.example.test` |
+
+## Datos incluidos
+
+- 17 secciones activas: 7.º–11.º en el liceo y 7.º–12.º en cada CTP.
+- Español, Matemáticas, Ciencias, Estudios Sociales e Inglés, cada una asignada a su docente.
+- 460 actividades entre tareas, proyectos, quizzes y exámenes; incluyen intentos de evaluación y notas publicadas.
+- Historial académico sintético de 2024 y 2025 para los tres estudiantes vinculados, además de sus registros de 2026.
+- En **Recursos académicos → Períodos → Historial de secciones**, filtrá por año lectivo o por una fecha dentro del período. Cada sección enlaza al libro de calificaciones de sus materias.
+- Como estudiante, abrí **Mi historial académico** y seleccioná 2025. Desde esa pantalla podés solicitar el resumen de desempeño con IA cuando el worker y el proveedor estén disponibles.
+- Como encargada legal, abrí **Mis hijos → Calificaciones** y seleccioná 2025 en el filtro **Año lectivo**.
+- 115 sesiones de asistencia y vínculos con los encargados legales de los tres estudiantes.
+
+La limpieza reemplazó las cuentas y los datos anteriores, y vació los archivos de Storage. Por eso los planeamientos, lineamientos, documentos cargados y fragmentos RAG previos ya no están; deben publicarse de nuevo para probar el generador con fuentes documentales.

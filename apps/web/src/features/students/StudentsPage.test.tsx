@@ -93,7 +93,12 @@ test("manager registers and enrolls a student in an active group", async () => {
   const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET"
     let data: unknown = []
-    if (url.includes("academic/groups")) data = [{ id: groupId, institution_id: institutionId, code: "A", status: "active" }]
+    if (url.endsWith("/me/profile")) data = {
+      name: "Administración", has_avatar: false, email: null, identity_number: null,
+      birth_date: null, platform_roles: [], is_student: false,
+      scopes: [{ id: institutionId, name: "Institución", scope: "institution", status: "active", roles: ["administrator"] }],
+    }
+    else if (url.includes("academic/groups")) data = [{ id: groupId, institution_id: institutionId, code: "A", status: "active" }]
     else if (url.endsWith(`/students/${recordId}/history`)) data = { record_id: recordId, display_name: "Estudiante Demo", status: "active", enrollments: [] }
     else if (url.endsWith(`/students/${recordId}/revisions`)) data = []
     else if (url.endsWith(`/students/${recordId}`) && method === "PATCH") {

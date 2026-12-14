@@ -354,6 +354,7 @@ async def main(once=False):
 async def processing_loop(factory, once):
     from app.classroom import generation_worker
     from app.insights import recommendation_worker, retention
+    from app.students import academic_summary
 
     last_prune = 0.0
     while True:
@@ -371,7 +372,10 @@ async def processing_loop(factory, once):
         recommended = await recommendation_worker.claim(factory)
         if recommended:
             await recommendation_worker.run_job(factory, recommended)
-        if not claimed and not generated and not recommended and not once:
+        summary = await academic_summary.claim(factory)
+        if summary:
+            await academic_summary.run_job(factory, summary)
+        if not (claimed or generated or recommended or summary or once):
             await asyncio.sleep(3)
         if once:
             return

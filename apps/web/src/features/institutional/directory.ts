@@ -18,6 +18,20 @@ const institutionScope = scope.extend({
   guardian_only: z.boolean().optional(),
 })
 const context = z.object({ organizations: z.array(organizationScope), institutions: z.array(institutionScope) })
+export type WorkspaceContext = z.infer<typeof context>
+
+export function studentRecordAccessOptions(institutionId: string, userId: string) {
+  return queryOptions({
+    queryKey: ["own-attendance", institutionId, userId],
+    queryFn: ({ signal }) => api(
+      `/institutions/${institutionId}/my/attendance`,
+      userId,
+      z.array(z.object({ occurs_on: z.string(), status: z.enum(["present", "absent", "late"]), justified: z.boolean() })),
+      { signal },
+    ),
+    retry: false,
+  })
+}
 
 export function useManagedInstitutions(institutions: readonly z.infer<typeof institutionScope>[], userId: string) {
   // Older responses do not include the permission hint.

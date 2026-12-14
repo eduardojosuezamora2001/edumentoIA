@@ -14,6 +14,7 @@ from app.academic.models import Level, OrganizationExamGuideline, Subject
 from app.classroom import generation, planning_evidence, planning_generation
 from app.classroom import models as m
 from app.classroom import schemas as s
+from app.classroom.grading import QUESTION_SECTIONS, question_section_rank
 from app.classroom.policies import group_access
 from app.core.config import get_settings
 from app.documents_rag import curriculum
@@ -121,7 +122,9 @@ def validate_results(raw, data, chunks, subject, require_guideline=False):
     items = raw["questions"]
     if not items:
         raise ValueError("insufficient_evidence")
-    if len(items) != data.count:
+    distribution = getattr(data, "distribution", None)
+    remaining = {kind: item.count for kind, item in (distribution or {}).items()}
+    if len(items) != (sum(remaining.values()) if distribution else data.count):
         raise ValueError("invalid_generation")
     result = []
     for item in items:
@@ -140,6 +143,12 @@ def validate_results(raw, data, chunks, subject, require_guideline=False):
             content.difficulty != data.difficulty
         ):
             raise ValueError("invalid_generation")
+        if distribution:
+            kind = QUESTION_SECTIONS[question_section_rank(content.model_dump())]
+            if remaining.get(kind, 0) <= 0:
+                raise ValueError("invalid_generation")
+            remaining[kind] -= 1
+            content.points = distribution[kind].points
         result.append(
             {
                 "content": content.model_dump(mode="json"),
@@ -290,9 +299,20 @@ async def run_job(factory, claimed, provider=None):
         config_fields = {"topic", "language", "activity_kind"}
         if not document_output:
             config_fields.update({"kind", "count", "difficulty"})
+            if getattr(data, "distribution", None):
+                config_fields.remove("count")
+                config_fields.add("distribution")
         stage = "generate_json"
         raw, usage = await provider.generate(
             (DOCUMENT_SYSTEM if document_output else SYSTEM + QUESTIONNAIRE_RULE)
+            + (
+                " When distribution is provided, generate exactly its count for each type "
+                "and use its points per question. For binary, return kind single with exactly "
+                "two option IDs yes and no, localized labels, and one correct ID. "
+                "Reserve those IDs for binary questions."
+                if getattr(data, "distribution", None)
+                else ""
+            )
             + (PLANNING_RULE if planning else "")
             + (EXAM_GUIDELINE_RULE if planning and require_guideline else ""),
             json.dumps(

@@ -8,6 +8,7 @@ import { ClassroomDirectory } from "../classroom/ClassroomDirectory"
 import { GuardianGrades } from "./GuardianGrades"
 
 const enrollment = z.object({
+  enrollment_id: z.guid().nullish(),
   group_id: z.guid(), group: z.string(), period: z.string(), year: z.number(), status: z.string(),
   started_at: z.string(), ended_at: z.string().nullable(),
   subject_name: z.string().nullish(),
@@ -19,6 +20,10 @@ export const academicRecordSchema = z.object({
   institution_name: z.string(),
   student_name: z.string(),
   current_sections: z.array(z.string()).default([]),
+  section_history: z.array(z.object({
+    id: z.guid(), section_id: z.guid(), code: z.string(), period: z.string(), year: z.number(),
+    started_at: z.string(), ended_at: z.string().nullable(),
+  })).optional(),
   enrollments: z.array(enrollment),
   attendance: z.array(z.object({ occurs_on: z.string(), status: z.enum(["present", "absent", "late"]), justified: z.boolean() })),
   grades: z.array(z.object({
@@ -68,6 +73,8 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
     dateStyle: "medium", timeZone: "America/Costa_Rica",
   }).format(new Date(value.length === 10 ? `${value}T12:00:00Z` : value))
   const groups = new Map(record.enrollments.map(row => [row.group_id, row.group]))
+  const publishedActivities = new Set(record.grades.map(row => row.activity_id))
+  const assessmentGrades = record.assessment_grades.filter(row => !publishedActivities.has(row.activity_id))
   const periods = new Map<string, typeof record.enrollments>()
   for (const row of record.enrollments) {
     const key = `${row.year} · ${row.period}`
@@ -100,7 +107,7 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
       {Array.from(periods, ([period, rows]) => <div key={period} className="mt-3">
         <h3 className="text-sm font-medium">{period}</h3>
         <ul className="divide-y">{rows.map(row => <li key={`${row.group_id}/${row.started_at}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-          <span>{row.group} · {date(row.started_at)}{row.ended_at && ` – ${date(row.ended_at)}`}</span>
+          <span>{row.subject_name ? `${row.subject_name} · ` : ""}{row.group} · {date(row.started_at)}{row.ended_at && ` – ${date(row.ended_at)}`}</span>
           <StatusBadge status={row.status}>{t(`status_${row.status}`, { defaultValue: row.status })}</StatusBadge>
         </li>)}</ul>
       </div>)}
@@ -118,8 +125,11 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
       {!canViewGrades ? <p>{t("gradesNotGranted")}</p> : family ? <GuardianGrades key={record.record_id} record={record} /> : <>
         <ul className="divide-y">{record.grades.map(row => <li key={`${row.activity_id}/${row.recorded_at}`} className="py-2 text-sm">
           {row.activity_title} · {groups.get(row.group_id)} · {date(row.recorded_at)} · {row.points} / {row.max_points}
+        </li>)}
+        {assessmentGrades.map(row => <li key={row.activity_id} className="py-2 text-sm">
+          {row.activity_title} · {groups.get(row.group_id)} · {row.points} / {row.max_points}
         </li>)}</ul>
-        {!record.grades.length && <p>{t("emptyGrades")}</p>}
+        {!record.grades.length && !assessmentGrades.length && <p>{t("emptyGrades")}</p>}
       </>}
     </RecordSection>
     <RecordSection tabbed={family} value="attendance" label={t("attendance")}>

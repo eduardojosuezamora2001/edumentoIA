@@ -1,6 +1,7 @@
 import { PendingButton } from "../../components/PendingButton"
 import { toast } from "sonner"
 import { FormDialog, PageHeading, useActionConfirmation } from "../../components/WorkspaceUI"
+import { SchoolYearClosure } from "./SchoolYearClosure"
 import { useState, type FormEvent } from "react"
 import { Link, NavLink, useParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -375,6 +376,7 @@ function ResourceScreen({
           </NavLink>
         ))}
       </nav>
+      {resource === "periods" && <SchoolYearClosure institution={institutionId} token={token} />}
       <section className="rounded-lg border border-border bg-card p-5">
         <div className="mb-4 flex flex-wrap gap-3">
           {searchable && (

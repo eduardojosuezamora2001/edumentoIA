@@ -17,6 +17,7 @@ import { StaffMobilityForm } from "./StaffMobilityForm"
 import { centerDetailsSchema, InstitutionDetails } from "../institutional/InstitutionLocation"
 import { TeacherClassifications } from "./TeacherClassifications"
 import { TeacherAreas } from "./TeacherAreas"
+import { OversightInstitutionCatalog } from "./OversightInstitutionCatalog"
 
 const entry = z.object({ id: z.guid(), name: z.string() })
 const student = entry.extend({ center: z.string() })
@@ -394,7 +395,9 @@ function OversightCenter({ path, id, token, organizationId }: {
   const base = `${path}/centers/${id}`
   const center = useQuery({
     queryKey: ["oversight-center", token, base],
-    queryFn: ({ signal }) => api(base, token, centerDetailsSchema, { signal }),
+    queryFn: ({ signal }) => api(base, token, centerDetailsSchema.extend({
+      can_manage_catalog: z.boolean().default(false),
+    }), { signal }),
   })
   if (center.isPending) return <p role="status">{t("loading")}</p>
   if (center.isError) return <p role="alert">{t("requestError")}</p>
@@ -405,6 +408,7 @@ function OversightCenter({ path, id, token, organizationId }: {
     { value: "teacher", label: t("oversightSection.teachers") },
     { value: "classrooms", label: t("academic:classroomsTab") },
     { value: "schedule", label: t("academic:scheduleTitle") },
+    ...(center.data.can_manage_catalog ? [{ value: "catalog", label: t("academic:subjects") }] : []),
   ]
   return <section className="grid gap-4">
     <Link className={linkStyle} to={`${path}?section=centers`}>{t("institutions")}</Link>
@@ -442,6 +446,9 @@ function OversightCenter({ path, id, token, organizationId }: {
           renderRow={item => <Link className={linkStyle} to={`${path}?section=students&center=${id}&group=${item.id}`}>{item.name} · {item.code}</Link>} />
       </TabsContent>
       <TabsContent value="schedule"><WeeklySchedule institution={id} token={token} oversight={organizationId} /></TabsContent>
+      {center.data.can_manage_catalog && <TabsContent value="catalog">
+        <OversightInstitutionCatalog institution={id} organization={organizationId} token={token} />
+      </TabsContent>}
     </Tabs>
   </section>
 }

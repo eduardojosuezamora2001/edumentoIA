@@ -28,6 +28,7 @@ from app.gradebook import models as gradebook_models
 from app.gradebook import schemas as gradebook_schemas
 from app.gradebook import service as gradebook_service
 from app.identity_access.models import (
+    DirectorAssignment,
     InstitutionMembership,
     InstitutionMembershipRole,
     Profile,
@@ -52,6 +53,24 @@ def question_data(subject):
         subject_id=subject,
         state="approved",
     )
+
+
+def test_school_year_closure_requires_current_director(monkeypatch):
+    actor, institution = uuid.uuid4(), uuid.uuid4()
+    require_manager = AsyncMock()
+    lock_configuration = AsyncMock()
+    is_director = AsyncMock(return_value=False)
+    monkeypatch.setattr(gradebook_service, "require_manager", require_manager)
+    monkeypatch.setattr(gradebook_service, "lock_configuration", lock_configuration)
+    monkeypatch.setattr(gradebook_service, "is_current_director", is_director)
+    session = AsyncMock()
+
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(gradebook_service.require_closing_director(session, actor, institution))
+
+    assert denied.value.status_code == 403
+    require_manager.assert_awaited_once_with(session, actor, institution)
+    is_director.assert_awaited_once_with(session, actor, institution)
 
 
 def test_preview_checks_only_questions_in_the_authorized_activity(monkeypatch):
@@ -1494,10 +1513,24 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                                 ),
                             )
                     assert ordinary_edit.value.status_code == 409
+                    with pytest.raises(HTTPException) as non_director:
+                        async with factory() as session:
+                            await gradebook_service.close_school_year(
+                                session, teacher, institution_id, period.starts_on.year
+                            )
+                    assert non_director.value.status_code == 403
+                    async with factory.begin() as session:
+                        session.add(
+                            DirectorAssignment(
+                                institution_id=institution_id,
+                                membership_id=teacher_member.id,
+                                appointed_by=teacher,
+                            )
+                        )
                     with pytest.raises(HTTPException) as incomplete_period:
                         async with factory() as session:
-                            await gradebook_service.close_period(
-                                session, teacher, institution_id, period.id
+                            await gradebook_service.close_school_year(
+                                session, teacher, institution_id, period.starts_on.year
                             )
                     assert incomplete_period.value.status_code == 409
                     async with factory() as session:
@@ -1731,10 +1764,27 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                                 session, teacher, institution_id, second_group_id
                             )
                         async with factory() as session:
-                            period_closed = await gradebook_service.close_period(
-                                session, teacher, institution_id, period.id
+                            await gradebook_service.close_school_year(
+                                session, teacher, institution_id, period.starts_on.year
                             )
-                        assert period_closed.status == "closed"
+                        async with factory() as session:
+                            year_period = await session.get(a.Period, period.id)
+                            assert year_period is not None and year_period.status == "closed"
+                            assignments = (
+                                await session.scalars(
+                                    select(a.TeachingAssignment).where(
+                                        a.TeachingAssignment.group_id.in_(
+                                            [group_id, second_group_id]
+                                        )
+                                    )
+                                )
+                            ).all()
+                            assert assignments and all(
+                                assignment.status == "ended" for assignment in assignments
+                            )
+                            with pytest.raises(HTTPException) as historical_access:
+                                await group_access(session, teacher, institution_id, group_id)
+                            assert historical_access.value.status_code == 404
                         async with factory() as session:
                             revoked = await student_service.revoke_guardian_link(
                                 session, teacher, institution_id, guardian_link.id
