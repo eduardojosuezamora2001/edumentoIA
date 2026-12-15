@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -28,3 +29,20 @@ def test_teacher_cannot_report_student_outside_assigned_classroom(monkeypatch):
     assert denied.value.status_code == 404
     access.assert_awaited_once_with(session, actor, institution, group, write=True)
     session.add.assert_not_called()
+
+
+def test_teacher_report_preserves_the_subject_name(monkeypatch):
+    actor, institution, student, group, enrollment = [uuid.uuid4() for _ in range(5)]
+    monkeypatch.setattr(policies, "group_access", AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        conduct.repository, "record", AsyncMock(return_value=SimpleNamespace(status="active"))
+    )
+    session = MagicMock()
+    session.scalar = AsyncMock(side_effect=[enrollment, "Español"])
+    session.flush = AsyncMock()
+    data = ConductReportIn(
+        occurred_at=now_utc(), category="minor", description="Descripción del incidente",
+    )
+    report = asyncio.run(conduct.create_report(session, actor, institution, student, data, group_id=group))
+    assert report.created_by == actor
+    assert report.subject_name == "Español"

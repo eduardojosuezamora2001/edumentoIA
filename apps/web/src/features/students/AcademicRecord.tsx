@@ -42,6 +42,7 @@ export const academicRecordSchema = z.object({
   conduct: z.array(z.object({
     id: z.guid(), occurred_at: z.string(), category: z.string(), description: z.string(),
     proposed_action: z.string().nullable(), reference_points: z.number(),
+    issuer_name: z.string().nullish(), subject_name: z.string().nullish(),
   })),
   activities: z.array(z.object({ id: z.guid(), group_id: z.guid(), title: z.string(), kind: z.string(), due_at: z.string().nullable() })),
 })

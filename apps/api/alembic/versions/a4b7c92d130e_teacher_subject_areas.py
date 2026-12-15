@@ -1,9 +1,9 @@
 """Add simple teaching areas to MEP teacher profiles."""
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 from alembic import op
-from sqlalchemy.dialects import postgresql
 
 revision = "a4b7c92d130e"
 down_revision = "a3a98e2b610c"

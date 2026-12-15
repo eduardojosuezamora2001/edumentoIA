@@ -78,10 +78,11 @@ test.each([false, true])("shows the classroom plan with official publication = %
       : url.endsWith("/reference")
         ? {
             provisioned: true,
+            catalog_item: null,
             reference: { version_id: group, title: "Matemáticas de noveno", number: 2 },
             regulation: official ? {
               id: group, title: "Programa oficial de noveno", number: 3, level_position: 9,
-              evidence_ref: "Referencia 123", published_at: "2026-11-24T00:00:00Z",
+              evidence_ref: "Referencia 123", published_at: "2026-11-24T00:00:00Z", index_status: "ready",
             } : null,
           }
         : []
@@ -98,7 +99,7 @@ test.each([false, true])("shows the classroom plan with official publication = %
   fireEvent.click(screen.getByRole("tab", { name: i18n.t("curriculum:mepPlanning") }))
   expect(await screen.findByText(official ? "Programa oficial de noveno · v3" : "Todavía no hay un planeamiento publicado.")).toBeTruthy()
   if (official) {
-    expect(screen.getByText("Planeamiento")).toBeTruthy()
+    expect(screen.getByText("Referencia de la fuente oficial")).toBeTruthy()
     expect(screen.queryByText("Matemáticas de noveno · v2")).toBeNull()
   }
 })

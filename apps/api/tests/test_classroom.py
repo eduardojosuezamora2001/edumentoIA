@@ -97,7 +97,7 @@ def test_preview_checks_only_questions_in_the_authorized_activity(monkeypatch):
         "required",
         AsyncMock(
             return_value=SimpleNamespace(
-                group_id=group, content={"snapshots": snapshots}
+                author_id=uuid.uuid4(), group_id=group, content={"snapshots": snapshots}
             )
         ),
     )
@@ -149,7 +149,7 @@ def test_draft_preview_checks_only_one_question(monkeypatch):
     questions = [{"question_id": str(uuid.uuid4()), "points": "2"} for _ in range(59)]
     questions.append({"question_id": str(requested), "points": "5"})
     activity = SimpleNamespace(
-        institution_id=institution, group_id=group, content={"questions": questions}
+        author_id=uuid.uuid4(), institution_id=institution, group_id=group, content={"questions": questions}
     )
     question = SimpleNamespace(
         content=question_data(uuid.uuid4()).model_dump(mode="json")
@@ -570,6 +570,9 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                         reviewer_role = Role(
                             name="attendance_reviewer", scope_type="institution"
                         )
+                        reviewer_admin_role = Role(
+                            name="administrator", scope_type="institution"
+                        )
                         guardian_role = Role(name="guardian", scope_type="institution")
                         teacher_only_role = Role(
                             name="teaching_staff_test", scope_type="institution"
@@ -587,6 +590,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                                 reviewer_member,
                                 teacher_role,
                                 reviewer_role,
+                                reviewer_admin_role,
                                 guardian_member,
                                 guardian_role,
                                 student2_member,
@@ -608,6 +612,10 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                                 InstitutionMembershipRole(
                                     membership_id=reviewer_member.id,
                                     role_id=reviewer_role.id,
+                                ),
+                                InstitutionMembershipRole(
+                                    membership_id=reviewer_member.id,
+                                    role_id=reviewer_admin_role.id,
                                 ),
                                 InstitutionMembershipRole(
                                     membership_id=guardian_member.id,
@@ -835,7 +843,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                         async with factory() as session:
                             await student_service.update_student(
                                 session,
-                                teacher,
+                                reviewer,
                                 institution_id,
                                 first_record.id,
                                 student_schemas.StudentUpdate(
@@ -847,7 +855,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                     async with factory() as session:
                         linked_record = await student_service.update_student(
                             session,
-                            teacher,
+                            reviewer,
                             institution_id,
                             first_record.id,
                             student_schemas.StudentUpdate(
@@ -896,7 +904,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                     async with factory() as session:
                         inactive_record = await student_service.update_student(
                             session,
-                            teacher,
+                            reviewer,
                             institution_id,
                             first_record.id,
                             student_schemas.StudentUpdate(
@@ -1083,7 +1091,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                         async with factory() as session:
                             await student_service.link_guardian(
                                 session,
-                                teacher,
+                                reviewer,
                                 institution_id,
                                 student_record.id,
                                 student_schemas.GuardianLinkIn(
@@ -1096,7 +1104,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                     async with factory() as session:
                         guardian_link = await student_service.link_guardian(
                             session,
-                            teacher,
+                            reviewer,
                             institution_id,
                             student_record.id,
                             student_schemas.GuardianLinkIn(
@@ -1787,7 +1795,7 @@ def test_supabase_classroom_attempt_lifecycle_and_isolation(monkeypatch):
                             assert historical_access.value.status_code == 404
                         async with factory() as session:
                             revoked = await student_service.revoke_guardian_link(
-                                session, teacher, institution_id, guardian_link.id
+                                session, reviewer, institution_id, guardian_link.id
                             )
                             assert revoked.status == "revoked"
                         async with factory() as session:

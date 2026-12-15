@@ -300,6 +300,12 @@
   "error_409": "An active enrollment already exists or the group is full. Refresh the list and check the group.",
   "error_422": "Check the details and the linked student membership.",
   "conduct": {
+    "issuer": "Issued by",
+    "notRecorded": "Not recorded",
+    "actions": "Actions",
+    "view": "View",
+    "details": "Disciplinary report details",
+    "proposedAction": "Proposed action",
     "allCategories": "All categories",
     "noMatches": "No reports match the filters.",
     "viewProfile": "View profile",

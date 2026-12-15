@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.academic.models import Group, Offering, ProgramSubject, Subject
 from app.academic.service import require_manager
 from app.identity_access.models import now_utc
 from app.students import repository
@@ -84,6 +85,7 @@ async def create_report(
     group_id: uuid.UUID | None = None,
 ) -> ConductReport:
     async with session.begin():
+        subject_name = None
         if group_id is None:
             record = await scoped_record(
                 session, actor, institution_id, record_id, lock=True
@@ -103,6 +105,19 @@ async def create_report(
             )
             if record is None or enrollment is None:
                 raise HTTPException(404, "Active classroom enrollment unavailable")
+            subject_name = await session.scalar(
+                select(Subject.name)
+                .join(ProgramSubject, ProgramSubject.subject_id == Subject.id)
+                .join(Offering, Offering.program_subject_id == ProgramSubject.id)
+                .join(Group, Group.offering_id == Offering.id)
+                .where(
+                    Group.id == group_id,
+                    Group.institution_id == institution_id,
+                    Offering.institution_id == institution_id,
+                    ProgramSubject.institution_id == institution_id,
+                    Subject.institution_id == institution_id,
+                )
+            )
         if record.status != "active":
             raise HTTPException(409, "An active student record is required")
         if data.occurred_at > now_utc():
@@ -111,6 +126,7 @@ async def create_report(
             institution_id=institution_id,
             record_id=record_id,
             created_by=actor,
+            subject_name=subject_name,
             reference_points=POINTS[data.category],
             **data.model_dump(),
         )

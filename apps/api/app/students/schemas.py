@@ -180,6 +180,8 @@ class ConductReportOut(ConductReportIn):
     id: uuid.UUID
     created_at: datetime
     reference_points: int
+    issuer_name: str | None = None
+    subject_name: str | None = None
 
 
 class StudentConductOut(BaseModel):

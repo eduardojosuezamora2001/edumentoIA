@@ -465,3 +465,4 @@ class ConductReport(Base):
     reference_points: Mapped[int] = mapped_column(Integer)
     description: Mapped[str] = mapped_column(Text)
     proposed_action: Mapped[str | None] = mapped_column(Text)
+    subject_name: Mapped[str | None] = mapped_column(Text)

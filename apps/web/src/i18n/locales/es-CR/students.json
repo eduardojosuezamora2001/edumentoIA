@@ -300,6 +300,12 @@
   "error_409": "Ya existe una matrícula activa o no hay cupo. Actualiza la lista y comprueba el grupo.",
   "error_422": "Revisa los datos y la membresía de estudiante vinculada.",
   "conduct": {
+    "issuer": "Emitida por",
+    "notRecorded": "Sin registrar",
+    "actions": "Acciones",
+    "view": "Ver",
+    "details": "Detalle de la boleta",
+    "proposedAction": "Acción propuesta",
     "allCategories": "Todas las categorías",
     "noMatches": "No hay boletas que coincidan con los filtros.",
     "viewProfile": "Ver perfil",

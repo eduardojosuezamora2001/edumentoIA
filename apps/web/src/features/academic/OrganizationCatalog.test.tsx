@@ -76,7 +76,7 @@ test("selects a MEP cycle and grade and sends the matching document scope", asyn
       expect(url.pathname).toMatch(/academic-catalog\/with-regulation$/)
       expect(Object.fromEntries(url.searchParams)).toEqual({
         code: "ESP", name: "Español", kind: "subject", cycle_code: "mep_cycle_1",
-        grade_position: "1", evidence_ref: "MEP-123", level_position: "1",
+        grade_position: "1", evidence_ref: "MEP-123", level_position: "1", analyze_pdf: "true",
       })
     })
   } finally {

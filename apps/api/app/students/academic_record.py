@@ -275,6 +275,15 @@ async def details(
                     due_at=activity.content.get("closes_at"),
                 )
             )
+    reports = await repository.conduct_reports(session, institution, record.id, None, 0)
+    issuer_names = (
+        dict((await session.execute(
+            select(Profile.id, Profile.display_name).where(
+                Profile.id.in_({item.created_by for item in reports})
+            )
+        )).tuples().all())
+        if reports else {}
+    )
     return schemas.AcademicRecordOut(
         record_id=record.id,
         institution_id=institution,
@@ -311,10 +320,10 @@ async def details(
         if own or (guardian is not None and guardian.can_view_grades)
         else [],
         conduct=[
-            schemas.ConductReportOut.model_validate(item)
-            for item in await repository.conduct_reports(
-                session, institution, record.id, None, 0
+            schemas.ConductReportOut.model_validate(item).model_copy(
+                update={"issuer_name": issuer_names.get(item.created_by)}
             )
+            for item in reports
         ],
         activities=activities,
     )

@@ -5357,6 +5357,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Issuer Name */
+            issuer_name?: string | null;
             /**
              * Occurred At
              * Format: date-time
@@ -5366,6 +5368,8 @@ export interface components {
             proposed_action?: string | null;
             /** Reference Points */
             reference_points: number;
+            /** Subject Name */
+            subject_name?: string | null;
         };
         /** CoverageItem */
         CoverageItem: {

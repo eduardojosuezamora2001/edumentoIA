@@ -133,7 +133,8 @@ test("queues a sourced job and requires explicit review before saving an approve
   fireEvent.change(screen.getByLabelText("Tema y objetivos de la actividad"), {
     target: { value: "Redes seguras" },
   })
-  fireEvent.change(screen.getByLabelText("Cantidad de preguntas (1–5)"), {
+  fireEvent.click(screen.getByRole("button", { name: /Selección única/ }))
+  fireEvent.change(screen.getAllByLabelText("Cantidad (0–5)")[0], {
     target: { value: "1" },
   })
   fireEvent.click(screen.getByRole("button", { name: "Generar cuestionario" }))

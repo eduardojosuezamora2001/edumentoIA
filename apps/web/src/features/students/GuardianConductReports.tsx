@@ -1,6 +1,8 @@
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { z } from "zod"
+import { Button } from "@workspace/ui/components/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
@@ -46,19 +48,53 @@ export function GuardianConductReports({ reports }: { reports: Reports }) {
     </FieldGroup>
     <FilterPanel>
       <FilterResults filterKey={`${category}/${year}`} limit={limit} page={page} loading={false}>
-        {rows.length ? <ul className="divide-y">
+        {rows.length ? <table className="w-full text-left text-sm">
+          <caption className="sr-only">{t("recordConduct")}</caption>
+          <thead className="sticky top-0 bg-muted">
+            <tr>{["conduct.category", "historyDate", "conduct.referencePoints", "conduct.actions"].map(key =>
+              <th key={key} scope="col" className="whitespace-nowrap border-b px-4 py-3">{t(key)}</th>)}</tr>
+          </thead>
+          <tbody>
           {rows.slice((page - 1) * limit, page * limit).map(({ report, date }) => (
-            <li key={report.id} className="grid gap-2 p-4">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <strong>{categoryLabel(report.category)}</strong>
-                <time dateTime={report.occurred_at} className="text-sm text-muted-foreground">{dateFormatter.format(date)}</time>
-                <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{report.reference_points} {t("recordPoints")}</span>
-              </div>
-              <p className="whitespace-pre-wrap wrap-anywhere text-sm">{report.description}</p>
-              {report.proposed_action && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{report.proposed_action}</p>}
-            </li>
+            <tr key={report.id} className="border-b last:border-b-0 odd:bg-muted/25">
+              <th scope="row" className="whitespace-nowrap px-4 py-3 font-medium">{categoryLabel(report.category)}</th>
+              <td className="whitespace-nowrap px-4 py-3"><time dateTime={report.occurred_at}>{dateFormatter.format(date)}</time></td>
+              <td className="px-4 py-3 tabular-nums">{report.reference_points}</td>
+              <td className="px-4 py-3">
+                <Dialog>
+                  <DialogTrigger render={<Button variant="outline" size="sm" />}>{t("conduct.view")}</DialogTrigger>
+                  <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+                    <DialogHeader>
+                      <DialogTitle>{t("conduct.details")}</DialogTitle>
+                      <DialogDescription>
+                        {categoryLabel(report.category)} · {dateFormatter.format(date)} · {report.reference_points} {t("recordPoints")}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <dl className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">{t("conduct.issuer")}</dt>
+                        <dd>{report.issuer_name ?? t("conduct.notRecorded")}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">{t("historySubject")}</dt>
+                        <dd>{report.subject_name ?? t("conduct.notRecorded")}</dd>
+                      </div>
+                    </dl>
+                    <section className="grid gap-1">
+                      <h3 className="font-semibold">{t("conduct.description")}</h3>
+                      <p className="whitespace-pre-wrap wrap-anywhere">{report.description}</p>
+                    </section>
+                    {report.proposed_action && <section className="grid gap-1">
+                      <h3 className="font-semibold">{t("conduct.proposedAction")}</h3>
+                      <p className="whitespace-pre-wrap wrap-anywhere">{report.proposed_action}</p>
+                    </section>}
+                  </DialogContent>
+                </Dialog>
+              </td>
+            </tr>
           ))}
-        </ul> : <p className="p-4">{t(category || year ? "conduct.noMatches" : "conduct.empty")}</p>}
+          </tbody>
+        </table> : <p className="p-4">{t(category || year ? "conduct.noMatches" : "conduct.empty")}</p>}
       </FilterResults>
       <FilterPagination limit={limit} page={page} totalPages={pages} loading={false}
         hasPrevious={page > 1} hasNext={page < pages} onLimitChange={value => { setLimit(value); setPage(1) }}

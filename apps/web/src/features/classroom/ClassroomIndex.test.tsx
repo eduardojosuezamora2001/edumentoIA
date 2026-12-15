@@ -81,7 +81,7 @@ test("filters classroom titles and codes and paginates the authorized results", 
   expect(screen.getByRole("link", { name: "Abrir aula: Matemáticas" })).toBeTruthy()
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "matematicas" } })
   expect(screen.getByRole("link", { name: "Abrir aula: Matemáticas" })).toBeTruthy()
-  expect(screen.getByText("Página 1")).toBeTruthy()
+  expect(screen.getAllByRole("status").some(status => status.textContent?.includes("Página 1 / 1"))).toBe(true)
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "9-2" } })
   expect(screen.getByRole("link", { name: "Abrir aula: Inglés 2" })).toBeTruthy()
 })

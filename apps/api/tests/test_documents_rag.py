@@ -80,7 +80,11 @@ CLASSROOM_TABLES = {
 }
 PHASE4_TABLES = {
     "students",
+    "student_credentials",
     "student_institution_records",
+    "student_institution_transfers",
+    "student_conduct_reports",
+    "enrollment_activations",
     "enrollments",
     "section_memberships",
     "section_enrollment_origins",

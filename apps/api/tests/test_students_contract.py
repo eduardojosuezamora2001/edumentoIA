@@ -35,6 +35,7 @@ def test_guardian_review_contract_exposes_only_submitted_response_fields():
         "submission_text",
     }
     assert set(schemas["GuardianAnswerOut"]["properties"]) == {
+        "feedback",
         "id",
         "prompt",
         "kind",

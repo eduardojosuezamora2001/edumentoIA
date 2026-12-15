@@ -66,7 +66,7 @@ export function GroupReferences({ institution, group, token, officialOnly = fals
               <dl><PlanningDatum label={t("academic:catalogEvidence")} value={sourceUrl
                 ? <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">{sourceUrl}</a>
                 : regulation.evidence_ref} /></dl>
-              <p className="text-muted-foreground">PDF · v{regulation.number}</p>
+              <p className="font-medium">{regulation.title} · v{regulation.number}</p>
             </div>
             <PendingButton pending={download.isPending} variant="outline" type="button" onClick={() => download.mutate()}>
               {t("academic:catalogDownloadPlanning")}
