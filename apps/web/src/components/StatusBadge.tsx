@@ -7,8 +7,10 @@ const tones = new Map<string, "success" | "warning" | "destructive">([
   ["pending", "warning"], ["pending_setup", "warning"], ["requested", "warning"],
   ["submitted", "warning"], ["awaiting_review", "warning"], ["awaiting_guardian_confirmation", "warning"], ["late", "warning"],
   ["suspended", "warning"],
+  ["conduct_warning", "warning"],
   ["rejected", "destructive"], ["dismissed", "destructive"], ["revoked", "destructive"],
-  ["failed", "destructive"], ["absent", "destructive"],
+  ["failed", "destructive"], ["absent", "destructive"], ["conduct_failed", "destructive"],
+  ["conduct_passed", "success"],
 ])
 
 export function StatusBadge({ status, children }: { status: string; children: ReactNode }) {

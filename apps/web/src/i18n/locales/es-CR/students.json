@@ -300,6 +300,12 @@
   "error_409": "Ya existe una matrícula activa o no hay cupo. Actualiza la lista y comprueba el grupo.",
   "error_422": "Revisa los datos y la membresía de estudiante vinculada.",
   "conduct": {
+    "scoreLabel": "Nota de conducta",
+    "score": "Nota de conducta: {{score}}/100",
+    "minimum": "Mínima para aprobar: {{minimum}}",
+    "failed": "Reprobado en conducta",
+    "warning": "Cerca del mínimo",
+    "good": "Sobre el mínimo",
     "issuer": "Emitida por",
     "notRecorded": "Sin registrar",
     "actions": "Acciones",

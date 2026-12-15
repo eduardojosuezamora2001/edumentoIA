@@ -300,6 +300,12 @@
   "error_409": "An active enrollment already exists or the group is full. Refresh the list and check the group.",
   "error_422": "Check the details and the linked student membership.",
   "conduct": {
+    "scoreLabel": "Conduct score",
+    "score": "Conduct score: {{score}}/100",
+    "minimum": "Minimum to pass: {{minimum}}",
+    "failed": "Failed conduct",
+    "warning": "Near the minimum",
+    "good": "Above the minimum",
     "issuer": "Issued by",
     "notRecorded": "Not recorded",
     "actions": "Actions",

@@ -8,6 +8,7 @@ import { ClassroomDirectory } from "../classroom/ClassroomDirectory"
 import { GuardianGrades } from "./GuardianGrades"
 import { GuardianAttendance } from "./GuardianAttendance"
 import { GuardianConductReports } from "./GuardianConductReports"
+import { ConductScore } from "./ConductScore"
 
 const enrollment = z.object({
   enrollment_id: z.guid().nullish(),
@@ -161,6 +162,7 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
   return <section className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-6">
     <header className="grid gap-1">
       <h2 className={family ? "wrap-break-word text-2xl font-semibold tracking-tight sm:text-3xl" : "text-lg font-semibold"}>{record.student_name}</h2>
+      {family && <ConductScore enrollments={record.enrollments} reports={record.conduct} sections={record.current_sections} />}
       <p className="text-muted-foreground">{record.institution_name}</p>
     </header>
     {family ? <Tabs defaultValue="classes">
