@@ -6114,6 +6114,8 @@ export interface components {
             } | null;
             /** Earned Points */
             earned_points: string;
+            /** Feedback */
+            feedback?: string | null;
             /**
              * Id
              * Format: uuid
@@ -7182,6 +7184,8 @@ export interface components {
             activity_id: string;
             /** Activity Title */
             activity_title: string;
+            /** Feedback */
+            feedback?: string | null;
             /**
              * Group Id
              * Format: uuid
@@ -15479,7 +15483,9 @@ export interface operations {
     };
     create_conduct_report_api_v1_institutions__institution_id__students__record_id__conduct_reports_post: {
         parameters: {
-            query?: never;
+            query?: {
+                group_id?: string | null;
+            };
             header?: never;
             path: {
                 institution_id: string;

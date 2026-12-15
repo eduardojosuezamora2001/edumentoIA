@@ -3,6 +3,7 @@ import { Badge } from "@workspace/ui/components/badge"
 import { PendingButton } from "../../components/PendingButton"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { BookOpen01Icon, CheckmarkCircle02Icon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { ConductReportDialog } from "../students/ConductReports"
 import { FilterHeading, FilterLayout, FilterPanel, FilterPagination, FilterResults } from "../../components/FilterLayout"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
@@ -278,7 +279,9 @@ export function ClassroomPage() {
   >()
   const activityEdit = localActivityEdit === undefined && linkedActivity.data?.group_id === groupId
     ? linkedActivity.data : localActivityEdit
-  const [activityMode, setActivityMode] = useState<"settings" | "questions" | undefined>()
+  const [activityMode, setActivityMode] = useState<"settings" | "questions" | undefined>(
+    () => linkedId.success && params.get("mode") === "settings" ? "settings" : undefined,
+  )
   const [questionEdit, setQuestionEdit] = useState<
     Question | null | undefined
   >()
@@ -567,6 +570,7 @@ export function ClassroomPage() {
               if (params.has("activity")) {
                 const next = new URLSearchParams(params)
                 next.delete("activity")
+                next.delete("mode")
                 setParams(next, { replace: true })
               }
             }}>{t("activities")}</Button>
@@ -737,6 +741,7 @@ function ClassroomStudents({ base, groupId, token }: { base: string; groupId: st
   const [search, setSearch] = useState("")
   const [limit, setLimit] = useState(20)
   const [requestedPage, setPage] = useState(1)
+  const [conductStudent, setConductStudent] = useState<{ record_id: string; display_name: string } | null>(null)
   const roster = useQuery({
     queryKey: ["classroom-roster", base, groupId, token],
     queryFn: ({ signal }) => api(
@@ -760,7 +765,12 @@ function ClassroomStudents({ base, groupId, token }: { base: string; groupId: st
         {roster.isPending ? <p role="status" className="p-4">{t("loading")}</p>
           : roster.isError ? <p role="alert" className="p-4">{t("requestError")}</p>
           : matches.length ? <ul className="divide-y divide-border">{matches.slice((page - 1) * limit, page * limit).map(student =>
-            <li key={student.enrollment_id} className="px-4 py-3 text-sm">{student.display_name}</li>
+            <li key={student.enrollment_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <span className="font-medium">{student.display_name}</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => setConductStudent(student)}>
+                {t("students:conduct.create")}
+              </Button>
+            </li>
           )}</ul>
           : <p role="status" className="p-4">{t(roster.data.length ? "students:empty" : "emptyStudents")}</p>}
       </FilterResults>
@@ -775,5 +785,7 @@ function ClassroomStudents({ base, groupId, token }: { base: string; groupId: st
         next={() => setPage(page + 1)}
       />
     </FilterPanel>
+    {conductStudent && <ConductReportDialog scope={{ base, groupId, userId: token, recordId: conductStudent.record_id }}
+      name={conductStudent.display_name} close={() => setConductStudent(null)} />}
   </FilterLayout>
 }

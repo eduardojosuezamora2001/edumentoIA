@@ -4,12 +4,13 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.academic.service import require_manager
 from app.identity_access.models import now_utc
 from app.students import repository
-from app.students.models import ConductReport, StudentInstitutionRecord
+from app.students.models import ConductReport, Enrollment, StudentInstitutionRecord
 from app.students.schemas import (
     Category,
     ConductReportIn,
@@ -79,11 +80,29 @@ async def create_report(
     institution_id: uuid.UUID,
     record_id: uuid.UUID,
     data: ConductReportIn,
+    *,
+    group_id: uuid.UUID | None = None,
 ) -> ConductReport:
     async with session.begin():
-        record = await scoped_record(
-            session, actor, institution_id, record_id, lock=True
-        )
+        if group_id is None:
+            record = await scoped_record(
+                session, actor, institution_id, record_id, lock=True
+            )
+        else:
+            from app.classroom.policies import group_access
+
+            await group_access(session, actor, institution_id, group_id, write=True)
+            record = await repository.record(session, institution_id, record_id, lock=True)
+            enrollment = await session.scalar(
+                select(Enrollment.id).where(
+                    Enrollment.institution_id == institution_id,
+                    Enrollment.group_id == group_id,
+                    Enrollment.record_id == record_id,
+                    Enrollment.status == "active",
+                )
+            )
+            if record is None or enrollment is None:
+                raise HTTPException(404, "Active classroom enrollment unavailable")
         if record.status != "active":
             raise HTTPException(409, "An active student record is required")
         if data.occurred_at > now_utc():

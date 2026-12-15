@@ -2,7 +2,10 @@ import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { Link } from "react-router-dom"
+import { CheckmarkCircle02Icon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog"
 import { Input } from "@workspace/ui/components/input"
 import { GradeCombobox } from "@workspace/ui/components/grade-combobox"
@@ -113,13 +116,30 @@ function ReuseDialog({ institution, token, activity, targets }: {
     <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>{t("reuseActivity")}</DialogTrigger>
     <DialogContent className="max-h-[85dvh] overflow-y-auto">
       <DialogHeader>
-        <DialogTitle>{t("reuseActivity")}</DialogTitle>
-        <DialogDescription>{t("reuseActivityDescription")}</DialogDescription>
+        {reuse.data && <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-success/15 text-success">
+          <HugeiconsIcon icon={CheckmarkCircle02Icon} aria-hidden="true" />
+        </div>}
+        <DialogTitle>{t(reuse.data ? "reuseActivitySuccess" : "reuseActivity")}</DialogTitle>
+        <DialogDescription>{reuse.data ? activity.title : t("reuseActivityDescription")}</DialogDescription>
       </DialogHeader>
       {reuse.data ? <ul className="grid gap-2">
-        {reuse.data.map(copy => <li key={copy.id}>
-          {targets.find(target => target.id === copy.group_id)?.code}
-        </li>)}
+        {reuse.data.map(copy => {
+          const group = targets.find(target => target.id === copy.group_id)?.code ?? copy.group_id
+          const query = new URLSearchParams({ activity: copy.id, mode: "settings" })
+          return <li key={copy.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+            <div className="grid gap-1">
+              <strong>{group}</strong>
+              <span className="text-xs text-muted-foreground">{t("draft")}</span>
+            </div>
+            <Link className={buttonVariants({ size: "sm" })}
+              to={`/institutions/${institution}/classrooms/${copy.group_id}?${query}`}
+              target="_blank" rel="noopener noreferrer"
+              aria-label={t("reuseActivityConfigureGroup", { group })}>
+              <HugeiconsIcon icon={Settings01Icon} data-icon="inline-start" aria-hidden="true" />
+              {t("reuseActivityConfigure")}
+            </Link>
+          </li>
+        })}
       </ul> : targets.length ? <>
         <fieldset className="grid gap-2" disabled={reuse.isPending}>
           <legend className="mb-2 font-medium">{t("sections")}</legend>

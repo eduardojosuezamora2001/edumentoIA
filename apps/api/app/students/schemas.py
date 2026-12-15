@@ -154,6 +154,7 @@ class LinkedAttendanceOut(BaseModel):
 
 
 class PublishedGradeOut(BaseModel):
+    feedback: str | None = None
     group_id: uuid.UUID
     activity_id: uuid.UUID
     activity_title: str
@@ -282,6 +283,7 @@ class AssessmentGradeOut(BaseModel):
 
 
 class GuardianAnswerOut(BaseModel):
+    feedback: str | None = None
     id: uuid.UUID
     prompt: str
     kind: str

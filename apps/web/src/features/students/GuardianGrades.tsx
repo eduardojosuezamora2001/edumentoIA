@@ -13,7 +13,6 @@ import { PreviewAnswer, QuestionPreviewPanel } from "../classroom/QuestionPrevie
 import type { QuestionResult } from "../classroom/QuestionNavigation"
 import type { academicRecordSchema } from "./AcademicRecord"
 
-const kinds = ["exam", "quiz", "assignment", "project", "practice"] as const
 const reviewSchema = z.object({
   answers: z.array(z.object({
     id: z.guid(), prompt: z.string(), kind: z.string(),
@@ -21,6 +20,7 @@ const reviewSchema = z.object({
     left: z.array(z.string()).nullish(), right: z.array(z.string()).nullish(),
     answer: z.union([z.string(), z.array(z.string()), z.record(z.string(), z.string())]).nullable(),
     earned_points: z.string(), max_points: z.string(),
+    feedback: z.string().nullish(),
   })),
   submission_text: z.string().nullable(),
 })
@@ -30,8 +30,10 @@ type Grade = {
   activity_title: string
   group_id: string
   kind: string
-  points: string
-  max_points: string
+  points?: string
+  max_points?: string
+  due_at?: string | null
+  feedback?: string | null
   attempt_number?: number
 }
 
@@ -58,42 +60,57 @@ function ReviewedQuestions({ answers }: { answers: z.infer<typeof reviewSchema>[
       <span>{t(`reviewResult_${outcome}`)}</span>
       <span className="tabular-nums">· {number.format(Number(current.earned_points))} / {number.format(Number(current.max_points))}</span>
     </div>
+    {current.feedback && <p className="whitespace-pre-wrap rounded-lg border p-3 text-sm">{current.feedback}</p>}
   </QuestionPreviewPanel>
 }
 
-export function GuardianGrades({ record }: { record: AcademicRecordData }) {
+export function GuardianGrades({ record, canViewGrades = true }: { record: AcademicRecordData; canViewGrades?: boolean }) {
   const { t, i18n } = useTranslation("students")
   const { session } = useAuth()
   const token = session?.user.id ?? ""
   const filterId = useId()
   const yearId = useId()
+  const subjectId = useId()
+  const [subject, setSubject] = useState("")
   const [kind, setKind] = useState("")
   const [year, setYear] = useState("")
   const [limit, setLimit] = useState(10)
   const [requestedPage, setPage] = useState(1)
   const [selected, select] = useState<Grade | null>(null)
-  const grouped = new Map<string, Grade>()
+  const grouped = new Map<string, Grade>(record.activities.map(activity => [activity.id, {
+    activity_id: activity.id, activity_title: activity.title, group_id: activity.group_id,
+    kind: activity.kind, due_at: activity.due_at,
+  }]))
   const published = new Set<string>()
-  for (const result of record.assessment_grades) grouped.set(result.activity_id, result)
-  for (const grade of record.grades) {
+  for (const result of canViewGrades ? record.assessment_grades : []) {
+    grouped.set(result.activity_id, { ...grouped.get(result.activity_id), ...result })
+  }
+  for (const grade of canViewGrades ? record.grades : []) {
     const result = grouped.get(grade.activity_id)
     if (published.has(grade.activity_id)) continue
     published.add(grade.activity_id)
-    grouped.set(grade.activity_id, { ...grade, kind: grade.kind || result?.kind || "", attempt_number: result?.attempt_number })
+    grouped.set(grade.activity_id, { ...result, ...grade, kind: grade.kind || result?.kind || "" })
   }
+  const subjects = new Map(record.enrollments.map(row => [row.group_id, row.subject_name ?? row.group]))
+  const subjectOptions = [...new Set(Array.from(grouped.values(), row => subjects.get(row.group_id)).filter((value): value is string => !!value))].sort()
+  const kinds = [...new Set(Array.from(grouped.values(), row => row.kind).filter(Boolean))]
   const groupYears = new Map(record.enrollments.map(row => [row.group_id, String(row.year)]))
   const years = [...new Set(Array.from(grouped.values(), row => groupYears.get(row.group_id))
     .filter((value): value is string => !!value))].sort().reverse()
   const rows = Array.from(grouped.values()).filter(row =>
-    (!kind || row.kind === kind) && (!year || groupYears.get(row.group_id) === year))
+    (!kind || row.kind === kind) && (!year || groupYears.get(row.group_id) === year) &&
+    (!subject || subjects.get(row.group_id) === subject))
   const totalPages = Math.max(1, Math.ceil(rows.length / limit))
   const page = Math.min(requestedPage, totalPages)
-  const subjects = new Map(record.enrollments.map(row => [row.group_id, row.subject_name ?? row.group]))
+  const dates = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "America/Costa_Rica" })
+  const canReview = (row: Grade) => canViewGrades && (row.attempt_number != null ||
+    (row.points != null && (row.kind === "assignment" || row.kind === "project")))
+  const showAnswers = !!selected && canReview(selected)
   const score = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 })
   const percent = new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 2 })
   const review = useQuery({
     queryKey: ["guardian-activity-review", record.institution_id, record.record_id, selected?.activity_id, selected?.attempt_number, token],
-    enabled: !!selected && !!token,
+    enabled: showAnswers && !!token,
     gcTime: 0,
     queryFn: ({ signal }) => {
       const suffix = selected!.attempt_number == null ? "" : `?attempt_number=${selected!.attempt_number}`
@@ -105,13 +122,20 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
   })
 
   return <FilterLayout>
-    <FilterHeading title={t("grades")} headingAs="h2" headingVisuallyHidden />
+    <FilterHeading title={t("guardianEvaluations")} headingAs="h2" headingVisuallyHidden />
     <div className="flex flex-wrap gap-3">
       <Field className="w-auto">
         <FieldLabel htmlFor={yearId}>{t("academicSummary.academicYear")}</FieldLabel>
         <NativeSelect id={yearId} value={year} onChange={event => { setYear(event.target.value); setPage(1) }}>
           <NativeSelectOption value="">{t("academicSummary.allYears")}</NativeSelectOption>
           {years.map(value => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+        </NativeSelect>
+      </Field>
+      <Field className="w-auto">
+        <FieldLabel htmlFor={subjectId}>{t("historySubject")}</FieldLabel>
+        <NativeSelect id={subjectId} value={subject} onChange={event => { setSubject(event.target.value); setPage(1) }}>
+          <NativeSelectOption value="">{t("activityAllSubjects")}</NativeSelectOption>
+          {subjectOptions.map(value => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
         </NativeSelect>
       </Field>
       <Field className="w-auto">
@@ -123,7 +147,7 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
       </Field>
     </div>
     <FilterPanel>
-      <FilterResults filterKey={`${year}/${kind}`} limit={limit} page={page} loading={false}>
+      <FilterResults filterKey={JSON.stringify([year, kind, subject])} limit={limit} page={page} loading={false}>
         {rows.length ? <ul className="divide-y">
           {rows.slice((page - 1) * limit, page * limit).map(row => (
             <li key={row.activity_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -133,21 +157,22 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
                   {[row.kind && t(`classroom:${row.kind}`), subjects.get(row.group_id), groupYears.get(row.group_id),
                     row.attempt_number && `${t("classroom:attempt")} ${row.attempt_number}`].filter(Boolean).join(" · ")}
                 </p>
+                {row.due_at && <p className="text-sm text-muted-foreground">{t("activityDueDate")}: <time dateTime={row.due_at}>{dates.format(new Date(row.due_at))}</time></p>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="grid text-sm tabular-nums">
+                {canViewGrades && <div className="grid text-sm tabular-nums">
                   <span className="text-muted-foreground">{t("gradeEarned")}</span>
-                  <strong>{score.format(Number(row.points))} / {score.format(Number(row.max_points))}
+                  <strong>{row.points == null ? t("guardianGradePending") : <>{score.format(Number(row.points))} / {score.format(Number(row.max_points))}
                     {Number(row.max_points) > 0 ? ` · ${percent.format(Number(row.points) / Number(row.max_points))}` : ""}
-                  </strong>
-                </div>
-                {row.attempt_number != null || row.kind === "assignment" || row.kind === "project" ? (
-                  <Button variant="outline" onClick={() => select(row)}>{t("guardianViewAnswers")}</Button>
+                  </>}</strong>
+                </div>}
+                {canReview(row) || row.feedback ? (
+                  <Button variant="outline" onClick={() => select(row)}>{t(canReview(row) ? "guardianViewAnswers" : "guardianFeedback")}</Button>
                 ) : null}
               </div>
             </li>
           ))}
-        </ul> : <p className="p-4">{t(kind || year ? "gradeNoMatches" : "emptyGrades")}</p>}
+        </ul> : <p className="p-4">{t(kind || year || subject ? "activityNoMatches" : "recordEmpty")}</p>}
       </FilterResults>
       <FilterPagination limit={limit} page={page} totalPages={totalPages} loading={false}
         hasPrevious={page > 1} hasNext={page < totalPages}
@@ -157,13 +182,17 @@ export function GuardianGrades({ record }: { record: AcademicRecordData }) {
     <Dialog open={!!selected} onOpenChange={open => { if (!open) select(null) }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>{t("guardianViewAnswers")}</DialogTitle>
+          <DialogTitle>{t(showAnswers ? "guardianViewAnswers" : "guardianFeedback")}</DialogTitle>
           <DialogDescription>{selected?.activity_title}</DialogDescription>
         </DialogHeader>
-        {review.isPending ? <p role="status">{t("classroom:loading")}</p>
+        {selected?.feedback && <section className="grid gap-2 rounded-lg border bg-muted/40 p-3">
+          <h3 className="font-semibold">{t("guardianFeedback")}</h3>
+          <p className="whitespace-pre-wrap wrap-anywhere">{selected.feedback}</p>
+        </section>}
+        {showAnswers && (review.isPending ? <p role="status">{t("classroom:loading")}</p>
           : review.isError ? <p role="alert">{t("guardianAnswersUnavailable")}</p>
             : review.data.answers.length && selected ? <ReviewedQuestions key={selected.activity_id} answers={review.data.answers} />
-              : <p className="whitespace-pre-wrap wrap-anywhere">{review.data.submission_text || t("guardianNoWrittenSubmission")}</p>}
+              : <p className="whitespace-pre-wrap wrap-anywhere">{review.data.submission_text || t("guardianNoWrittenSubmission")}</p>)}
       </DialogContent>
     </Dialog>
   </FilterLayout>

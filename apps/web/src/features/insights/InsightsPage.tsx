@@ -7,13 +7,10 @@ import { z } from "zod"
 import { classroomActivityOptions } from "../../services/classroom"
 import { useAuth } from "../auth/provider"
 import { AnalyticsPanel } from "./AnalyticsPanel"
-import { CoveragePanel } from "./CoveragePanel"
 import { MonitoringPanel } from "./MonitoringPanel"
-import { RecommendationsPanel } from "./RecommendationsPanel"
-import { UsagePanel } from "./UsagePanel"
 
-type Section = "monitor" | "analytics" | "coverage" | "recommendations" | "usage"
-const sections: Section[] = ["monitor", "analytics", "coverage", "recommendations", "usage"]
+type Section = "monitor" | "analytics"
+const sections: Section[] = ["monitor", "analytics"]
 
 export function InsightsPage() {
   const { institutionId = "", groupId = "" } = useParams()
@@ -26,20 +23,16 @@ export function InsightsPage() {
   const valid = z.guid().safeParse(institutionId).success && z.guid().safeParse(groupId).success && !!token
   const activities = useQuery({
     ...classroomActivityOptions(institutionId, groupId, token),
-    enabled: valid && (section === "monitor" || section === "coverage"),
+    enabled: valid && section === "monitor",
   })
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
-  const summaries = activities.data ?? []
-  const exams = summaries.filter((item) => (item.kind === "exam" || item.kind === "quiz") && item.status === "published")
+  const exams = (activities.data ?? []).filter((item) => (item.kind === "exam" || item.kind === "quiz") && item.status === "published")
   return <div className="flex flex-col gap-5">
     <PageHeading title={t("title")} description={t("groupScope")}
       action={<Link className="text-sm font-medium text-primary underline underline-offset-4" to={`/institutions/${institutionId}/classrooms/${groupId}`}>{t("backToClassroom")}</Link>} />
     <nav className="flex gap-2 overflow-x-auto border-b border-border pb-2" aria-label={t("sections")}>{sections.map((item) => <button key={item} type="button" className={`min-h-11 shrink-0 rounded-md px-3 text-sm ${section === item ? "bg-muted font-medium" : "hover:bg-muted"}`} aria-current={section === item ? "page" : undefined} onClick={() => setSection(item)}>{t(`section_${item}`)}</button>)}</nav>
     {section === "monitor" && <MonitoringPanel institution={institutionId} token={token} exams={exams} />}
     {section === "analytics" && <AnalyticsPanel institution={institutionId} group={groupId} token={token} />}
-    {section === "coverage" && <CoveragePanel institution={institutionId} group={groupId} token={token} activities={summaries} />}
-    {section === "recommendations" && <RecommendationsPanel institution={institutionId} group={groupId} token={token} />}
-    {section === "usage" && <UsagePanel institution={institutionId} token={token} />}
-    {activities.isError && section !== "analytics" && section !== "usage" && <p role="alert" className="text-sm text-muted-foreground">{t("activitiesUnavailable")}</p>}
+    {activities.isError && section === "monitor" && <p role="alert" className="text-sm text-muted-foreground">{t("activitiesUnavailable")}</p>}
   </div>
 }

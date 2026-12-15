@@ -680,6 +680,7 @@ async def grades_for_record(
             points=grade.points,
             max_points=item.max_points,
             recorded_at=grade.recorded_at,
+            feedback=grade.comment or None,
         )
         for grade, item, content in rows
     ]

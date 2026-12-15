@@ -6,6 +6,8 @@ import { StatusBadge } from "../../components/StatusBadge"
 import { ApiError } from "../../services/http"
 import { ClassroomDirectory } from "../classroom/ClassroomDirectory"
 import { GuardianGrades } from "./GuardianGrades"
+import { GuardianAttendance } from "./GuardianAttendance"
+import { GuardianConductReports } from "./GuardianConductReports"
 
 const enrollment = z.object({
   enrollment_id: z.guid().nullish(),
@@ -29,6 +31,7 @@ export const academicRecordSchema = z.object({
   grades: z.array(z.object({
     group_id: z.guid(), activity_id: z.guid(), activity_title: z.string(),
     kind: z.string().default(""),
+    feedback: z.string().nullish(),
     points: z.coerce.string(), max_points: z.coerce.string(), recorded_at: z.string(),
   })),
   assessment_grades: z.array(z.object({
@@ -114,15 +117,16 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
       {!record.enrollments.length && <p className="text-sm text-muted-foreground">{t("recordEmpty")}</p>}
       </>}
     </RecordSection>
-    {activities && <RecordSection tabbed={family} value="activities" label={t("recordActivities")} open>
+    {activities && !family && <RecordSection tabbed={false} value="activities" label={t("recordActivities")} open>
       <ul className="divide-y">{record.activities.map(row => <li key={row.id} className="py-2 text-sm">
         {row.title} · {groups.get(row.group_id)} · {t(`classroom:${row.kind}`, { defaultValue: row.kind })}
         {row.due_at && ` · ${date(row.due_at)}`}
       </li>)}</ul>
       {!record.activities.length && <p className="text-sm text-muted-foreground">{t("recordEmpty")}</p>}
     </RecordSection>}
-    <RecordSection tabbed={family} value="grades" label={t("grades")}>
-      {!canViewGrades ? <p>{t("gradesNotGranted")}</p> : family ? <GuardianGrades key={record.record_id} record={record} /> : <>
+    <RecordSection tabbed={family} value="grades" label={t(family ? "guardianEvaluations" : "grades")}>
+      {family ? <GuardianGrades key={record.record_id} record={record} canViewGrades={canViewGrades} />
+        : !canViewGrades ? <p>{t("gradesNotGranted")}</p> : <>
         <ul className="divide-y">{record.grades.map(row => <li key={`${row.activity_id}/${row.recorded_at}`} className="py-2 text-sm">
           {row.activity_title} · {groups.get(row.group_id)} · {date(row.recorded_at)} · {row.points} / {row.max_points}
         </li>)}
@@ -133,7 +137,8 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
       </>}
     </RecordSection>
     <RecordSection tabbed={family} value="attendance" label={t("attendance")}>
-      {!canViewAttendance ? <p>{t("attendanceNotGranted")}</p> : <>
+      {!canViewAttendance ? <p>{t("attendanceNotGranted")}</p>
+        : family ? <GuardianAttendance entries={record.attendance} /> : <>
         <ul className="divide-y">{record.attendance.map((row, index) => <li key={index} className="flex flex-wrap gap-2 py-2 text-sm">
           <time dateTime={row.occurs_on}>{date(row.occurs_on)}</time>
           <StatusBadge status={row.status}>{t(`attendance_${row.status}`)}</StatusBadge>
@@ -143,11 +148,13 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
       </>}
     </RecordSection>
     <RecordSection tabbed={family} value="conduct" label={t("recordConduct")}>
+      {family ? <GuardianConductReports reports={record.conduct} /> : <>
       <ul className="divide-y">{record.conduct.map(row => <li key={row.id} className="grid gap-1 py-2 text-sm">
         <strong>{date(row.occurred_at)} · {t(`conduct.options.${row.category}.name`, { defaultValue: row.category })} · {row.reference_points} {t("recordPoints")}</strong>
         <span>{row.description}</span>{row.proposed_action && <span>{row.proposed_action}</span>}
       </li>)}</ul>
       {!record.conduct.length && <p>{t("recordEmpty")}</p>}
+      </>}
     </RecordSection>
   </>
   return <section className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-6">
@@ -158,8 +165,7 @@ export function AcademicRecord({ record, activities = false, canViewAttendance =
     {family ? <Tabs defaultValue="classes">
       <TabsList variant="line" aria-label={t("familyStudents")}>
         <TabsTrigger value="classes">{t("academic:classroomsTab")}</TabsTrigger>
-        {activities && <TabsTrigger value="activities">{t("recordActivities")}</TabsTrigger>}
-        <TabsTrigger value="grades">{t("grades")}</TabsTrigger>
+        <TabsTrigger value="grades">{t("guardianEvaluations")}</TabsTrigger>
         <TabsTrigger value="attendance">{t("attendance")}</TabsTrigger>
         <TabsTrigger value="conduct">{t("recordConduct")}</TabsTrigger>
       </TabsList>

@@ -252,9 +252,10 @@ async def create_conduct_report(
     data: schemas.ConductReportIn,
     session: Session,
     user: User,
+    group_id: uuid.UUID | None = None,
 ):
     return await conduct.create_report(
-        session, user.id, institution_id, record_id, data
+        session, user.id, institution_id, record_id, data, group_id=group_id
     )
 
 

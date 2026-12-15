@@ -14,7 +14,7 @@ import { api } from "../../services/http"
 const points = { very_minor: 5, minor: 10, serious: 20, very_serious: 35, critical: 50 } as const
 const categories = z.enum(Object.keys(points) as [keyof typeof points, ...(keyof typeof points)[]])
 const report = z.object({ id: z.guid(), category: categories, occurred_at: z.string(), description: z.string(), reference_points: z.number(), proposed_action: z.string().nullable() })
-type Scope = { base: string; recordId: string; userId: string }
+type Scope = { base: string; recordId: string; userId: string; groupId?: string }
 const queryKey = ({ base, recordId, userId }: Scope) => ["conduct-reports", base, recordId, userId]
 const endpoint = ({ base, recordId }: Scope) => `${base}/students/${recordId}/conduct-reports`
 
@@ -24,7 +24,10 @@ export function ConductReportDialog({ scope, name, close }: { scope: Scope; name
   const cache = useQueryClient()
   const [category, setCategory] = useState<z.infer<typeof categories>>("very_minor")
   const create = useMutation({
-    mutationFn: (body: object) => api(endpoint(scope), scope.userId, report, { method: "POST", body: JSON.stringify(body) }),
+    mutationFn: (body: object) => api(
+      endpoint(scope) + (scope.groupId ? `?${new URLSearchParams({ group_id: scope.groupId })}` : ""),
+      scope.userId, report, { method: "POST", body: JSON.stringify(body) },
+    ),
     onSuccess: () => { void cache.invalidateQueries({ queryKey: queryKey(scope) }); toast.success(t("conduct.saved")); close() },
   })
   return <FormDialog open onOpenChange={open => { if (!open) close() }} title={t("conduct.create")} description={name} pending={create.isPending}>

@@ -1,4 +1,7 @@
 {
+  "reuseActivitySuccess": "Actividad agregada a los siguientes grupos",
+  "reuseActivityConfigure": "Ir a configurar",
+  "reuseActivityConfigureGroup": "Ir a configurar en {{group}} (abre en otra pestaña)",
   "teacherActivityYear": "Año lectivo",
   "teacherActivityView": "Ver",
   "reuseActivity": "Aplicar a sección/es",

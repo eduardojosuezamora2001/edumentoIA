@@ -127,6 +127,7 @@ async def guardian_activity_review(
                 right=question.get("right"),
                 answer=attempt.answers.get(question["id"]),
                 earned_points=attempt.grades[question["id"]]["points"],
+                feedback=attempt.grades[question["id"]].get("feedback"),
                 max_points=question["points"],
             )
             for question in questions
