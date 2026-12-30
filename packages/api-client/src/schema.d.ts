@@ -1155,6 +1155,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions/{institution_id}/classrooms/{group_id}/question-generations/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Generation */
+        post: operations["retry_generation_api_v1_institutions__institution_id__classrooms__group_id__question_generations__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institutions/{institution_id}/classrooms/{group_id}/question-media": {
         parameters: {
             query?: never;
@@ -2827,7 +2844,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Read Transfer Location */
+        get: operations["read_transfer_location_api_v1_institutions__institution_id__student_transfers_location_get"];
         /** Update Transfer Location */
         put: operations["update_transfer_location_api_v1_institutions__institution_id__student_transfers_location_put"];
         post?: never;
@@ -11330,6 +11348,39 @@ export interface operations {
             };
         };
     };
+    retry_generation_api_v1_institutions__institution_id__classrooms__group_id__question_generations__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+                group_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_question_media_api_v1_institutions__institution_id__classrooms__group_id__question_media_post: {
         parameters: {
             query?: never;
@@ -15099,6 +15150,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransferGuardianOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_transfer_location_api_v1_institutions__institution_id__student_transfers_location_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferCenterOut"];
                 };
             };
             /** @description Validation Error */

@@ -64,7 +64,11 @@ function ReviewedQuestions({ answers }: { answers: z.infer<typeof reviewSchema>[
   </QuestionPreviewPanel>
 }
 
-export function GuardianGrades({ record, canViewGrades = true }: { record: AcademicRecordData; canViewGrades?: boolean }) {
+export function GuardianGrades({ record, canViewGrades = true, allowAnswerReview = true }: {
+  record: AcademicRecordData
+  canViewGrades?: boolean
+  allowAnswerReview?: boolean
+}) {
   const { t, i18n } = useTranslation("students")
   const { session } = useAuth()
   const token = session?.user.id ?? ""
@@ -103,7 +107,7 @@ export function GuardianGrades({ record, canViewGrades = true }: { record: Acade
   const totalPages = Math.max(1, Math.ceil(rows.length / limit))
   const page = Math.min(requestedPage, totalPages)
   const dates = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "America/Costa_Rica" })
-  const canReview = (row: Grade) => canViewGrades && (row.attempt_number != null ||
+  const canReview = (row: Grade) => allowAnswerReview && canViewGrades && (row.attempt_number != null ||
     (row.points != null && (row.kind === "assignment" || row.kind === "project")))
   const showAnswers = !!selected && canReview(selected)
   const score = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 })

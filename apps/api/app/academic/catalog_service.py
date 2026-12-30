@@ -278,7 +278,7 @@ async def queue_planning_analysis(session, actor, organization, item_id, version
             version.index_attempts = 0
             version.index_token = None
             version.index_available_at = now_utc()
-        elif version.index_status == "ready" and version.grade_summaries == {}:
+        elif version.index_status == "ready" and version.grade_summaries is not None:
             version.grade_summaries = None
             version.index_attempts = 0
             version.index_available_at = now_utc()

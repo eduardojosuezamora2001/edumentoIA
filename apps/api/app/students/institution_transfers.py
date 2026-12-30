@@ -6,7 +6,6 @@ from sqlalchemy import exists, or_, select
 
 from app.academic.models import Level, Period, Section
 from app.academic.service import lock_configuration, require_manager
-from app.core.config import get_settings
 from app.identity_access.models import (
     InstitutionMembership,
     InstitutionMembershipRole,
@@ -22,19 +21,12 @@ Transfer = models.InstitutionTransfer
 OPEN = ("requested", "awaiting_guardian_confirmation")
 
 
-def pilot(*institutions):
-    if not set(institutions) <= get_settings().transfer_pilot_institutions:
-        raise HTTPException(404, "Institution transfers unavailable")
-
-
 async def destinations(session, actor, institution, search):
     await require_manager(session, actor, institution)
-    pilot(institution)
     return (
         await session.scalars(
             select(Institution)
             .where(
-                Institution.id.in_(get_settings().transfer_pilot_institutions),
                 Institution.id != institution,
                 Institution.status == "active",
                 or_(
@@ -48,10 +40,14 @@ async def destinations(session, actor, institution, search):
     ).all()
 
 
+async def read_location(session, actor, institution):
+    await require_manager(session, actor, institution)
+    return await session.get(Institution, institution)
+
+
 async def location(session, actor, institution, data):
     async with session.begin():
         await require_manager(session, actor, institution)
-        pilot(institution)
         await lock_configuration(session, institution)
         center = await session.get(Institution, institution)
         center.map_coordinates = f"{data.latitude:.6f},{data.longitude:.6f}"
@@ -83,7 +79,6 @@ def section_view(row):
 
 async def available_sections(session, actor, institution):
     await require_manager(session, actor, institution)
-    pilot(institution)
     rows = await session.execute(
         section_options(institution)
         .where(Section.status == "active", Period.status == "active")
@@ -94,7 +89,6 @@ async def available_sections(session, actor, institution):
 
 async def available_guardians(session, actor, institution, record_id):
     await require_manager(session, actor, institution)
-    pilot(institution)
     rows = await session.execute(
         select(models.GuardianLink, Profile)
         .join(Profile, Profile.id == models.GuardianLink.guardian_user_id)
@@ -179,20 +173,15 @@ async def list_transfers(session, actor, institution, *, guardian=False, offset=
         )
     else:
         await require_manager(session, actor, institution)
-        pilot(institution)
         query = select(Transfer).where(
             or_(
                 Transfer.source_id == institution,
                 Transfer.destination_id == institution,
             )
         )
-    allowed = get_settings().transfer_pilot_institutions
     rows = (
         await session.scalars(
-            query.where(
-                Transfer.source_id.in_(allowed), Transfer.destination_id.in_(allowed)
-            )
-            .order_by(Transfer.created_at.desc(), Transfer.id)
+            query.order_by(Transfer.created_at.desc(), Transfer.id)
             .offset(offset)
             .limit(50)
         )
@@ -206,7 +195,6 @@ async def find_transfer(session, transfer_id, institution, *, side, lock=False):
     transfer = await session.scalar(query.with_for_update() if lock else query)
     if transfer is None:
         raise HTTPException(404, "Transfer unavailable")
-    pilot(transfer.source_id, transfer.destination_id)
     return transfer
 
 
@@ -237,7 +225,6 @@ def check_open(transfer, *statuses):
 
 
 async def request_transfer(session, actor, institution, data):
-    pilot(institution, data.destination_id)
     if institution == data.destination_id:
         raise HTTPException(422, "Different destination required")
     async with session.begin():

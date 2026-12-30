@@ -344,9 +344,6 @@ async def run_flow(factory, monkeypatch):
                     recorded_by=teacher.id,
                 )
             )
-        monkeypatch.setattr(
-            get_settings(), "transfer_pilot_institutions", {origin, destination}
-        )
         transfer = await institution_transfers.request_transfer(
             session,
             admin1.id,

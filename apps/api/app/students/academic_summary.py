@@ -9,6 +9,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select, update
 
 from app.core.config import get_settings
@@ -211,17 +212,32 @@ async def run_job(factory, claimed, provider=None):
             )
             if not metrics or fingerprint != job.fingerprint:
                 raise ValueError("History changed before generation")
-        raw, provider_usage = await (provider or get_provider()).generate(
-            SYSTEM, content
-        )
-        parsed = schemas.AcademicSummaryResult.model_validate(raw)
-        validate_summary_evidence(parsed, metrics)
+        summary_provider = provider or get_provider()
+        raw, provider_usage = await summary_provider.generate(SYSTEM, content)
+        retry_usage = None
+        try:
+            parsed = schemas.AcademicSummaryResult.model_validate(raw)
+            validate_summary_evidence(parsed, metrics)
+        except (ValidationError, ValueError):
+            async with factory.begin() as session:
+                await reserve_usage(session, institution)
+            raw, retry_usage = await summary_provider.generate(
+                SYSTEM
+                + " Return exactly the five requested keys. Include every supplied year "
+                "exactly once in both year lists. Keep feedback concise. Return an empty "
+                "career_ideas array for this attempt.",
+                content,
+            )
+            parsed = schemas.AcademicSummaryResult.model_validate(raw)
+            validate_summary_evidence(parsed, metrics)
         async with factory() as session:
             _, _, current = await history_input(session, actor, institution, language)
             if current != fingerprint:
                 raise ValueError("History changed during generation")
         result = parsed.model_dump(mode="json")
         usage = {"model": get_settings().ai_chat_model, "provider": provider_usage}
+        if retry_usage is not None:
+            usage["retry_provider"] = retry_usage
     except Exception as error:  # noqa: BLE001 - avoid logging student or provider data
         logger.warning("Academic summary failed (%s)", type(error).__name__)
     async with factory.begin() as session:

@@ -10,6 +10,7 @@ from app.classroom import schemas as s
 from app.classroom.policies import group_access
 from app.documents_rag import curriculum
 from app.documents_rag import service as rag
+from app.identity_access.models import now_utc
 from app.tenancy.models import Institution
 from app.tenancy.repository import audit
 
@@ -88,6 +89,38 @@ async def read(session, actor, institution, group, job_id):
             actor,
             institution,
             s.GenerationIn.model_validate(job.request).version_ids,
+        )
+    return job
+
+
+async def retry(session, actor, institution, group, job_id):
+    async with session.begin():
+        await group_access(session, actor, institution, group, write=True)
+        job = await repo.generation_job(
+            session, institution, group, actor, job_id, lock=True
+        )
+        if job is None or job.usage.get("history_hidden"):
+            raise HTTPException(404, "Generation unavailable")
+        if job.status != "failed":
+            raise HTTPException(409, "Only failed generations can be retried")
+        # Keep the job ID because the supplementary PDFs are stored under it.
+        await session.scalar(
+            select(Institution).where(Institution.id == institution).with_for_update()
+        )
+        await rag.reserve_usage(session, institution)
+        job.status = "queued"
+        job.attempts = 0
+        job.error_code = None
+        job.results = []
+        job.lease_token = None
+        job.lease_until = None
+        job.next_run = now_utc()
+        audit(
+            session,
+            actor,
+            "questions.generation.retried",
+            institution_id=institution,
+            target_id=job.id,
         )
     return job
 

@@ -47,7 +47,8 @@ export function PlanningAnalysis({ endpoint, token, canPublish }: { endpoint: st
   </div>
   const { regulation, summaries, summary_status } = analysis.data
   if (!regulation) return <p role="status" className="rounded-lg border bg-muted/30 p-4 text-sm">{t("planningAnalysis.noPlanning")}</p>
-  const canQueue = canPublish && (summary_status === "failed" || ["deferred", "failed", "needs_review"].includes(regulation.index_status))
+  const canQueue = canPublish && (summary_status === "ready" || summary_status === "failed"
+    || ["deferred", "failed", "needs_review"].includes(regulation.index_status))
   const processing = queue.isPending || planningIndexPending(regulation.index_status) || summary_status === "pending"
   const processingLabel = planningIndexPending(regulation.index_status)
     ? t(`planningIndex.${regulation.index_status}`)
@@ -63,7 +64,8 @@ export function PlanningAnalysis({ endpoint, token, canPublish }: { endpoint: st
           {t("catalogOpenPlanning")}
         </Button>
         {canQueue && <Button type="button" size="sm" disabled={queue.isPending} onClick={() => queue.mutate(regulation.id)}>
-          {t(regulation.index_status === "deferred" ? "planningAnalysis.start" : "planningAnalysis.retry")}
+          {t(summary_status === "ready" ? "planningAnalysis.regenerate"
+            : regulation.index_status === "deferred" ? "planningAnalysis.start" : "planningAnalysis.retry")}
         </Button>}
       </div>
       {processing ? (

@@ -14,6 +14,7 @@
   "noClosedClassrooms": "Todavía no hay aulas cerradas.",
   "classroomGradeHistory": "Ver calificaciones",
   "planningAnalysis": {
+    "regenerate": "Actualizar resumen",
     "document": "PDF de planeamiento a analizar",
     "autoStart": "Iniciar el análisis curricular al crear",
     "start": "Iniciar análisis",

@@ -86,6 +86,19 @@ async def retrieve_planning(
     if keywords:
         query = query.where(CatalogPlanningFragment.keywords.overlap(sorted(keywords)))
     rows = (await session.scalars(query)).all()
+    if not rows and keywords & {"sonido", "sonidos", "silaba", "silabas", "rima", "rimas"}:
+        # Keep the confirmed grade filter when matching classroom vocabulary
+        # to the terminology used by the curriculum.
+        keywords |= {"fonema", "fonemas", "fonologica", "silaba", "silabas"}
+        rows = (
+            await session.scalars(
+                select(CatalogPlanningFragment).where(
+                    CatalogPlanningFragment.regulation_id == regulation.id,
+                    CatalogPlanningFragment.grades.overlap([grade]),
+                    CatalogPlanningFragment.keywords.overlap(sorted(keywords)),
+                )
+            )
+        ).all()
     ranked = sorted(
         rows,
         key=lambda row: (-len(keywords.intersection(row.keywords)), row.page, row.id),

@@ -44,3 +44,6 @@ packages/api-client/openapi.json
 # Browser test artifacts
 playwright-report/
 test-results/
+
+# Archivos temporales de pruebas locales
+apps/api/.pytest*/

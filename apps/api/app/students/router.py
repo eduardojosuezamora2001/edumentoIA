@@ -65,6 +65,11 @@ async def transfer_destinations(
     )
 
 
+@router.get("/student-transfers/location", response_model=schemas.TransferCenterOut)
+async def read_transfer_location(institution_id: uuid.UUID, session: Session, user: User):
+    return await transfers.read_location(session, user.id, institution_id)
+
+
 @router.put("/student-transfers/location", response_model=schemas.TransferCenterOut)
 async def update_transfer_location(
     institution_id: uuid.UUID,
@@ -226,7 +231,6 @@ async def request_academic_summary(
 async def source_transfer_record(
     institution_id: uuid.UUID, record_id: uuid.UUID, session: Session, user: User
 ):
-    transfers.pilot(institution_id)
     record = await conduct.scoped_record(session, user.id, institution_id, record_id)
     return await academic_record.details(session, record)
 

@@ -1,3 +1,5 @@
+import InstitutionMapPicker from "../institutional/InstitutionMapPicker"
+import type { MapPoint } from "../institutional/institution-territory"
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { CenterCard, centerSchema, TransferCenterPicker, type TransferCenter } from "./TransferCenterPicker"
@@ -314,23 +316,51 @@ export function TransferInbox({ institutionId, token, guardian = false }: Scope 
   </section>
 }
 
-function CenterLocation({ institutionId, token }: Scope) {
-  const { t } = useTranslation("students")
+function CenterLocationEditor({ center, institutionId, token }: Scope & { center: TransferCenter }) {
+  const { t } = useTranslation(["students", "common"])
+  const [point, setPoint] = useState<MapPoint | null>(() => {
+    const coordinates = center.map_coordinates?.split(",").map(Number)
+    if (!coordinates || coordinates.length !== 2) return null
+    const [latitude, longitude] = coordinates
+    return latitude !== undefined && longitude !== undefined &&
+      Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? [latitude, longitude] : null
+  })
+  const cache = useQueryClient()
   const path = managerPath(institutionId)
   const location = useMutation({
-    mutationFn: (data: FormData) => api(`${path}/location`, token, centerSchema, {
-      method: "PUT", body: JSON.stringify({ latitude: Number(data.get("latitude")), longitude: Number(data.get("longitude")) }),
+    mutationFn: ([latitude, longitude]: MapPoint) => api(`${path}/location`, token, centerSchema, {
+      method: "PUT", body: JSON.stringify({ latitude, longitude }),
     }),
+    onSuccess: saved => cache.setQueryData([path, token, "location"], saved),
   })
-  return <details className="rounded-lg border bg-card p-4">
-    <summary className="cursor-pointer font-semibold">{t("transferCenterLocation")}</summary>
-    <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); location.mutate(new FormData(event.currentTarget)) }}>
-      <label>{t("transferLatitude")}<Input name="latitude" type="number" min={-90} max={90} step="any" required /></label>
-      <label>{t("transferLongitude")}<Input name="longitude" type="number" min={-180} max={180} step="any" required /></label>
-      <PendingButton pending={location.isPending} pendingAction="saving" type="submit" className="w-fit">{t("transferSaveLocation")}</PendingButton>
-    </form>
+  return <form className="mt-3 grid gap-3" onSubmit={event => {
+    event.preventDefault()
+    if (point && !location.isPending) location.mutate(point)
+  }}>
+    <p className="text-sm text-muted-foreground">{t("common:institutionLocation.pickPoint")}</p>
+    <InstitutionMapPicker point={point} onPick={setPoint} territory="" focus={null} />
+    {point && <p className="text-sm tabular-nums">{point.map(value => value.toFixed(6)).join(", ")}</p>}
+    <PendingButton pending={location.isPending} pendingAction="saving" disabled={!point} type="submit" className="w-fit">
+      {t("transferSaveLocation")}
+    </PendingButton>
     <StudentRequestError error={location.error} />
     {location.data && <CenterCard center={location.data} />}
+  </form>
+}
+
+function CenterLocation({ institutionId, token }: Scope) {
+  const { t } = useTranslation("students")
+  const [open, setOpen] = useState(false)
+  const path = managerPath(institutionId)
+  const center = useQuery({
+    queryKey: [path, token, "location"],
+    queryFn: ({ signal }) => api(`${path}/location`, token, centerSchema, { signal }),
+    enabled: open,
+  })
+  return <details className="rounded-lg border bg-card p-4" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer font-semibold">{t("transferCenterLocation")}</summary>
+    {open && (center.data ? <CenterLocationEditor center={center.data} institutionId={institutionId} token={token} />
+      : center.isPending ? <p role="status">{t("loading")}</p> : <StudentRequestError error={center.error} />)}
   </details>
 }
 
@@ -348,8 +378,7 @@ export function InstitutionTransfersPage() {
   return <div className="grid gap-6">
     <PageHeading title={t("transfers")} action={<Link className="text-primary underline" to={`${root(institutionId)}/students/search`}>{t("studentSearch")}</Link>} />
     {access.isPending && <p role="status">{t("loading")}</p>}
-    {access.error instanceof ApiError && access.error.status === 404
-      ? <p role="status">{t("transferPilotUnavailable")}</p> : <StudentRequestError error={access.error} />}
+    <StudentRequestError error={access.error} />
     {access.isSuccess && <>
       <Tabs defaultValue="inbox">
         <TabsList><TabsTrigger value="inbox">{t("transferRequests")}</TabsTrigger><TabsTrigger value="new">{t("transferNew")}</TabsTrigger></TabsList>

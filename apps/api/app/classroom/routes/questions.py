@@ -188,6 +188,24 @@ async def generation_history(
     ]
 
 
+@router.post(
+    "/classrooms/{group_id}/question-generations/{job_id}/retry",
+    response_model=s.GenerationOut,
+    status_code=202,
+)
+async def retry_generation(
+    institution_id: uuid.UUID,
+    group_id: uuid.UUID,
+    job_id: uuid.UUID,
+    session: Session,
+    user: User,
+):
+    from app.classroom import generation
+
+    job = await generation.retry(session, user.id, institution_id, group_id, job_id)
+    return generation_output(job)
+
+
 @router.delete("/classrooms/{group_id}/question-generations/{job_id}")
 async def dismiss_generation(
     institution_id: uuid.UUID,

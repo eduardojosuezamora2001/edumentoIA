@@ -1,4 +1,5 @@
 {
+  "generationRegenerate": "Regenerate",
   "reuseActivitySuccess": "Activity added to the following groups",
   "reuseActivityConfigure": "Go to settings",
   "reuseActivityConfigureGroup": "Go to settings for {{group}} (opens in a new tab)",

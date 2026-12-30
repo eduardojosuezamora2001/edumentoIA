@@ -15,6 +15,7 @@
   "classroomGradeHistory": "View grades",
   "catalogNeedsProgram": "Set up an academic program for this institution before assigning subjects.",
   "planningAnalysis": {
+    "regenerate": "Refresh summary",
     "document": "Planning PDF to analyze",
     "autoStart": "Start curriculum analysis when creating",
     "start": "Start analysis",

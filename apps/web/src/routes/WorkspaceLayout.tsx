@@ -15,7 +15,7 @@ import { PageLoading } from "../components/PageLoading"
 function ProfileRegistration() {
   const { session } = useAuth()
   const profile = useQuery({ queryKey: ["profile", session?.user.id], queryFn: () => api("/profiles/me", session!.user.id, z.object({ id: z.guid(), email: z.string().nullable() }), { method: "POST" }) })
-  return profile.isError ? <Failure error={profile.error}/> : null
+  return profile.isLoadingError ? <Failure error={profile.error}/> : null
 }
 
 export function WorkspaceLayout({ familyOnly, children, loading = <PageLoading /> }: {

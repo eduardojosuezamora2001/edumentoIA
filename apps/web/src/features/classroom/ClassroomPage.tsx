@@ -306,7 +306,7 @@ export function ClassroomPage() {
   })
   if (!valid) return <p role="alert">{t("invalidRoute")}</p>
   if (access.isPending) return <p role="status">{t("loading")}</p>
-  if (access.isError) return <p role="alert">{t("forbidden")}</p>
+  if (access.isLoadingError) return <p role="alert">{t("forbidden")}</p>
   const renderActivity = (activity: Activity) => {
     const attempt = activity.student_attempt
     const submitted = !!attempt && ["submitted", "graded", "released"].includes(attempt.status)

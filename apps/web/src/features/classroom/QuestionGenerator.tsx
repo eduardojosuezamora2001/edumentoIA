@@ -235,6 +235,18 @@ export function QuestionGenerator({
       await history.refetch()
     },
   })
+  const regenerate = useMutation({
+    mutationFn: (id: string) => send(`${base}/${id}/retry`, token, generationSchema, {}),
+    onSuccess: async data => {
+      cache.setQueryData(["generation", institution, group, data.id, token], data)
+      setParams(current => {
+        const next = new URLSearchParams(current)
+        next.set("generation", data.id)
+        return next
+      }, { replace: true })
+      await history.refetch()
+    },
+  })
   function openPreview(id: string | null) {
     saveActivity.reset()
     setReview(null)
@@ -549,7 +561,7 @@ export function QuestionGenerator({
       )}
       {available && <section className="grid gap-3">
         <h3 className="font-medium">{t("generationHistory")}</h3>
-        {(history.isError || discard.isError) && <p role="alert">{t("requestError")}</p>}
+        {(history.isError || discard.isError || regenerate.isError) && <p role="alert">{t("requestError")}</p>}
         <ul className="grid gap-2">
           {history.data?.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
             <div>
@@ -565,8 +577,11 @@ export function QuestionGenerator({
                 <Button type="button" variant="outline" onClick={() => openPreview(entry.id)}>{t("preview")}</Button>
                 <Button type="button" onClick={() => openPreview(entry.id)}>{t("saveToTeacherActivities")}</Button>
               </>}
+              {entry.status === "failed" && <Button type="button" variant="outline"
+                disabled={regenerate.isPending || discard.isPending}
+                onClick={() => regenerate.mutate(entry.id)}>{t("generationRegenerate")}</Button>}
               {["ready", "failed"].includes(entry.status) && <Button type="button" variant="destructive"
-                disabled={discard.isPending} onClick={() => discard.mutate(entry.id)}>{t("generationDiscard")}</Button>}
+                disabled={discard.isPending || regenerate.isPending} onClick={() => discard.mutate(entry.id)}>{t("generationDiscard")}</Button>}
             </div>
           </li>)}
         </ul>

@@ -65,7 +65,7 @@ function AuthenticatedRoutes() {
   const checkingManagement = policy.verifyManagement && management.isPending
   const groupRequired = !!policy.classroomId && !(policy.staffClassroom && manager)
   const validGroup = z.guid().safeParse(policy.classroomId).success
-  const checkGroup = !!userId && context.isSuccess && policy.allowed && !checkingManagement &&
+  const checkGroup = !!userId && context.data !== undefined && policy.allowed && !checkingManagement &&
     groupRequired && validGroup
   const group = useQuery({
     queryKey: ["classroom-access", policy.institutionId, policy.classroomId, userId],
@@ -82,12 +82,16 @@ function AuthenticatedRoutes() {
   const waiting = (policy.requiresContext && context.isPending) || (adminPath && platform.isPending) ||
     (resolvingFamilyAccess && !guardianPage) ||
     (policy.allowed && (checkingManagement || (checkGroup && group.isPending)))
-  const denied = !policy.allowed || (adminPath && platform.isSuccess && !platform.data.can_verify_organizations) ||
+  const denied = !policy.allowed || (policy.requiresContext && isRouteAccessDenied(context.error)) ||
+    (adminPath && (platform.data?.can_verify_organizations === false || isRouteAccessDenied(platform.error))) ||
     (policy.verifyManagement && !policy.staffClassroom && (management.data?.manage === false || isRouteAccessDenied(management.error))) ||
     (groupRequired && (!validGroup || isRouteAccessDenied(group.error, true) ||
       (policy.teacherRequired && group.data?.teacher === false)))
-  const accessError = (policy.requiresContext && context.isError) || (adminPath && platform.isError) ||
-    (policy.verifyManagement && management.isError && !isRouteAccessDenied(management.error)) || (groupRequired && group.isError)
+  // A failed refresh keeps the last successful data. Keep the route mounted
+  // so editors retain their input, while explicit access denials still redirect.
+  const accessError = (policy.requiresContext && context.isLoadingError) || (adminPath && platform.isLoadingError) ||
+    (policy.verifyManagement && management.isLoadingError && !isRouteAccessDenied(management.error)) ||
+    (groupRequired && group.isLoadingError)
 
   return (
     <WorkspaceLayout familyOnly={familyOnly}>

@@ -22,18 +22,17 @@ def test_generation_attachment_requires_pdf_signature():
     assert error.value.status_code == 415
 
 
-def test_grade_summary_consolidates_each_batch():
+def test_grade_summary_preserves_topics_from_every_batch():
     calls = []
 
     async def generate(grade, evidence):
         calls.append((grade, evidence))
-        return [str(len(calls))]
+        return ["Shared topic", str(len(calls))]
 
     texts = [letter * 13000 for letter in ("a", "b", "c", "d")]
     result = asyncio.run(summarize_grade(1, texts, generate))
-    assert calls[:4] == [(1, [text]) for text in texts]
-    assert calls[4:] == [(1, ["1", "2", "3"]), (1, ["5", "4"])]
-    assert result == ["6"]
+    assert calls == [(1, [text]) for text in texts]
+    assert result == ["Shared topic", "1", "2", "3", "4"]
 
 
 def test_classifier_splits_batches_when_the_provider_repeatedly_returns_invalid_json(
@@ -248,5 +247,8 @@ def test_project_document_keeps_verified_sources_without_requiring_exam_guidelin
     [draft] = validate_document(raw, [plan], data.uses_exam_guideline)
     assert draft["document"] == raw["document"]
     assert draft["sources"][0]["source_kind"] == "planning"
+    original = {**raw, "citations": []}
+    [draft] = validate_document(original, [], False, contextual=True)
+    assert draft["sources"] == []
     with pytest.raises(ValueError, match="insufficient_evidence"):
-        validate_document(raw, [plan], require_guideline=True)
+        validate_document(raw, [plan], require_guideline=True, contextual=True)
